@@ -4,18 +4,20 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Mic,
-  Square,
+  Stop,
   Trash2,
   Loader2,
   Play,
   Headphones,
   ChevronDown,
+  Check,
   X,
-  Volume2,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { useAudioStore } from '@/store/audio-store';
 import { ConfirmModal } from '@/components/shared/confirm-modal';
 import { cn } from '@/lib/utils';
+
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export interface AudioRecorderProps {
   topicId: string;
@@ -73,7 +75,13 @@ export function AudioNotesList({
     return displayNotes.reduce((acc, curr) => acc + (curr.duration_seconds || 0), 0);
   }, [displayNotes]);
 
+  // Keep the question on screen while the confirmation closes.
+  const [lastMessage, setLastMessage] = useState('');
+  if (confirmState && confirmState.message !== lastMessage) setLastMessage(confirmState.message);
+
   if (displayNotes.length === 0) return null;
+
+  const single = displayNotes.length === 1;
 
   return (
     <motion.div
@@ -81,35 +89,34 @@ export function AudioNotesList({
       initial={{ opacity: 0, height: 0, y: -4 }}
       animate={{ opacity: 1, height: 'auto', y: 0 }}
       exit={{ opacity: 0, height: 0, y: -4 }}
-      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-      className="w-full mt-3 overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/30 dark:bg-white/[0.02] p-3 sm:p-4 shadow-sm"
+      transition={{ duration: 0.35, ease: EASE }}
+      className="w-full overflow-hidden"
     >
-      {/* ── Header ─────────────────────────────────────────── */}
-      <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[hsl(var(--border))]/60">
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-            <Headphones className="w-3.5 h-3.5" />
-          </div>
-          <span className="text-xs font-bold text-[hsl(var(--foreground))]">Audio Notes</span>
-          <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-full">
-            {displayNotes.length} {displayNotes.length === 1 ? 'part' : 'parts'}
+      <section
+        aria-label={topicName ? `Audio notes for ${topicName}` : 'Audio notes'}
+        className="well mt-3 px-4 pb-1.5 pt-4"
+      >
+        {/* ── Header ─────────────────────────────────────────── */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="orb orb-sm" aria-hidden="true">
+            <Headphones weight="fill" />
           </span>
-          {totalDuration > 0 && (
-            <span className="text-[10px] text-[hsl(var(--muted-foreground))] font-medium hidden sm:inline">
-              • {formatTotalDuration(totalDuration)} total
-            </span>
-          )}
-        </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-ink">Audio Notes</p>
+            <p className="num text-xs text-ink-soft">
+              {displayNotes.length} {single ? 'part' : 'parts'}
+              {totalDuration > 0 && <> · {formatTotalDuration(totalDuration)} total</>}
+            </p>
+          </div>
 
-        <div className="flex items-center gap-2">
           {onPlayGlobal && displayNotes.length > 1 && (
             <button
               type="button"
               onClick={() => onPlayGlobal()}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-colors text-xs font-semibold shadow-sm cursor-pointer"
+              className="btn btn-ink btn-sm shrink-0"
               title="Play all parts in sequence"
             >
-              <Play className="w-3 h-3" fill="currentColor" />
+              <Play className="h-3.5 w-3.5" weight="fill" aria-hidden="true" />
               <span>Play All</span>
             </button>
           )}
@@ -118,125 +125,70 @@ export function AudioNotesList({
             <button
               type="button"
               onClick={onClose}
-              className="p-1 rounded-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] transition-colors cursor-pointer"
+              className="btn btn-ghost btn-icon btn-sm shrink-0"
               title="Hide audio notes"
               aria-label="Hide audio notes"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
-      </div>
 
-      {/* ── Audio Notes: Single Note Layout ────────────────── */}
-      {displayNotes.length === 1 ? (
-        <div className="flex items-center justify-between p-3 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-sm hover:border-indigo-500/30 transition-all">
-          <div className="flex items-center gap-3.5 min-w-0">
-            {onPlayGlobal && (
-              <button
-                type="button"
-                onClick={() => onPlayGlobal(displayNotes[0].id)}
-                className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white flex items-center justify-center hover:scale-105 active:scale-95 transition-all shadow-md shadow-indigo-500/25 shrink-0 cursor-pointer"
-                title="Play audio note"
-              >
-                <Play className="w-4 h-4 ml-0.5" fill="currentColor" />
-              </button>
-            )}
-
-            <div className="flex flex-col min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-xs sm:text-sm text-[hsl(var(--foreground))]">Part 1</span>
-                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-[hsl(var(--muted))] text-[hsl(var(--foreground))] border border-[hsl(var(--border))]/70 shadow-xs">
-                  {formatTime(displayNotes[0].duration_seconds)}
-                </span>
-              </div>
-              <span className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1.5 mt-0.5">
-                <Volume2 className="w-3 h-3 text-indigo-500" />
-                <span>Recorded audio note</span>
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                const noteToDelete = displayNotes[0];
-                if (!noteToDelete) return;
-                setConfirmState({
-                  title: 'Delete Audio Note',
-                  message: 'Are you sure you want to delete this audio note?',
-                  onConfirm: () => deleteAudioNote(topicId, noteToDelete.id),
-                });
-              }}
-              className="p-2 rounded-xl text-[hsl(var(--muted-foreground))] hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
-              title="Delete audio note"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      ) : (
-        /* ── Audio Notes: Multiple Notes Layout ───────────── */
-        <div className="space-y-2">
+        {/* ── Parts ──────────────────────────────────────────── */}
+        <ul className="ledger mt-3 border-t border-line">
           {displayNotes.map((note, idx) => (
-            <div
-              key={note.id}
-              className="group/note flex items-center justify-between p-2.5 sm:p-3 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] hover:border-indigo-500/30 transition-all shadow-xs"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                {onPlayGlobal && (
-                  <button
-                    type="button"
-                    onClick={() => onPlayGlobal(note.id)}
-                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 group-hover/note:bg-indigo-600 group-hover/note:text-white flex items-center justify-center transition-all shadow-xs shrink-0 cursor-pointer"
-                    title={`Play Part ${idx + 1}`}
-                  >
-                    <Play className="w-3.5 h-3.5 ml-0.5" fill="currentColor" />
-                  </button>
-                )}
-
-                <div className="flex flex-col min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-xs sm:text-sm text-[hsl(var(--foreground))]">Part {idx + 1}</span>
-                    <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-[hsl(var(--muted))] text-[hsl(var(--foreground))] border border-[hsl(var(--border))]/70 shadow-xs">
-                      {formatTime(note.duration_seconds)}
-                    </span>
-                  </div>
-                  <span className="text-[10px] sm:text-[11px] text-[hsl(var(--muted-foreground))] mt-0.5">
-                    Audio segment #{idx + 1}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
+            <li key={note.id} className="ledger-row gap-3 px-0 py-2.5">
+              {onPlayGlobal && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setConfirmState({
-                      title: 'Delete Audio Note',
-                      message: `Are you sure you want to delete Part ${idx + 1}?`,
-                      onConfirm: () => deleteAudioNote(topicId, note.id),
-                    });
-                  }}
-                  className="p-1.5 sm:p-2 rounded-lg text-[hsl(var(--muted-foreground))] hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
-                  title={`Delete Part ${idx + 1}`}
+                  onClick={() => onPlayGlobal(note.id)}
+                  className="btn btn-outline btn-icon btn-sm shrink-0"
+                  title={single ? 'Play audio note' : `Play Part ${idx + 1}`}
+                  aria-label={single ? 'Play audio note' : `Play Part ${idx + 1}`}
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Play className="h-3.5 w-3.5" weight="fill" aria-hidden="true" />
                 </button>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-bold text-ink">
+                  <span>Part {idx + 1}</span>
+                  <span className="num text-xs font-semibold text-ink-soft">{formatTime(note.duration_seconds)}</span>
+                </p>
+                <p className="text-xs text-ink-soft">
+                  {single ? 'Recorded audio note' : `Audio segment #${idx + 1}`}
+                </p>
               </div>
-            </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmState({
+                    title: 'Delete Audio Note',
+                    message: single
+                      ? 'Are you sure you want to delete this audio note?'
+                      : `Are you sure you want to delete Part ${idx + 1}?`,
+                    onConfirm: () => deleteAudioNote(topicId, note.id),
+                  });
+                }}
+                className="btn btn-ghost btn-icon btn-sm shrink-0 hover:bg-berry-soft hover:text-berry-ink"
+                title={single ? 'Delete audio note' : `Delete Part ${idx + 1}`}
+                aria-label={single ? 'Delete audio note' : `Delete Part ${idx + 1}`}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </li>
           ))}
-        </div>
-      )}
+        </ul>
+      </section>
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal
         isOpen={!!confirmState}
         onClose={() => setConfirmState(null)}
         onConfirm={confirmState?.onConfirm || (() => {})}
-        title={confirmState?.title || ''}
-        message={confirmState?.message || ''}
+        title={confirmState?.title || 'Delete Audio Note'}
+        message={confirmState?.message || lastMessage}
         confirmText="Delete"
       />
     </motion.div>
@@ -445,102 +397,97 @@ export function AudioRecorder({
   const progressPercent = (elapsed / MAX_DURATION) * 100;
 
   return (
-    <div className="flex flex-col gap-2 w-fit max-w-full">
+    <div className="flex w-fit min-w-0 max-w-full flex-col gap-2">
       {/* ── Action Bar ──────────────────────────────────────── */}
-      <div className="flex items-center gap-2 flex-wrap w-fit max-w-full">
-        <AnimatePresence mode="wait">
-          {isLoading && (
-            <motion.div
-              key="loading"
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className="flex items-center gap-1.5 text-[hsl(var(--muted-foreground))]"
-            >
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-500" />
-              <span className="text-[11px] font-medium">Saving…</span>
-            </motion.div>
-          )}
+      {/* Live controls are rendered in place, never inside a presence animation. */}
+      <div className="flex w-fit min-w-0 max-w-full flex-wrap items-center gap-2">
+        {isLoading && (
+          <div role="status" className="flex animate-fade items-center gap-2 text-ink-soft">
+            <Loader2 className="h-4 w-4 animate-spin text-rose" aria-hidden="true" />
+            <span className="text-xs font-semibold">Saving…</span>
+          </div>
+        )}
 
-          {!isLoading && !isRecording && (
-            <motion.button
-              key="idle"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              transition={{ duration: 0.15 }}
-              onClick={startRecording}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/15 border border-indigo-500/20 transition-colors duration-150 text-xs font-semibold shrink-0 cursor-pointer"
-              title={`Record audio for ${topicName}`}
-            >
-              <Mic className="w-3.5 h-3.5" />
-              <span>Record</span>
-            </motion.button>
-          )}
+        {!isLoading && !isRecording && (
+          <button
+            type="button"
+            onClick={startRecording}
+            className="btn btn-outline btn-sm shrink-0"
+            title={`Record audio for ${topicName}`}
+          >
+            <Mic className="h-4 w-4" aria-hidden="true" />
+            <span>Record</span>
+          </button>
+        )}
 
-          {/* ── Recording State ────────────────────────────── */}
-          {!isLoading && isRecording && (
-            <motion.div
-              key="recording"
-              initial={{ opacity: 0, x: -8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -8 }}
-              transition={{ duration: 0.2 }}
-              className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-red-500/10 border border-red-500/20 shrink-0"
-            >
-              <motion.div
-                animate={{ scale: [1, 1.25, 1] }}
-                transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
-              >
-                <Mic className="w-3.5 h-3.5 text-red-500" />
-              </motion.div>
+        {/* ── Recording State ────────────────────────────── */}
+        {!isLoading && isRecording && (
+          <div
+            role="group"
+            aria-label={`Recording audio for ${topicName}`}
+            className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-berry-soft py-1.5 pl-3.5 pr-1.5 text-berry-ink"
+          >
+            <span className="live-dot text-berry" aria-hidden="true" />
 
-              <span className="text-xs font-medium text-red-500 tabular-nums">
-                {formatTime(elapsed)} / {formatTime(MAX_DURATION)}
-              </span>
+            <span className="num text-sm font-bold">
+              {formatTime(elapsed)} / {formatTime(MAX_DURATION)}
+            </span>
 
-              <div className="w-12 h-1.5 rounded-full bg-red-500/20 overflow-hidden">
-                <motion.div
-                  className="h-full rounded-full bg-red-500"
-                  style={{ width: `${Math.min(progressPercent, 100)}%` }}
-                  transition={{ duration: 0.3 }}
-                />
-              </div>
-
-              {checkpointCount > 0 && (
+            <span className="flex h-4 items-end gap-0.5" aria-hidden="true">
+              {[0, 1, 2, 3].map((bar) => (
                 <span
-                  className="text-[9px] font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded"
-                  title={`${checkpointCount} checkpoint(s) saved`}
-                >
-                  ✓{checkpointCount}
-                </span>
-              )}
+                  key={bar}
+                  className="audio-wave-bar h-full w-0.5 rounded-full bg-berry"
+                  style={{ animationDelay: `${bar * 0.16}s` }}
+                />
+              ))}
+            </span>
 
-              <button
-                type="button"
-                onClick={stopAndSave}
-                className="flex items-center justify-center w-6 h-6 rounded-md ml-1 bg-red-500 text-white hover:bg-red-600 transition-colors shadow-xs cursor-pointer"
-                title="End recording & save"
-              >
-                <Square className="w-3 h-3" fill="currentColor" />
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            <div
+              className="meter tone-berry w-14"
+              role="progressbar"
+              aria-label="Recording length used"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(Math.min(progressPercent, 100))}
+            >
+              <div
+                className="meter-fill meter-fill-tone transition-[width] duration-300 ease-linear"
+                style={{ width: `${Math.min(progressPercent, 100)}%` }}
+              />
+            </div>
+
+            {checkpointCount > 0 && (
+              <span className="tag tag-sage num" title={`${checkpointCount} checkpoint(s) saved`}>
+                <Check weight="bold" aria-hidden="true" />
+                {checkpointCount}
+                <span className="sr-only"> checkpoint(s) saved</span>
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={stopAndSave}
+              className="hit record-pulse ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger text-on-danger transition-transform duration-300 ease-out hover:scale-105 active:scale-95"
+              title="End recording & save"
+              aria-label="End recording and save"
+            >
+              <Stop className="h-4 w-4" weight="fill" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         {/* Global Play Button if has audio */}
         {hasAudio && !isRecording && (
-          <motion.div className="flex items-center gap-1.5" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {onPlayGlobal && (
               <button
                 type="button"
                 onClick={() => onPlayGlobal()}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 border border-indigo-500/20 transition-colors text-xs font-semibold cursor-pointer shrink-0"
+                className="btn btn-ghost btn-sm shrink-0"
                 title="Play all audio notes for this topic"
               >
-                <Play className="w-3 h-3" fill="currentColor" />
+                <Play className="h-3.5 w-3.5" weight="fill" aria-hidden="true" />
                 <span>Play All</span>
               </button>
             )}
@@ -549,19 +496,19 @@ export function AudioRecorder({
             <button
               type="button"
               onClick={() => toggleList()}
-              className={cn(
-                'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border shrink-0 cursor-pointer',
-                isListOpen
-                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                  : 'bg-[hsl(var(--muted))] text-[hsl(var(--foreground))] border-[hsl(var(--border))] hover:border-indigo-500/30'
-              )}
+              aria-expanded={isListOpen}
+              className={cn('btn btn-sm shrink-0', isListOpen ? 'btn-ink' : 'btn-outline')}
               title={isListOpen ? 'Hide audio notes' : `Show ${notes.length} audio note${notes.length === 1 ? '' : 's'}`}
             >
-              <Headphones className="w-3.5 h-3.5" />
+              <Headphones className="h-4 w-4" aria-hidden="true" />
               <span>{isListOpen ? 'Hide Audio' : `Audio (${notes.length})`}</span>
-              <ChevronDown className={cn('w-3 h-3 transition-transform duration-200', isListOpen && 'rotate-180')} />
+              <ChevronDown
+                className={cn('h-3.5 w-3.5 transition-transform duration-300 ease-out', isListOpen && 'rotate-180')}
+                weight="bold"
+                aria-hidden="true"
+              />
             </button>
-          </motion.div>
+          </div>
         )}
       </div>
 

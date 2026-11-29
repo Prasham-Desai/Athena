@@ -1,73 +1,44 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import {
   Plus,
-  Trash2,
-  Pencil,
-  X,
-  BookOpen,
-  Calculator,
-  Atom,
-  Globe,
-  Code,
-  Palette,
-  Music,
-  FlaskConical,
-  Scale,
-  Languages,
-  Brain,
-  Lightbulb,
-  GraduationCap,
-  Microscope,
-  Compass,
-  PenTool,
+  Check,
   FolderOpen,
-  ChevronRight,
   ArrowDownWideNarrow,
-  Layers,
   Search,
-  type LucideIcon,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { useSubjectsStore } from '@/store/subjects-store';
 import { useHydration } from '@/hooks/use-hydration';
 import { PageHeader } from '@/components/shared/page-header';
 import { CardGridLoader, PageLoader } from '@/components/ui/loading';
 import { EmptyState } from '@/components/shared/empty-state';
+import { Modal } from '@/components/ui/modal';
+import { Reveal } from '@/components/ui/reveal';
+import { SubjectGlyph, SubjectSeal, getSubjectIcon } from '@/components/shared/subject-glyph';
 import { cn, SUBJECT_COLORS, SUBJECT_ICONS, getToday } from '@/lib/utils';
 import { useActivityStore } from '@/store/activity-store';
 import { SubjectCard } from '@/components/shared/subject-card';
 import { getSubjectDisplayName } from '@/lib/subject-display';
 
 // ---------------------------------------------------------------------------
-// Icon map – keeps the dynamic look-up type-safe
+// Picker labels – spoken names for the color and icon choices
 // ---------------------------------------------------------------------------
-const ICON_MAP: Record<string, LucideIcon> = {
-  BookOpen,
-  Calculator,
-  Atom,
-  Globe,
-  Code,
-  Palette,
-  Music,
-  FlaskConical,
-  Scale,
-  Languages,
-  Brain,
-  Lightbulb,
-  GraduationCap,
-  Microscope,
-  Compass,
-  PenTool,
-};
+const COLOR_NAMES = [
+  'Rose', 'Mulberry', 'Iris', 'Periwinkle', 'Lake', 'Teal',
+  'Sage', 'Olive', 'Gold', 'Persimmon', 'Coral', 'Dusk',
+];
 
-function getIcon(name: string): LucideIcon {
-  return ICON_MAP[name] ?? BookOpen;
+function colorLabel(color: string): string {
+  const index = SUBJECT_COLORS.findIndex((candidate) => candidate.toLowerCase() === color.toLowerCase());
+  return index >= 0 ? COLOR_NAMES[index] ?? `Color ${index + 1}` : 'Current color';
 }
 
-// ---------------------------------------------------------------------------
+function iconLabel(name: string): string {
+  return name.replace(/([a-z])([A-Z])/g, '$1 $2');
+}
+
 // ---------------------------------------------------------------------------
 // Subject Dialog (Add & Edit)
 // ---------------------------------------------------------------------------
@@ -81,14 +52,14 @@ interface SubjectDialogProps {
   isEdit?: boolean;
 }
 
-function SubjectDialog({ 
-  open, 
-  onClose, 
-  onSave, 
-  initialName = '', 
-  initialColor = SUBJECT_COLORS[0], 
-  initialIcon = SUBJECT_ICONS[0], 
-  isEdit = false 
+function SubjectDialog({
+  open,
+  onClose,
+  onSave,
+  initialName = '',
+  initialColor = SUBJECT_COLORS[0],
+  initialIcon = SUBJECT_ICONS[0],
+  isEdit = false,
 }: SubjectDialogProps) {
   const [name, setName] = useState(initialName);
   const [color, setColor] = useState(initialColor);
@@ -110,134 +81,130 @@ function SubjectDialog({
     onClose();
   };
 
-  if (!open) return null;
+  const formId = isEdit ? 'edit-subject-form' : 'add-subject-form';
 
-  const IconPreview = getIcon(icon);
+  // A subject keeps the color it already has on offer, even when that color is
+  // not in the palette. Remembered while open so the row is steady as it closes.
+  const [ownColor, setOwnColor] = useState(initialColor);
+  if (open && ownColor !== initialColor) setOwnColor(initialColor);
+  const isInPalette = !ownColor || SUBJECT_COLORS.some((entry) => entry.toLowerCase() === ownColor.toLowerCase());
+  const swatches = isInPalette ? SUBJECT_COLORS : [ownColor, ...SUBJECT_COLORS];
+
+  // Syllabus subjects are recognised by name and always show their own glyph.
+  const glyphFromName = Boolean(name.trim()) && getSubjectIcon(icon, name) !== getSubjectIcon(icon);
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          key="backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4"
-          onClick={onClose}
-        >
-          <motion.div
-            key="dialog"
-            initial={{ opacity: 0, scale: 0.95, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ type: 'spring', duration: 0.35 }}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-6 shadow-2xl"
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between mb-4 sm:mb-6">
-              <h2 className="text-lg font-semibold">{isEdit ? 'Edit Subject' : 'Add Subject'}</h2>
-              <button
-                onClick={onClose}
-                className="p-1.5 rounded-lg hover:bg-[hsl(var(--muted))] transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="sm"
+      title={isEdit ? 'Edit Subject' : 'Add Subject'}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="btn btn-outline">
+            Cancel
+          </button>
+          <button type="submit" form={formId} disabled={!name.trim()} className="btn btn-primary">
+            {isEdit ? 'Save Changes' : 'Add Subject'}
+          </button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="space-y-6">
+        {/* Name */}
+        <div>
+          <label htmlFor={`${formId}-name`} className="field-label">
+            Subject Name
+          </label>
+          <input
+            id={`${formId}-name`}
+            autoFocus
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Mathematics"
+            className="field"
+          />
+        </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Name */}
-              <div>
-                <label className="text-sm font-medium mb-1.5 block">Subject Name</label>
-                <input
-                  autoFocus
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Mathematics"
-                  className="w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--ring))] transition"
-                />
-              </div>
-
-              {/* Color picker */}
-              <div>
-                <label className="text-sm font-medium mb-2 block">Color</label>
-                <div className="flex flex-wrap gap-2">
-                  {SUBJECT_COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setColor(c)}
-                      className={cn(
-                        'w-8 h-8 rounded-full transition-all',
-                        color === c
-                          ? 'ring-2 ring-offset-2 ring-offset-[hsl(var(--card))] scale-110'
-                          : 'hover:scale-110'
-                      )}
-                      style={{ backgroundColor: c, ...(color === c ? { ringColor: c } : {}) }}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* Icon selector */}
-              <div>
-                <label className="text-sm font-medium mb-2 block">Icon</label>
-                <div className="grid grid-cols-6 sm:grid-cols-8 gap-2">
-                  {SUBJECT_ICONS.map((iconName) => {
-                    const Ic = getIcon(iconName);
-                    return (
-                      <button
-                        key={iconName}
-                        type="button"
-                        onClick={() => setIcon(iconName)}
-                        className={cn(
-                          'flex items-center justify-center w-9 h-9 rounded-xl transition-all',
-                          icon === iconName
-                            ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] ring-2 ring-[hsl(var(--ring))] ring-offset-2 ring-offset-[hsl(var(--card))]'
-                            : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent))]'
-                        )}
-                      >
-                        <Ic className="w-4 h-4" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Preview */}
-              <div className="flex items-center gap-3 rounded-xl bg-[hsl(var(--muted))] p-3">
-                <div
-                  className="flex items-center justify-center w-10 h-10 rounded-xl text-white"
-                  style={{ backgroundColor: color }}
-                >
-                  <IconPreview className="w-5 h-5" />
-                </div>
-                <span className="text-sm font-medium">{name || 'Subject Preview'}</span>
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center justify-end gap-3 pt-2">
+        {/* Color picker */}
+        <div role="group" aria-labelledby={`${formId}-color`}>
+          <p id={`${formId}-color`} className="field-label">
+            Color
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            {swatches.map((c) => {
+              const selected = (color || '').toLowerCase() === c.toLowerCase();
+              const label = colorLabel(c);
+              return (
                 <button
+                  key={c}
                   type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 rounded-xl text-sm font-medium hover:bg-[hsl(var(--muted))] transition-colors"
+                  onClick={() => setColor(c)}
+                  aria-pressed={selected}
+                  aria-label={label}
+                  title={label}
+                  className={cn(
+                    'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-on-brand transition-[box-shadow,scale] duration-300 ease-out hover:scale-110',
+                    selected && 'ring-2 ring-rose ring-offset-2 ring-offset-surface-solid',
+                  )}
+                  style={{ backgroundColor: c }}
                 >
-                  Cancel
+                  {selected && <Check className="h-4 w-4" weight="bold" aria-hidden="true" />}
                 </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Icon selector */}
+        <div role="group" aria-labelledby={`${formId}-icon`}>
+          <p id={`${formId}-icon`} className="field-label">
+            Icon
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            {SUBJECT_ICONS.map((iconName) => {
+              const selected = icon === iconName;
+              const label = iconLabel(iconName);
+              return (
                 <button
-                  type="submit"
-                  disabled={!name.trim()}
-                  className="px-5 py-2 rounded-xl text-sm font-medium text-white bg-gradient-to-r from-indigo-600 to-purple-600 shadow-lg shadow-indigo-500/20 hover:opacity-90 transition disabled:opacity-50"
+                  key={iconName}
+                  type="button"
+                  onClick={() => setIcon(iconName)}
+                  aria-pressed={selected}
+                  aria-label={label}
+                  title={label}
+                  className={cn(
+                    'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-[color,background-color,box-shadow] duration-300 ease-out',
+                    selected
+                      ? 'bg-rose-soft text-rose-ink ring-2 ring-rose ring-offset-2 ring-offset-surface-solid'
+                      : 'bg-well text-ink-soft hover:text-ink',
+                  )}
                 >
-                  {isEdit ? 'Save Changes' : 'Add Subject'}
+                  <SubjectGlyph name={iconName} className="h-5 w-5" weight={selected ? 'fill' : 'regular'} />
                 </button>
-              </div>
-            </form>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Preview */}
+        <div>
+          <div className="well flex items-center gap-4 p-4">
+            <SubjectSeal icon={icon} color={color} name={name} />
+            <div className="min-w-0">
+              <p className="eyebrow">Preview</p>
+              <p className="display mt-1 text-lg text-ink wrap-anywhere">{name || 'Subject Preview'}</p>
+            </div>
+          </div>
+          {glyphFromName && (
+            <p className="field-hint">
+              This subject name has its own glyph, so the icon choice is not shown.
+            </p>
+          )}
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -253,46 +220,31 @@ interface ConfirmDialogProps {
 }
 
 function ConfirmDialog({ open, title, message, onConfirm, onCancel }: ConfirmDialogProps) {
-  if (!open) return null;
+  // The subject is gone the moment it is deleted; keep the wording it was
+  // asked with so the text does not change while the dialog closes.
+  const [shownMessage, setShownMessage] = useState(message);
+  if (open && shownMessage !== message) setShownMessage(message);
+
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          key="confirm-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={onCancel}
-        >
-          <motion.div
-            key="confirm-dialog"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl"
-          >
-            <h3 className="text-lg font-semibold mb-2">{title}</h3>
-            <p className="text-sm text-[hsl(var(--muted-foreground))] mb-6">{message}</p>
-            <div className="flex items-center justify-end gap-3">
-              <button
-                onClick={onCancel}
-                className="px-4 py-2 rounded-xl text-sm font-medium hover:bg-[hsl(var(--muted))] transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={onConfirm}
-                className="px-5 py-2 rounded-xl text-sm font-medium text-white bg-red-600 hover:bg-red-700 transition shadow-lg shadow-red-500/20"
-              >
-                Delete
-              </button>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <Modal
+      open={open}
+      onClose={onCancel}
+      size="sm"
+      eyebrow="Please confirm"
+      title={title}
+      footer={
+        <>
+          <button type="button" onClick={onCancel} className="btn btn-outline">
+            Cancel
+          </button>
+          <button type="button" onClick={onConfirm} className="btn btn-danger">
+            Delete
+          </button>
+        </>
+      }
+    >
+      <p className="text-sm text-ink-soft wrap-anywhere">{open ? message : shownMessage}</p>
+    </Modal>
   );
 }
 
@@ -369,35 +321,73 @@ export default function SubjectsPage() {
   }
 
   return (
-    <>
-      <PageHeader title="Subjects" description="Your syllabus, organized into focused learning spaces." className="mb-5">
-        <button
-          onClick={() => setShowAddDialog(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl text-sm font-medium hover:opacity-90 transition shadow-lg shadow-indigo-500/20"
-        >
-          <Plus className="w-4 h-4" />
+    <div className="space-y-6 sm:space-y-8">
+      <PageHeader
+        title="Subjects"
+        description="Your syllabus, organized into focused learning spaces."
+        art="subjects"
+      >
+        <button type="button" onClick={() => setShowAddDialog(true)} className="btn btn-primary">
+          <Plus className="h-4 w-4" weight="bold" aria-hidden="true" />
           Add Subject
         </button>
       </PageHeader>
 
-      <section className="mb-5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4" aria-label="Syllabus overview">
-        <div className="flex items-center gap-4 min-w-0">
-          <div className="min-w-20 shrink-0"><p className="text-2xl font-semibold tabular-nums">{syllabusStats.percent}%</p><p className="text-[11px] text-[hsl(var(--muted-foreground))]">syllabus complete</p></div>
-          <div className="h-9 w-px bg-[hsl(var(--border))] shrink-0" />
-          <p className="text-xs text-[hsl(var(--muted-foreground))] min-w-0"><span className="font-medium text-[hsl(var(--foreground))]">{subjects.length} subjects</span><br />{syllabusStats.completed} of {syllabusStats.total} topics complete</p>
+      {/* Syllabus at a glance, with the tools that shape the list below */}
+      <Reveal as="section" aria-label="Syllabus overview" delay={0.08} className="card p-5 sm:p-7">
+        <div className="flex flex-wrap items-end gap-x-10 gap-y-5 sm:gap-x-14">
+          <div className="min-w-0">
+            <p className="figure text-4xl text-ink">
+              {syllabusStats.percent}
+              <span className="ml-0.5 text-xl text-ink-soft">%</span>
+            </p>
+            <p className="mt-1.5 text-sm font-semibold text-ink-soft">syllabus complete</p>
+          </div>
+          <div className="min-w-0">
+            <p className="figure text-3xl text-ink">{subjects.length}</p>
+            <p className="mt-1.5 text-sm font-semibold text-ink-soft">subjects</p>
+          </div>
+          <div className="min-w-0">
+            <p className="figure text-3xl text-ink">
+              {syllabusStats.completed}
+              <span className="ml-1.5 text-lg text-ink-soft">of {syllabusStats.total}</span>
+            </p>
+            <p className="mt-1.5 text-sm font-semibold text-ink-soft">topics complete</p>
+          </div>
         </div>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full lg:w-auto lg:justify-end">
-          <label className="relative block w-full sm:w-60 min-w-0">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[hsl(var(--muted-foreground))]" />
+
+        <div
+          className="meter meter-lg mt-5"
+          role="progressbar"
+          aria-label="Syllabus complete"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={syllabusStats.percent}
+        >
+          <div className="meter-fill animate-grow [animation-delay:300ms]" style={{ width: `${syllabusStats.percent}%` }} />
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-line pt-5">
+          <label className="search min-w-0 grow basis-52">
+            <Search aria-hidden="true" />
             <span className="sr-only">Search subjects</span>
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search subjects" className="h-10 w-full rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]" />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search subjects"
+              className="field"
+            />
           </label>
-          <label className="flex items-center justify-between sm:justify-start gap-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 h-10 shrink-0 w-full sm:w-auto">
-            <div className="flex items-center gap-2 min-w-0">
-              <ArrowDownWideNarrow className="h-4 w-4 text-[hsl(var(--muted-foreground))] shrink-0" />
-              <span className="sr-only">Sort subjects</span>
-            </div>
-            <select aria-label="Sort subjects" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-full w-full sm:w-auto bg-transparent text-xs outline-none cursor-pointer">
+          <label className="flex min-w-0 items-center gap-2">
+            <ArrowDownWideNarrow className="h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true" />
+            <span className="sr-only">Sort subjects</span>
+            <select
+              aria-label="Sort subjects"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as typeof sort)}
+              className="field field-sm w-auto min-w-0 max-w-full"
+            >
               <option value="attention">Needs attention</option>
               <option value="progress">Progress</option>
               <option value="remaining">Topics remaining</option>
@@ -405,10 +395,10 @@ export default function SubjectsPage() {
             </select>
           </label>
         </div>
-      </section>
+      </Reveal>
 
       {subjectsLoading ? (
-        <CardGridLoader cards={6} />
+        <CardGridLoader cards={6} className="lg:grid-cols-2 xl:grid-cols-3" />
       ) : subjects.length === 0 ? (
         <EmptyState
           icon={FolderOpen}
@@ -418,7 +408,7 @@ export default function SubjectsPage() {
           onAction={() => setShowAddDialog(true)}
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 gpu-smooth">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           <AnimatePresence mode="popLayout">
             {visibleSubjects.map((subject, idx) => (
               <SubjectCard
@@ -431,7 +421,17 @@ export default function SubjectsPage() {
               />
             ))}
           </AnimatePresence>
-          {visibleSubjects.length === 0 && <div className="col-span-full rounded-xl border border-dashed border-[hsl(var(--border))] py-12 text-center"><Search className="mx-auto h-6 w-6 text-[hsl(var(--muted-foreground))]" /><p className="mt-2 text-sm font-medium">No subjects match “{search}”</p><button type="button" onClick={() => setSearch('')} className="mt-2 text-xs text-indigo-400 hover:text-indigo-300">Clear search</button></div>}
+          {visibleSubjects.length === 0 && (
+            <div className="col-span-full flex flex-col items-center rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-12 text-center">
+              <span className="orb" aria-hidden="true">
+                <Search weight="duotone" />
+              </span>
+              <p className="display mt-4 text-xl text-ink wrap-anywhere">No subjects match “{search}”</p>
+              <button type="button" onClick={() => setSearch('')} className="btn btn-outline btn-sm mt-5">
+                Clear search
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -461,6 +461,6 @@ export default function SubjectsPage() {
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
       />
-    </>
+    </div>
   );
 }

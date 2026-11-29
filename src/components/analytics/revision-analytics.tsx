@@ -1,9 +1,11 @@
 'use client';
 
 import { useMemo } from 'react';
-import { motion } from 'framer-motion';
-import { RotateCcw, CheckCheck, RefreshCw, AlertCircle } from 'lucide-react';
+import { RotateCcw, CheckCheck } from '@/components/ui/icons';
 import type { SubjectAnalyticsSummary } from '@/lib/analytics-calculations';
+import { subjectStyle } from '@/lib/subject-display';
+import { SectionHeading } from '@/components/ui/section-heading';
+import { ProgressRing } from '@/components/shared/progress-ring';
 
 interface RevisionAnalyticsProps {
   summaries: SubjectAnalyticsSummary[];
@@ -23,84 +25,65 @@ export function RevisionAnalytics({ summaries, totalRevisionsCount }: RevisionAn
     totalTopicsOverall > 0 ? Math.round((totalRevisedTopics / totalTopicsOverall) * 100) : 0;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.2 }}
-      className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-5 shadow-sm"
-    >
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-400">
-            <RotateCcw className="h-4 w-4" />
-          </div>
+    <section className="card h-full p-5 sm:p-7" aria-labelledby="analytics-revision-title">
+      <SectionHeading
+        id="analytics-revision-title"
+        title="Revision Intelligence"
+        description="Active recall frequency and syllabus revision depth"
+        action={
+          <span className="tag tag-gold num">
+            <RotateCcw weight="bold" aria-hidden="true" />
+            {totalRevisionsCount} Revisions Done
+          </span>
+        }
+      />
+
+      {/* Coverage dial and header figures */}
+      <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-6">
+        <div className="flex shrink-0 flex-col items-center gap-2.5 text-center">
+          <ProgressRing value={overallRevisionCoverage} size={132} strokeWidth={11} />
           <div>
-            <h3 className="text-sm font-semibold text-[hsl(var(--foreground))]">
-              Revision Intelligence
-            </h3>
-            <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
-              Active recall frequency and syllabus revision depth
-            </p>
+            <p className="eyebrow">Revision Coverage</p>
+            <p className="mt-0.5 text-xs text-ink-soft">Of full syllabus covered</p>
           </div>
         </div>
-        <span className="rounded-full bg-purple-500/10 px-2.5 py-0.5 text-xs font-semibold text-purple-400 border border-purple-500/20">
-          {totalRevisionsCount} Revisions Done
-        </span>
-      </div>
 
-      {/* Header Metric Pills */}
-      <div className="grid grid-cols-2 gap-2.5 mb-4">
-        <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/30 p-2.5">
-          <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1.5">
-            <CheckCheck className="h-3.5 w-3.5 text-purple-400" />
+        <dl className="min-w-0 flex-1 basis-44">
+          <dt className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+            <CheckCheck className="h-4 w-4 shrink-0 text-gold" weight="bold" aria-hidden="true" />
             Revised Topics
-          </div>
-          <div className="text-base font-bold text-[hsl(var(--foreground))] mt-1">
-            {totalRevisedTopics} / {totalTopicsOverall}
-          </div>
-          <div className="text-[10px] text-zinc-500 mt-0.5">Unique topics revised</div>
-        </div>
-
-        <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/30 p-2.5">
-          <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1.5">
-            <RefreshCw className="h-3.5 w-3.5 text-emerald-400" />
-            Revision Coverage
-          </div>
-          <div className="text-base font-bold text-[hsl(var(--foreground))] mt-1">
-            {overallRevisionCoverage}%
-          </div>
-          <div className="text-[10px] text-zinc-500 mt-0.5">Of full syllabus covered</div>
-        </div>
+          </dt>
+          <dd className="mt-1">
+            <span className="figure text-3xl text-ink wrap-anywhere">
+              {totalRevisedTopics} / {totalTopicsOverall}
+            </span>
+            <span className="mt-0.5 block text-xs text-ink-soft">Unique topics revised</span>
+          </dd>
+        </dl>
       </div>
 
       {/* Subject Revision Coverage Breakdown */}
-      <div className="space-y-3">
-        <div className="text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
-          Subject-Wise Revision Coverage
-        </div>
-        {summaries.map((s) => (
-          <div key={s.subjectId} className="space-y-1">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-[hsl(var(--foreground))] font-medium truncate flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: s.color }} />
-                {s.name}
-              </span>
-              <span className="text-zinc-400 font-mono text-[11px]">
-                {s.revisedTopics} / {s.totalTopics} ({s.revisionCoveragePercent}%)
-              </span>
-            </div>
-            <div className="w-full bg-[hsl(var(--muted))] rounded-full h-1.5 overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{
-                  width: `${s.revisionCoveragePercent}%`,
-                  backgroundColor: s.color,
-                }}
-              />
-            </div>
-          </div>
-        ))}
+      <div className="mt-6 border-t border-line pt-5">
+        <h3 className="eyebrow mb-4">Subject-Wise Revision Coverage</h3>
+        <ul className="space-y-4">
+          {summaries.map((s) => (
+            <li key={s.subjectId} style={subjectStyle(s.color)}>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <p className="flex min-w-0 items-start gap-2 text-sm font-semibold text-ink">
+                  <span aria-hidden="true" className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-subject" />
+                  <span className="min-w-0 wrap-anywhere">{s.name}</span>
+                </p>
+                <p className="num shrink-0 text-xs font-semibold text-ink-soft">
+                  {s.revisedTopics} / {s.totalTopics} ({s.revisionCoveragePercent}%)
+                </p>
+              </div>
+              <div className="meter mt-2">
+                <div className="meter-fill meter-fill-subject" style={{ width: `${s.revisionCoveragePercent}%` }} />
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
-    </motion.div>
+    </section>
   );
 }

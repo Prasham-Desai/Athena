@@ -19,8 +19,16 @@ Athena is a premium study management dashboard designed for students and self-le
 - **Components**: [Radix UI](https://www.radix-ui.com/)
 - **Animations**: [Framer Motion](https://www.framer.com/motion/)
 - **State Management**: [Zustand](https://zustand-demo.pmnd.rs/)
-- **Icons**: [Lucide React](https://lucide.dev/)
+- **Icons**: [Phosphor Icons](https://phosphoricons.com/) (through `src/components/ui/icons.tsx`)
 - **Charts**: [Recharts](https://recharts.org/)
+
+## Design
+
+Athena uses the "Rosé" design system: a blush page with soft drifting light, white cards on plum-tinted shadows, Playfair Display for titles and DM Sans for interface text, one plum-to-coral accent, and a set of custom SVG illustrations (`src/components/brand/art.tsx`). Light and dark themes share the same tokens.
+
+- Rules, tokens and component classes: [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) and `src/app/globals.css`
+- Shared primitives: `src/components/ui/` and `src/components/shared/`
+- Approved mockup: `design-options/b-rose.html`
 
 ## Getting Started
 

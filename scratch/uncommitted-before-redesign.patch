@@ -1,0 +1,999 @@
+diff --git a/src/app/anatomy/page.tsx b/src/app/anatomy/page.tsx
+index 01aabc9..2fbfbf2 100644
+--- a/src/app/anatomy/page.tsx
++++ b/src/app/anatomy/page.tsx
+@@ -104,10 +104,12 @@ export default function AnatomyPage() {
+                     <motion.div
+                       layoutId="anatomy-gender-active"
+                       className={cn(
++                        'absolute inset-0 rounded-lg',
+                         'absolute inset-0 rounded-lg gpu-smooth',
+                         config.activeGradient,
+                         config.activeShadow
+                       )}
++                      transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
+                       style={{ willChange: 'transform' }}
+                       transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                     />
+@@ -147,6 +149,7 @@ export default function AnatomyPage() {
+                       type="button"
+                       onClick={() => setActiveSystemId(sys.id)}
+                       className={cn(
++                        'relative px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-150 shrink-0',
+                         'relative px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 active:scale-95 cursor-pointer shrink-0',
+                         isCurrent
+                           ? 'text-[hsl(var(--background))] font-semibold'
+@@ -156,6 +159,8 @@ export default function AnatomyPage() {
+                       {isCurrent && (
+                         <motion.div
+                           layoutId="anatomy-system-active"
++                          className="absolute inset-0 bg-[hsl(var(--foreground))] rounded-lg shadow-sm"
++                          transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
+                           className="absolute inset-0 bg-[hsl(var(--foreground))] rounded-lg shadow-sm gpu-smooth"
+                           style={{ willChange: 'transform' }}
+                           transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+diff --git a/src/app/layout.tsx b/src/app/layout.tsx
+index c98204e..88960c1 100644
+--- a/src/app/layout.tsx
++++ b/src/app/layout.tsx
+@@ -48,6 +48,7 @@ export default function RootLayout({
+   return (
+     <html lang="en" suppressHydrationWarning>
+       <body className="min-h-screen gradient-bg">
++        <Providers>
+         <TouchProvider>
+           <NavigationProgressBar />
+           <Providers>
+@@ -72,6 +73,7 @@ export default function RootLayout({
+             {children}
+           </AuthGuard>
+           <Toaster />
++        </Providers>
+           </Providers>
+         </TouchProvider>
+       </body>
+diff --git a/src/app/notes/page.tsx b/src/app/notes/page.tsx
+index ac23fa0..576ba68 100644
+--- a/src/app/notes/page.tsx
++++ b/src/app/notes/page.tsx
+@@ -335,8 +335,10 @@ export default function NotesPage() {
+           {activeSubject && (
+             <button
+               onClick={() => handleSelectSubject(null)}
++              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--card))] border border-[hsl(var(--border))] transition"
+               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-500/15 border border-indigo-500/35 text-indigo-400 hover:bg-indigo-500/25 hover:border-indigo-400 hover:text-indigo-300 transition-all shadow-sm group"
+             >
++              <ArrowLeft className="w-3.5 h-3.5" />
+               <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
+               <span>All Subjects</span>
+             </button>
+@@ -474,8 +476,10 @@ export default function NotesPage() {
+                     <div className="flex items-center gap-2 shrink-0">
+                       <button
+                         onClick={() => handleSelectSubject(null)}
++                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-[hsl(var(--foreground))] border border-[hsl(var(--border))]/50 transition-colors"
+                         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-500/15 border border-indigo-500/35 text-indigo-400 hover:bg-indigo-500/25 hover:border-indigo-400 hover:text-indigo-300 transition-all shadow-sm group"
+                       >
++                        <ArrowLeft className="w-3.5 h-3.5" />
+                         <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
+                         <span>All Subjects</span>
+                       </button>
+diff --git a/src/app/revisions/[id]/page.tsx b/src/app/revisions/[id]/page.tsx
+index fceae9b..8fbeba6 100644
+--- a/src/app/revisions/[id]/page.tsx
++++ b/src/app/revisions/[id]/page.tsx
+@@ -1,11 +1,16 @@
+ 'use client';
+ 
++import { useState, useMemo, useCallback, use } from 'react';
++import { useRouter } from 'next/navigation';
+ import { useState, useMemo, use } from 'react';
+ import Link from 'next/link';
++import { motion, AnimatePresence } from 'framer-motion';
+ import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
+ import {
+   ArrowLeft,
+   ChevronDown,
++  Minus,
++  Plus,
+   Search,
+   X,
+   BookOpen,
+@@ -33,6 +38,8 @@ import { getSubjectDisplayName, getSubjectEnglishTitle } from '@/lib/subject-dis
+ import { useHydration } from '@/hooks/use-hydration';
+ import { PageHeader } from '@/components/shared/page-header';
+ import { PageLoader } from '@/components/ui/loading';
++import { cn, IMPORTANCE_TAG_CONFIG } from '@/lib/utils';
++import type { Topic, Chapter, Subtopic } from '@/types';
+ import { cn, IMPORTANCE_TAG_CONFIG, isOverdue, isToday } from '@/lib/utils';
+ import type { Topic, Chapter } from '@/types';
+ 
+@@ -299,6 +306,7 @@ function ChapterAccordion({ chapter, subjectId, defaultOpen = false, subjectColo
+         >
+           <h3 className="font-semibold text-sm sm:text-base break-words">{chapter.name}</h3>
+           <p className="text-xs text-[hsl(var(--muted-foreground))] mt-0.5">
++            {chapter.topics.length} topics
+             {chapter.topics.length} topic{chapter.topics.length === 1 ? '' : 's'}
+           </p>
+         </button>
+@@ -336,6 +344,7 @@ function ChapterAccordion({ chapter, subjectId, defaultOpen = false, subjectColo
+             <div className="p-3 sm:p-4 space-y-2">
+               {chapter.topics.length === 0 ? (
+                 <div className="text-center py-4 text-xs text-[hsl(var(--muted-foreground))]">
++                  No topics in this chapter yet.
+                   No topics matching the current filter.
+                 </div>
+               ) : (
+@@ -357,6 +366,7 @@ function ChapterAccordion({ chapter, subjectId, defaultOpen = false, subjectColo
+ export default function RevisionSubjectPage({ params }: { params: Promise<{ id: string }> }) {
+   const { id } = use(params);
+   const hydrated = useHydration();
++  const router = useRouter();
+   
+   const { subject, isResolving: subjectResolving } = useResolvedSubject(id, hydrated);
+ 
+@@ -365,6 +375,7 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id:
+   const [searchQuery, setSearchQuery] = useState('');
+   const [topicFilter, setTopicFilter] = useState<TopicFilter>('all');
+ 
++  const filteredChapters = useMemo(() => {
+   // Paper bifurcation (matching /subjects/[id])
+   const availablePapers = useMemo(() => {
+     if (!subject) return ['Paper 1'];
+@@ -378,9 +389,21 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id:
+   // Chapters belonging to the selected paper
+   const paperChapters = useMemo(() => {
+     if (!subject) return [];
++    if (!searchQuery.trim()) return subject.chapters;
+     return subject.chapters.filter((c) => (c.paper || 'Paper 1') === currentPaper);
+   }, [subject, currentPaper]);
+ 
++    const query = searchQuery.toLowerCase();
++    return subject.chapters.map((ch) => {
++      const filteredTopics = ch.topics.filter(
++        (t) =>
++          t.name.toLowerCase().includes(query) ||
++          t.subtopics?.some((sub) => sub.name.toLowerCase().includes(query))
++      );
++      
++      // Include chapter if its name matches or it has matching topics
++      if (ch.name.toLowerCase().includes(query) || filteredTopics.length > 0) {
++        return { ...ch, topics: filteredTopics.length > 0 ? filteredTopics : ch.topics };
+   // Topic filter counts for the current paper
+   const filterCounts = useMemo(() => {
+     let all = 0, due = 0, revised = 0, notRevised = 0;
+@@ -456,12 +479,18 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id:
+ 
+       return null;
+     }).filter(Boolean) as Chapter[];
++  }, [subject, searchQuery]);
+   }, [paperChapters, searchQuery, topicFilter]);
+ 
++  if (!hydrated) {
+   if (!hydrated || subjectResolving) {
+     return <PageLoader label="Loading revision details" variant="detail" />;
+   }
+ 
++  if (subjectResolving) {
++    return <PageLoader label="Loading revision details" variant="detail" />;
++  }
++
+   if (!subject) {
+     return (
+       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
+@@ -469,6 +498,7 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id:
+           <BookOpen className="w-8 h-8 text-[hsl(var(--muted-foreground))]" />
+         </div>
+         <h2 className="text-xl font-bold">Subject not found</h2>
++        <Link href="/revisions" className="text-[hsl(var(--primary))] hover:underline">
+         <Link
+           href="/revisions"
+           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 hover:bg-indigo-500/25 hover:border-indigo-400 transition-all shadow-sm"
+@@ -503,13 +533,25 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id:
+         {/* Prominent, visually highlighted Back button */}
+         <Link
+           href="/revisions"
++          className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-xl bg-[hsl(var(--muted))] hover:bg-[hsl(var(--accent))] transition-colors"
+           className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-indigo-500/15 border border-indigo-500/35 text-indigo-400 hover:bg-indigo-500/25 hover:border-indigo-400 hover:text-indigo-300 transition-all shadow-sm hover:shadow-indigo-500/10 group shrink-0"
+         >
++          <ArrowLeft className="w-4 h-4" />
++          <span className="hidden sm:inline">Back</span>
+           <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+           <span>Back to Revisions</span>
+         </Link>
+       </PageHeader>
+ 
++      <div className="mb-6 relative">
++        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[hsl(var(--muted-foreground))]" />
++        <input
++          type="text"
++          placeholder="Search topics or subtopics..."
++          value={searchQuery}
++          onChange={(e) => setSearchQuery(e.target.value)}
++          className="w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2.5 pl-10 text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/50 transition"
++        />
+       {/* Paper Tabs — Paper-wise bifurcation following subjects page convention */}
+       {availablePapers.length > 1 && (
+         <LayoutGroup id="revision-paper-tabs">
+@@ -618,6 +660,11 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id:
+         </LayoutGroup>
+       </div>
+ 
++      <div className="space-y-4">
++        {filteredChapters.length === 0 ? (
++          <div className="text-center py-12">
++            <div className="w-14 h-14 rounded-2xl bg-[hsl(var(--muted))] flex items-center justify-center mx-auto mb-3">
++              <Search className="w-7 h-7 text-[hsl(var(--muted-foreground))]" />
+       {/* Chapters & Topics List */}
+       <AnimatePresence mode="wait">
+         <motion.div
+@@ -652,6 +699,24 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id:
+                 </button>
+               )}
+             </div>
++            <h3 className="font-semibold mb-1">No topics found</h3>
++            <p className="text-sm text-[hsl(var(--muted-foreground))]">
++              Try adjusting your search query.
++            </p>
++          </div>
++        ) : (
++          filteredChapters.map((chapter) => (
++            <ChapterAccordion
++              key={chapter.id}
++              chapter={chapter}
++              subjectId={subject.id}
++              subjectColor={subject.color}
++              subjectIcon={subject.icon}
++              defaultOpen={filteredChapters.length === 1 || searchQuery.length > 0}
++            />
++          ))
++        )}
++      </div>
+           ) : (
+             filteredChapters.map((chapter) => (
+               <ChapterAccordion
+diff --git a/src/app/revisions/page.tsx b/src/app/revisions/page.tsx
+index 84e6a60..7f6412d 100644
+--- a/src/app/revisions/page.tsx
++++ b/src/app/revisions/page.tsx
+@@ -1,10 +1,12 @@
+ 'use client';
+ 
++import { useState, useMemo, useCallback } from 'react';
+ import { useState, useMemo } from 'react';
+ import { motion, AnimatePresence } from 'framer-motion';
+ import { BookOpen } from 'lucide-react';
+ 
+ import { useSubjectsStore } from '@/store/subjects-store';
++import { useActivityStore } from '@/store/activity-store';
+ import { useHydration } from '@/hooks/use-hydration';
+ import { PageHeader } from '@/components/shared/page-header';
+ import { EmptyState } from '@/components/shared/empty-state';
+@@ -12,6 +14,7 @@ import { cn, isOverdue, isToday } from '@/lib/utils';
+ import type { Subject } from '@/types';
+ 
+ import { RevisionStatsHeader } from '@/components/revisions/revision-stats-header';
++import { RevisionControlsBar, type RevisionFilter, type RevisionSort, type ViewMode } from '@/components/revisions/revision-controls-bar';
+ import { RevisionControlsBar, type RevisionSort, type ViewMode } from '@/components/revisions/revision-controls-bar';
+ import { SubjectCard } from '@/components/shared/subject-card';
+ import { getSubjectDisplayName } from '@/lib/subject-display';
+@@ -22,16 +25,44 @@ export default function RevisionsPage() {
+ 
+   const subjects = useSubjectsStore((s) => s.subjects);
+   const subjectsLoading = useSubjectsStore((s) => s.isLoading);
++  // Local state
+ 
+   // Local state for subject selection
+   const [searchQuery, setSearchQuery] = useState('');
++  const [filter, setFilter] = useState<RevisionFilter>('all');
+   const [sortBy, setSortBy] = useState<RevisionSort>('progress');
+   const [viewMode, setViewMode] = useState<ViewMode>('grid');
+ 
++  // Compute counts for filters
++  const filterCounts = useMemo(() => {
++    let all = 0, due = 0, revised = 0, notRevised = 0;
++    
++    subjects.forEach(s => {
++      s.chapters.forEach(c => {
++        c.topics.forEach(t => {
++          all++;
++          const isRevisable = t.status === 'completed' || t.status === 'revised';
++          if (isRevisable) {
++            const hasRevisions = t.revisionCount > 0;
++            const isTopicDue = t.nextRevisionDue && (isOverdue(t.nextRevisionDue) || isToday(t.nextRevisionDue));
++            
++            if (isTopicDue) due++;
++            if (hasRevisions) revised++;
++            if (!hasRevisions) notRevised++;
++          }
++        });
++      });
++    });
++
++    return { all, due, revised, notRevised };
++  }, [subjects]);
++
++  // Filter and sort subjects
+   // Filter and sort subjects for revision
+   const filteredAndSortedSubjects = useMemo(() => {
+     let result = [...subjects];
+ 
++    // Search filter
+     // Search filter across subjects, chapters, and topics
+     if (searchQuery) {
+       const q = searchQuery.toLowerCase();
+@@ -44,8 +75,33 @@ export default function RevisionsPage() {
+       });
+     }
+ 
++    // Status filter (this filters out subjects that don't have ANY topics matching the criteria)
++    if (filter !== 'all') {
++      result = result.filter(s => {
++        return s.chapters.some(c => {
++          return c.topics.some(t => {
++            const isRevisable = t.status === 'completed' || t.status === 'revised';
++            if (!isRevisable) return false;
++            
++            if (filter === 'due') {
++              return t.nextRevisionDue && (isOverdue(t.nextRevisionDue) || isToday(t.nextRevisionDue));
++            }
++            if (filter === 'revised') {
++              return t.revisionCount > 0;
++            }
++            if (filter === 'not-revised') {
++              return t.revisionCount === 0;
++            }
++            return true;
++          });
++        });
++      });
++    }
++
++    // Sort
+     // Sort subjects
+     result.sort((a, b) => {
++      if (sortBy === 'name') return a.name.localeCompare(b.name);
+       if (sortBy === 'name') return getSubjectDisplayName(a).localeCompare(getSubjectDisplayName(b));
+       
+       const getSubjectStats = (subject: Subject) => {
+@@ -73,6 +129,7 @@ export default function RevisionsPage() {
+     });
+ 
+     return result;
++  }, [subjects, searchQuery, filter, sortBy]);
+   }, [subjects, searchQuery, sortBy]);
+ 
+   if (!hydrated) {
+@@ -97,15 +154,25 @@ export default function RevisionsPage() {
+           <RevisionControlsBar
+             searchQuery={searchQuery}
+             onSearchChange={setSearchQuery}
++            filter={filter}
++            onFilterChange={setFilter}
+             sortBy={sortBy}
+             onSortChange={setSortBy}
+             viewMode={viewMode}
+             onViewModeChange={setViewMode}
++            filterCounts={filterCounts}
+           />
+ 
+           {filteredAndSortedSubjects.length === 0 ? (
+             <EmptyState
+               icon={BookOpen}
++              title="No topics found"
++              description="Try adjusting your search or filters to find what you're looking for."
++              actionLabel="Clear Filters"
++              onAction={() => {
++                setSearchQuery('');
++                setFilter('all');
++              }}
+               title="No subjects found"
+               description="Try adjusting your search query to find what you're looking for."
+               actionLabel="Clear Search"
+diff --git a/src/app/stories/page.tsx b/src/app/stories/page.tsx
+index 55895e3..02ff5ec 100644
+--- a/src/app/stories/page.tsx
++++ b/src/app/stories/page.tsx
+@@ -108,6 +108,7 @@ export default function StoriesPage() {
+             <button
+               type="button"
+               onClick={() => setActiveTab('story')}
++              className={`relative z-10 px-6 py-2 rounded-lg text-sm font-medium transition-colors duration-150 ${
+               className={`relative z-10 px-6 py-2 rounded-lg text-sm font-medium transition-all duration-150 active:scale-95 cursor-pointer ${
+                 activeTab === 'story'
+                   ? 'text-[hsl(var(--foreground))]'
+@@ -117,6 +118,7 @@ export default function StoriesPage() {
+               {activeTab === 'story' && (
+                 <motion.div
+                   layoutId="stories-active-tab-pill"
++                  className="absolute inset-0 bg-[hsl(var(--background))] rounded-lg shadow-sm"
+                   className="absolute inset-0 bg-[hsl(var(--background))] rounded-lg shadow-sm gpu-smooth"
+                   style={{ willChange: 'transform' }}
+                   transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
+@@ -127,6 +129,7 @@ export default function StoriesPage() {
+             <button
+               type="button"
+               onClick={() => setActiveTab('imagination')}
++              className={`relative z-10 px-6 py-2 rounded-lg text-sm font-medium transition-colors duration-150 ${
+               className={`relative z-10 px-6 py-2 rounded-lg text-sm font-medium transition-all duration-150 active:scale-95 cursor-pointer ${
+                 activeTab === 'imagination'
+                   ? 'text-[hsl(var(--foreground))]'
+@@ -136,6 +139,7 @@ export default function StoriesPage() {
+               {activeTab === 'imagination' && (
+                 <motion.div
+                   layoutId="stories-active-tab-pill"
++                  className="absolute inset-0 bg-[hsl(var(--background))] rounded-lg shadow-sm"
+                   className="absolute inset-0 bg-[hsl(var(--background))] rounded-lg shadow-sm gpu-smooth"
+                   style={{ willChange: 'transform' }}
+                   transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
+diff --git a/src/app/subjects/[id]/page.tsx b/src/app/subjects/[id]/page.tsx
+index 9aff3fd..b109525 100644
+--- a/src/app/subjects/[id]/page.tsx
++++ b/src/app/subjects/[id]/page.tsx
+@@ -1065,8 +1065,10 @@ export default function SubjectDetailPage() {
+         </p>
+         <Link
+           href="/subjects"
++          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-[hsl(var(--muted))] hover:bg-[hsl(var(--accent))] transition-colors"
+           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-500/15 border border-indigo-500/35 text-indigo-400 hover:bg-indigo-500/25 hover:border-indigo-400 hover:text-indigo-300 transition-all shadow-sm group"
+         >
++          <ArrowLeft className="w-4 h-4" />
+           <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+           <span>Back to Subjects</span>
+ 
+@@ -1083,6 +1085,8 @@ export default function SubjectDetailPage() {
+       <section className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-5">
+         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
++            <Link href="/subjects" aria-label="Back to subjects" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">
++              <ArrowLeft className="h-4 w-4" />
+             <Link
+               href="/subjects"
+               aria-label="Back to subjects"
+diff --git a/src/app/subjects/page.tsx b/src/app/subjects/page.tsx
+index e9d8111..4113faa 100644
+--- a/src/app/subjects/page.tsx
++++ b/src/app/subjects/page.tsx
+@@ -418,6 +418,7 @@ export default function SubjectsPage() {
+           onAction={() => setShowAddDialog(true)}
+         />
+       ) : (
++        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 gpu-smooth">
+           <AnimatePresence mode="popLayout">
+             {visibleSubjects.map((subject, idx) => (
+diff --git a/src/components/layout/academic-year-selector.tsx b/src/components/layout/academic-year-selector.tsx
+index 23d0af9..b8b2ef8 100644
+--- a/src/components/layout/academic-year-selector.tsx
++++ b/src/components/layout/academic-year-selector.tsx
+@@ -141,6 +141,7 @@ export function AcademicYearNavSection({
+               disabled={isSwitching}
+               title={year.name}
+               className={cn(
++                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors duration-150 relative w-full text-left select-none',
+                 'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 active:scale-95 relative w-full text-left select-none cursor-pointer',
+                 isActive
+                   ? 'text-white'
+@@ -154,6 +155,7 @@ export function AcademicYearNavSection({
+               {isActive && (
+                 <motion.div
+                   layoutId={`${idPrefix}-year-active-pill`}
++                  className={cn('absolute inset-0 rounded-xl ring-1 ring-white/15', theme.activeBg, theme.activeShadow)}
+                   className={cn('absolute inset-0 rounded-xl ring-1 ring-white/15 gpu-smooth', theme.activeBg, theme.activeShadow)}
+                   style={{ willChange: 'transform' }}
+                   transition={{
+diff --git a/src/components/layout/sidebar.tsx b/src/components/layout/sidebar.tsx
+index e87fa7d..04a70ce 100644
+--- a/src/components/layout/sidebar.tsx
++++ b/src/components/layout/sidebar.tsx
+@@ -93,6 +93,7 @@ export function Sidebar() {
+                   setMobileOpen(false);
+                 }}
+                 className={cn(
++                  'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors duration-150 relative select-none',
+                   'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 active:scale-95 cursor-pointer relative select-none',
+                   active
+                     ? 'text-white'
+@@ -102,6 +103,7 @@ export function Sidebar() {
+                 {active && (
+                   <motion.div
+                     layoutId={`${idPrefix}-sidebar-active`}
++                    className="absolute inset-0 bg-gradient-to-r from-indigo-600 via-indigo-600 to-purple-600 rounded-xl shadow-lg shadow-indigo-500/25 ring-1 ring-white/15"
+                     className="absolute inset-0 bg-gradient-to-r from-indigo-600 via-indigo-600 to-purple-600 rounded-xl shadow-lg shadow-indigo-500/25 ring-1 ring-white/15 gpu-smooth"
+                     style={{ willChange: 'transform' }}
+                     transition={{
+@@ -174,6 +176,7 @@ export function Sidebar() {
+       <div className="lg:hidden fixed top-3 left-3 right-3 z-40 flex items-center justify-between pointer-events-none">
+         <button
+           onClick={() => setMobileOpen(true)}
++          className="pointer-events-auto p-2.5 rounded-xl bg-[hsl(var(--card))] border border-[hsl(var(--border))] shadow-lg"
+           className="pointer-events-auto p-2.5 rounded-xl bg-[hsl(var(--card))] border border-[hsl(var(--border))] shadow-lg active:scale-95 transition-all duration-150 cursor-pointer"
+           aria-label="Open menu"
+         >
+diff --git a/src/components/notes/document-viewer.tsx b/src/components/notes/document-viewer.tsx
+index 1b777a1..dc1d76e 100644
+--- a/src/components/notes/document-viewer.tsx
++++ b/src/components/notes/document-viewer.tsx
+@@ -1176,9 +1176,11 @@ export function DocumentViewer({ note, onClose, onUpdate }: DocumentViewerProps)
+               }
+               onClose();
+             }}
++            className="p-2 rounded-xl text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] transition-colors shrink-0"
+             className="p-2 rounded-xl bg-indigo-500/15 border border-indigo-500/35 text-indigo-400 hover:bg-indigo-500/25 hover:border-indigo-400 hover:text-indigo-300 transition-all shadow-sm shrink-0 group"
+             title="Back to Notes"
+           >
++            <ArrowLeft className="w-5 h-5" />
+             <ArrowLeft className="w-5 h-5 transition-transform group-hover:-translate-x-0.5" />
+           </button>
+ 
+diff --git a/src/components/notes/notes-controls-bar.tsx b/src/components/notes/notes-controls-bar.tsx
+index 68cda19..a2dbf5d 100644
+--- a/src/components/notes/notes-controls-bar.tsx
++++ b/src/components/notes/notes-controls-bar.tsx
+@@ -103,6 +103,7 @@ export function NotesControlsBar({
+           <button
+             onClick={() => onSelectSubject(null)}
+             className={cn(
++              'relative flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-150',
+               'relative flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-150 active:scale-95 cursor-pointer',
+               !selectedSubjectId
+                 ? 'text-white'
+@@ -112,6 +113,8 @@ export function NotesControlsBar({
+             {!selectedSubjectId && (
+               <motion.div
+                 layoutId="notes-subject-active-pill"
++                className="absolute inset-0 bg-indigo-600 rounded-xl shadow-md"
++                transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
+                 className="absolute inset-0 bg-indigo-600 rounded-xl shadow-md gpu-smooth"
+                 style={{ willChange: 'transform' }}
+                 transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+@@ -141,6 +144,7 @@ export function NotesControlsBar({
+                 key={sub.id}
+                 onClick={() => onSelectSubject(sub.id)}
+                 className={cn(
++                  'relative flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-150',
+                   'relative flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-150 active:scale-95 cursor-pointer',
+                   isSelected
+                     ? 'text-white'
+@@ -150,6 +154,9 @@ export function NotesControlsBar({
+                 {isSelected && (
+                   <motion.div
+                     layoutId="notes-subject-active-pill"
++                    className="absolute inset-0 rounded-xl shadow-md"
++                    style={{ backgroundColor: sub.color || '#6366f1' }}
++                    transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
+                     className="absolute inset-0 rounded-xl shadow-md gpu-smooth"
+                     style={{ backgroundColor: sub.color || '#6366f1', willChange: 'transform' }}
+                     transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+diff --git a/src/components/planner/sections/tasks-section.tsx b/src/components/planner/sections/tasks-section.tsx
+index f10beef..8831338 100644
+--- a/src/components/planner/sections/tasks-section.tsx
++++ b/src/components/planner/sections/tasks-section.tsx
+@@ -196,6 +196,7 @@ export function TasksSection({
+                     setDisplayLimit(15);
+                   }}
+                   className={cn(
++                    'relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 flex items-center gap-1.5 z-10',
+                     'relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 active:scale-95 cursor-pointer flex items-center gap-1.5 z-10',
+                     isSelected
+                       ? 'text-[hsl(var(--foreground))] font-bold'
+@@ -205,10 +206,14 @@ export function TasksSection({
+                   {isSelected && (
+                     <motion.div
+                       layoutId="tasks-status-active-pill"
++                      className="absolute inset-0 bg-[hsl(var(--card))] rounded-lg shadow-sm border border-[hsl(var(--border))]/60"
+                       className="absolute inset-0 bg-[hsl(var(--card))] rounded-lg shadow-sm border border-[hsl(var(--border))]/60 gpu-smooth"
+                       style={{ willChange: 'transform' }}
+                       transition={{
+                         type: 'spring',
++                        stiffness: 400,
++                        damping: 32,
++                        mass: 0.8,
+                         stiffness: 450,
+                         damping: 35,
+                       }}
+diff --git a/src/components/revisions/revision-controls-bar.tsx b/src/components/revisions/revision-controls-bar.tsx
+index ca05f38..c205180 100644
+--- a/src/components/revisions/revision-controls-bar.tsx
++++ b/src/components/revisions/revision-controls-bar.tsx
+@@ -6,10 +6,13 @@ import {
+   X,
+   LayoutGrid,
+   List,
++  ChevronDown,
++  ChevronUp,
+ } from 'lucide-react';
+ import { cn } from '@/lib/utils';
+ 
+ // ---------------------------------------------------------------------------
++// Exported types — used by the revisions page
+ // Exported types — used by revisions pages
+ // ---------------------------------------------------------------------------
+ export type RevisionFilter = 'all' | 'due' | 'revised' | 'not-revised';
+@@ -22,18 +25,41 @@ export type ViewMode = 'list' | 'grid';
+ interface RevisionControlsBarProps {
+   searchQuery: string;
+   onSearchChange: (query: string) => void;
++  filter: RevisionFilter;
++  onFilterChange: (filter: RevisionFilter) => void;
+   sortBy: RevisionSort;
+   onSortChange: (sort: RevisionSort) => void;
+   viewMode: ViewMode;
+   onViewModeChange: (mode: ViewMode) => void;
++  filterCounts: {
++    all: number;
++    due: number;
++    revised: number;
++    notRevised: number;
++  };
+ }
+ 
++// ---------------------------------------------------------------------------
++// Filter pill config
++// ---------------------------------------------------------------------------
++const FILTER_OPTIONS: {
++  value: RevisionFilter;
++  label: string;
++  countKey: keyof RevisionControlsBarProps['filterCounts'];
++}[] = [
++  { value: 'all', label: 'All', countKey: 'all' },
++  { value: 'due', label: 'Due for Revision', countKey: 'due' },
++  { value: 'revised', label: 'Revised', countKey: 'revised' },
++  { value: 'not-revised', label: 'Not Revised', countKey: 'notRevised' },
++];
++
+ // ---------------------------------------------------------------------------
+ // Sort options
+ // ---------------------------------------------------------------------------
+ const SORT_OPTIONS: { value: RevisionSort; label: string }[] = [
+   { value: 'progress', label: 'Progress' },
+   { value: 'name', label: 'Name' },
++  { value: 'progress', label: 'Progress' },
+   { value: 'due-count', label: 'Due Count' },
+ ];
+ 
+@@ -43,18 +69,44 @@ const SORT_OPTIONS: { value: RevisionSort; label: string }[] = [
+ export function RevisionControlsBar({
+   searchQuery,
+   onSearchChange,
++  filter,
++  onFilterChange,
+   sortBy,
+   onSortChange,
+   viewMode,
+   onViewModeChange,
++  filterCounts,
+ }: RevisionControlsBarProps) {
+   return (
+     <motion.div
+       initial={{ opacity: 0, y: 10 }}
+       animate={{ opacity: 1, y: 0 }}
+       transition={{ delay: 0.1 }}
++      className="mb-4 sm:mb-6 space-y-3"
+       className="mb-4 sm:mb-6"
+     >
++      {/* ----------------------------------------------------------------- */}
++      {/* Row 1 — Search                                                    */}
++      {/* ----------------------------------------------------------------- */}
++      <div className="relative">
++        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[hsl(var(--muted-foreground))]" />
++        <input
++          type="text"
++          placeholder="Search subjects, chapters, or topics…"
++          value={searchQuery}
++          onChange={(e) => onSearchChange(e.target.value)}
++          className="w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2.5 pl-10 text-sm placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/50 transition"
++        />
++        {searchQuery && (
++          <button
++            onClick={() => onSearchChange('')}
++            className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] transition"
++            aria-label="Clear search"
++          >
++            <X className="h-4 w-4" />
++          </button>
++        )}
++      </div>
+       <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+         {/* Search Input */}
+         <div className="relative flex-1 min-w-0 max-w-md">
+@@ -77,21 +129,77 @@ export function RevisionControlsBar({
+           )}
+         </div>
+ 
++      {/* ----------------------------------------------------------------- */}
++      {/* Row 2 — Filters + Sort + View Toggle + Expand/Collapse            */}
++      {/* ----------------------------------------------------------------- */}
++      <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between min-w-0">
++        {/* Filter pills — horizontal scroll on mobile, wrap on desktop */}
++        <LayoutGroup id="revision-filter-tabs">
++          <div
++            className={cn(
++              'flex gap-1.5 sm:flex-wrap w-full sm:w-auto relative items-center p-1 rounded-xl bg-[hsl(var(--muted))]/60 border border-[hsl(var(--border))]/50',
++              'flex-nowrap overflow-x-auto pb-1 sm:pb-1 sm:overflow-x-visible',
++              '[&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'
++            )}
++          >
++            {FILTER_OPTIONS.map((opt) => {
++              const isActive = filter === opt.value;
++              const count = filterCounts[opt.countKey];
++
++              return (
++                <button
++                  key={opt.value}
++                  onClick={() => onFilterChange(opt.value)}
++                  className={cn(
++                    'relative flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap',
++                    isActive
++                      ? 'text-white'
++                      : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
++                  )}
++                >
++                  {isActive && (
++                    <motion.div
++                      layoutId="revision-filter-active-pill"
++                      className="absolute inset-0 bg-[hsl(var(--primary))] rounded-lg shadow-sm"
++                      transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
++                    />
++                  )}
++                  <span className="relative z-10">{opt.label}</span>
++                  <span
++                    className={cn(
++                      'relative z-10 ml-1.5 inline-flex items-center justify-center min-w-[1.25rem] h-[1.125rem] px-1 rounded-full text-[0.625rem] font-semibold transition-colors duration-150',
++                      isActive
++                        ? 'bg-white/25 text-white'
++                        : 'bg-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]'
++                    )}
++                  >
++                    {count}
++                  </span>
++                </button>
++              );
++            })}
++          </div>
++        </LayoutGroup>
++
++        {/* Right side controls */}
+         {/* Right side controls: Sort + View Toggle */}
+         <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+           {/* Sort dropdown */}
+           <select
+             value={sortBy}
+             onChange={(e) => onSortChange(e.target.value as RevisionSort)}
++            className="h-8 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 pr-7 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/50 transition appearance-none cursor-pointer"
+             className="h-10 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 pr-8 text-xs font-medium text-[hsl(var(--foreground))] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/50 transition appearance-none cursor-pointer"
+             style={{
+               backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`,
+               backgroundRepeat: 'no-repeat',
++              backgroundPosition: 'right 0.5rem center',
+               backgroundPosition: 'right 0.6rem center',
+             }}
+           >
+             {SORT_OPTIONS.map((opt) => (
+               <option key={opt.value} value={opt.value}>
++                {opt.label}
+                 Sort: {opt.label}
+               </option>
+             ))}
+@@ -99,10 +207,12 @@ export function RevisionControlsBar({
+ 
+           {/* View toggle */}
+           <LayoutGroup id="revision-view-mode-tabs">
++            <div className="relative flex items-center p-0.5 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/50">
+             <div className="relative flex items-center p-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] h-10">
+               <button
+                 onClick={() => onViewModeChange('list')}
+                 className={cn(
++                  'relative z-10 p-1.5 rounded-md transition-colors duration-150',
+                   'relative z-10 p-1.5 rounded-lg transition-all duration-150 active:scale-95 cursor-pointer',
+                   viewMode === 'list'
+                     ? 'text-white'
+@@ -113,16 +223,20 @@ export function RevisionControlsBar({
+                 {viewMode === 'list' && (
+                   <motion.div
+                     layoutId="revision-view-mode-pill"
++                    className="absolute inset-0 bg-[hsl(var(--primary))] rounded-md shadow-sm"
++                    transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
+                     className="absolute inset-0 bg-[hsl(var(--primary))] rounded-lg shadow-sm gpu-smooth"
+                     style={{ willChange: 'transform' }}
+                     transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                   />
+                 )}
++                <List className="relative z-10 h-3.5 w-3.5" />
+                 <List className="relative z-10 h-4 w-4" />
+               </button>
+               <button
+                 onClick={() => onViewModeChange('grid')}
+                 className={cn(
++                  'relative z-10 p-1.5 rounded-md transition-colors duration-150',
+                   'relative z-10 p-1.5 rounded-lg transition-all duration-150 active:scale-95 cursor-pointer',
+                   viewMode === 'grid'
+                     ? 'text-white'
+@@ -133,11 +247,14 @@ export function RevisionControlsBar({
+                 {viewMode === 'grid' && (
+                   <motion.div
+                     layoutId="revision-view-mode-pill"
++                    className="absolute inset-0 bg-[hsl(var(--primary))] rounded-md shadow-sm"
++                    transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
+                     className="absolute inset-0 bg-[hsl(var(--primary))] rounded-lg shadow-sm gpu-smooth"
+                     style={{ willChange: 'transform' }}
+                     transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                   />
+                 )}
++                <LayoutGrid className="relative z-10 h-3.5 w-3.5" />
+                 <LayoutGrid className="relative z-10 h-4 w-4" />
+               </button>
+             </div>
+diff --git a/src/components/revisions/revision-stats-header.tsx b/src/components/revisions/revision-stats-header.tsx
+index be84c17..58b99d3 100644
+--- a/src/components/revisions/revision-stats-header.tsx
++++ b/src/components/revisions/revision-stats-header.tsx
+@@ -4,15 +4,21 @@ import { useMemo } from 'react';
+ import { motion } from 'framer-motion';
+ import {
+   BookOpen,
++  RotateCcw,
++  TrendingUp,
++  Target,
+   Calendar,
+   Flame,
++  Calendar,
+ } from 'lucide-react';
+ 
+ import { StatCard } from '@/components/shared/stat-card';
+ import { ProgressRing } from '@/components/shared/progress-ring';
+ import type { Subject } from '@/types';
++import { isOverdue, isToday, getToday } from '@/lib/utils';
+ import { isOverdue, isToday } from '@/lib/utils';
+ import { Skeleton } from '@/components/ui/loading';
++import { getSubjectDisplayName } from '@/lib/subject-display';
+ 
+ interface RevisionStatsHeaderProps {
+   subjects: Subject[];
+@@ -53,6 +59,14 @@ export function RevisionStatsHeader({ subjects, isLoading = false }: RevisionSta
+     return { totalTopics, completedTopics, revisedAtLeastOnce, totalRevisionCount, dueForRevision, revisedToday, coveragePercent };
+   }, [subjects]);
+ 
++  // Per-subject revision analysis
++  const subjectAnalysis = useMemo(() => {
++    return subjects.map((s) => {
++      const allTopics = s.chapters.flatMap((c) => c.topics);
++      const total = allTopics.length;
++      const revised = allTopics.filter((t) => t.revisionCount > 0).length;
++      const revisionPercent = total > 0 ? Math.round((revised / total) * 100) : 0;
++      return { id: s.id, name: getSubjectDisplayName(s), color: s.color, total, revised, revisionPercent };
+   // Overall totals across all subjects
+   const { overallTotal, overallRevised, overallPercent } = useMemo(() => {
+     let total = 0;
+@@ -69,7 +83,14 @@ export function RevisionStatsHeader({ subjects, isLoading = false }: RevisionSta
+     return { overallTotal: total, overallRevised: revised, overallPercent: percent };
+   }, [subjects]);
+ 
++  const overallRevised = subjectAnalysis.reduce((s, a) => s + a.revised, 0);
++  const overallTotal = subjectAnalysis.reduce((s, a) => s + a.total, 0);
++  const overallPercent = overallTotal > 0 ? Math.round((overallRevised / overallTotal) * 100) : 0;
++
+   return (
++    <div className="space-y-4 sm:space-y-6">
++      {/* Stat cards */}
++      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+     <div className="space-y-4 sm:space-y-5">
+       {/* Stat cards — 3 clean cards without duplicate coverage percentage */}
+       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+@@ -97,22 +118,38 @@ export function RevisionStatsHeader({ subjects, isLoading = false }: RevisionSta
+           subtitle={stats.dueForRevision > 0 ? 'Topics need attention' : 'All caught up!'}
+           isLoading={isLoading}
+         />
++        <StatCard
++          title="Coverage"
++          value={`${stats.coveragePercent}%`}
++          icon={Target}
++          color="#8b5cf6"
++          subtitle={`${stats.revisedAtLeastOnce} of ${stats.totalTopics} revised`}
++          isLoading={isLoading}
++        />
+       </div>
+ 
++      {/* Revision Completion Analysis Card */}
+       {/* Redesigned Revision Coverage Card — Sleek macro overview without redundant per-subject list */}
+       {isLoading ? (
+         <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 space-y-4" role="status" aria-busy="true">
+           <Skeleton className="h-5 w-44" />
+           <Skeleton className="h-3 w-full" />
++          <Skeleton className="h-3 w-5/6" />
+           <span className="sr-only">Loading revision coverage</span>
+         </div>
+       ) : subjects.length > 0 && (
+         <motion.div
++          initial={{ opacity: 0, y: 20 }}
+           initial={{ opacity: 0, y: 15 }}
+           animate={{ opacity: 1, y: 0 }}
++          transition={{ delay: 0.15 }}
++          className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5 sm:p-5"
+           transition={{ delay: 0.1 }}
+           className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-5"
+         >
++          <div className="flex items-center justify-between mb-1">
++            <h3 className="text-base font-semibold">Revision Coverage</h3>
++            <div className="hidden sm:block">
+           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+             <div className="flex-1 min-w-0">
+               <div className="flex items-center gap-2.5 mb-1.5">
+@@ -144,6 +181,53 @@ export function RevisionStatsHeader({ subjects, isLoading = false }: RevisionSta
+               />
+             </div>
+           </div>
++          <p className="text-xs text-[hsl(var(--muted-foreground))] mb-5">
++            How much of each subject has been revised at least once
++          </p>
++
++          {/* Overall bar */}
++          <div className="mb-5">
++            <div className="flex items-center justify-between mb-1.5">
++              <span className="text-xs font-medium">Overall Coverage</span>
++              <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">{overallPercent}%</span>
++            </div>
++            <div className="h-2 rounded-full bg-[hsl(var(--muted))] overflow-hidden">
++              <motion.div
++                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-purple-500"
++                initial={{ width: 0 }}
++                animate={{ width: `${overallPercent}%` }}
++                transition={{ duration: 1, ease: [0.4, 0, 0.2, 1] }}
++              />
++            </div>
++            <p className="text-[10px] text-[hsl(var(--muted-foreground))] mt-1">
++              {overallRevised} of {overallTotal} topics revised at least once
++            </p>
++          </div>
++
++          {/* Per-subject breakdown */}
++          <div className="space-y-3">
++            {subjectAnalysis.map((item) => (
++              <div key={item.id} className="flex items-center gap-3">
++                <div className="w-2 h-2 rounded-full shrink-0" style={{ background: item.color }} />
++                <span className="text-xs font-medium flex-1 min-w-0 truncate">{item.name}</span>
++                <span className="text-[10px] text-[hsl(var(--muted-foreground))] shrink-0 font-medium tabular-nums">
++                  {item.revised}/{item.total}
++                </span>
++                <div className="w-16 sm:w-24 h-1.5 rounded-full bg-[hsl(var(--muted))] overflow-hidden shrink-0">
++                  <motion.div
++                    className="h-full rounded-full"
++                    style={{ background: item.color }}
++                    initial={{ width: 0 }}
++                    animate={{ width: `${item.revisionPercent}%` }}
++                    transition={{ duration: 0.8, delay: 0.1 }}
++                  />
++                </div>
++                <span className="text-[11px] font-bold w-9 text-right shrink-0 tabular-nums" style={{ color: item.color }}>
++                  {item.revisionPercent}%
++                </span>
++              </div>
++            ))}
++          </div>
+         </motion.div>
+       )}
+     </div>
+diff --git a/src/components/shared/navigation-progress-bar.tsx b/src/components/shared/navigation-progress-bar.tsx
+index 7d95e40..1df3afd 100644
+--- a/src/components/shared/navigation-progress-bar.tsx
++++ b/src/components/shared/navigation-progress-bar.tsx
+@@ -115,4 +115,4 @@ export function NavigationProgressBar() {
+       <NavigationProgressBarContent />
+     </Suspense>
+   );
+-}
++}
+\ No newline at end of file
+diff --git a/src/components/shared/subject-card.tsx b/src/components/shared/subject-card.tsx
+index 0bcd2c0..76c0b13 100644
+--- a/src/components/shared/subject-card.tsx
++++ b/src/components/shared/subject-card.tsx
+@@ -175,6 +175,8 @@ export function SubjectCard({
+         'group relative flex flex-col justify-between h-full rounded-2xl',
+         'border border-[hsl(var(--border))]/80 bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(var(--card))]/90',
+         'dark:from-[#0d1222]/95 dark:to-[#090d18]/95',
++        'shadow-sm hover:shadow-xl transition-all duration-300',
++        'hover:-translate-y-1 overflow-hidden select-none cursor-pointer',
+         'shadow-sm hover:shadow-xl transition-all duration-200 active:scale-[0.98] active:brightness-95',
+         'hover:-translate-y-1 overflow-hidden select-none cursor-pointer gpu-smooth',
+         className

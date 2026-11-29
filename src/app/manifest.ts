@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'A premium study management dashboard for tracking subjects, revisions, daily planning, and analytics.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#000000',
-    theme_color: '#000000',
+    background_color: '#FBF4F0',
+    theme_color: '#7A2A5E',
     icons: [
       {
         src: '/pwa-icon.svg',

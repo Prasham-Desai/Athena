@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Subject } from '@/types';
 
 /** Returns the concise syllabus name used in cards, lists, and controls. */
@@ -13,4 +14,31 @@ export function getSubjectEnglishTitle(subject: Pick<Subject, 'name' | 'details'
   }
 
   return englishTitle;
+}
+
+/**
+ * Subject colours are stored per subject and can be any hue. `pigment` tones a
+ * stored colour toward the current ink so it reads as text or a stroke in both
+ * themes. Use for coloured text, icons and chart strokes.
+ */
+export function pigment(color: string | null | undefined): string {
+  if (!color) return 'var(--rose-ink)';
+  return `color-mix(in oklch, ${color} 70%, var(--ink))`;
+}
+
+/** A soft tint of a subject colour, for fills behind icons and text. */
+export function pigmentWash(color: string | null | undefined, amount = 14): string {
+  if (!color) return 'var(--rose-soft)';
+  return `color-mix(in oklab, ${color} ${amount}%, var(--surface-solid))`;
+}
+
+/**
+ * Sets the `--subject` custom property so `text-subject-ink`, `bg-subject`,
+ * `bg-subject-soft`, `border-subject` and `.meter-fill-subject` resolve to this
+ * subject's colour.
+ *
+ *   <li style={subjectStyle(subject.color)}> <span className="bg-subject-soft text-subject-ink" /> </li>
+ */
+export function subjectStyle(color: string | null | undefined): CSSProperties {
+  return { '--subject': color || 'var(--rose)' } as CSSProperties;
 }

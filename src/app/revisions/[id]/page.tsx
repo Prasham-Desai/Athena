@@ -2,69 +2,38 @@
 
 import { useState, useMemo, use } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
+  AlertCircle,
   ArrowLeft,
-  ChevronDown,
-  Search,
-  X,
   BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  Lock,
+  Minus,
+  Plus,
+  RotateCcw,
+  Search,
   Tag,
-  Calculator,
-  Atom,
-  Globe,
-  Code,
-  Palette,
-  Music,
-  FlaskConical,
-  Scale,
-  Languages,
-  Brain,
-  Lightbulb,
-  GraduationCap,
-  Microscope,
-  Compass,
-  PenTool,
-  type LucideIcon,
-} from 'lucide-react';
+  X,
+} from '@/components/ui/icons';
 import { useSubjectsStore } from '@/store/subjects-store';
 import { useResolvedSubject } from '@/hooks/use-resolved-subject';
-import { getSubjectDisplayName, getSubjectEnglishTitle } from '@/lib/subject-display';
+import { getSubjectEnglishTitle, subjectStyle } from '@/lib/subject-display';
 import { useHydration } from '@/hooks/use-hydration';
-import { PageHeader } from '@/components/shared/page-header';
+import { RevisionSubjectHeader } from '@/components/revisions/revision-subject-header';
+import { RevisionFilterTabs } from '@/components/revisions/revision-filter-tabs';
+import { UnderlineTabs } from '@/components/ui/segmented-control';
+import { Reveal } from '@/components/ui/reveal';
 import { PageLoader } from '@/components/ui/loading';
-import { cn, IMPORTANCE_TAG_CONFIG, isOverdue, isToday } from '@/lib/utils';
+import { cn, getRelativeDate, IMPORTANCE_TAG_CONFIG, isOverdue, isToday, type Tone } from '@/lib/utils';
 import type { Topic, Chapter } from '@/types';
 
-// ---------------------------------------------------------------------------
-// Icon map
-// ---------------------------------------------------------------------------
-const ICON_MAP: Record<string, LucideIcon> = {
-  BookOpen,
-  Calculator,
-  Atom,
-  Globe,
-  Code,
-  Palette,
-  Music,
-  FlaskConical,
-  Scale,
-  Languages,
-  Brain,
-  Lightbulb,
-  GraduationCap,
-  Microscope,
-  Compass,
-  PenTool,
-};
-
-function getIcon(name: string | undefined): LucideIcon {
-  if (!name) return BookOpen;
-  return ICON_MAP[name] ?? BookOpen;
-}
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 // ---------------------------------------------------------------------------
-// Topic filter pill config
+// Topic filter config
 // ---------------------------------------------------------------------------
 type TopicFilter = 'all' | 'due' | 'revised' | 'not-revised';
 
@@ -72,96 +41,109 @@ const TOPIC_FILTER_OPTIONS: {
   value: TopicFilter;
   label: string;
   countKey: 'all' | 'due' | 'revised' | 'notRevised';
+  /** Colour of the tab's count badge while it holds something. */
+  tone?: Tone;
 }[] = [
   { value: 'all', label: 'All', countKey: 'all' },
-  { value: 'due', label: 'Due for Revision', countKey: 'due' },
-  { value: 'revised', label: 'Revised', countKey: 'revised' },
+  { value: 'due', label: 'Due for Revision', countKey: 'due', tone: 'berry' },
+  { value: 'revised', label: 'Revised', countKey: 'revised', tone: 'sage' },
   { value: 'not-revised', label: 'Not Revised', countKey: 'notRevised' },
 ];
 
 // ---------------------------------------------------------------------------
-// Revision Icon Group
+// Revision counter: minus, the count, plus
 // ---------------------------------------------------------------------------
-interface RevisionIconGroupProps {
+interface RevisionCounterProps {
   revisionCount: number;
   onRevisionChange: (newCount: number) => void;
+  /** Name of the chapter, topic or sub-topic being counted (for accessible names). */
+  label: string;
   size?: 'sm' | 'md';
-  subjectColor: string;
-  subjectIcon?: string;
+  /** The topic is not completed yet: its revisions can only be cleared. */
+  locked?: boolean;
+  className?: string;
 }
 
-function RevisionIconGroup({
+function RevisionCounter({
   revisionCount,
   onRevisionChange,
+  label,
   size = 'md',
-  subjectColor,
-  subjectIcon,
-}: RevisionIconGroupProps) {
-  const iconSize = size === 'sm' ? 'w-4 h-4' : 'w-5 h-5';
-  const [hoverEmpty, setHoverEmpty] = useState(false);
-  
-  const Icon = getIcon(subjectIcon);
-
-  const icons = [];
-  for (let i = 0; i < revisionCount; i++) {
-    icons.push(
+  locked = false,
+  className,
+}: RevisionCounterProps) {
+  return (
+    <div
+      role="group"
+      aria-label={`Revisions for ${label}`}
+      className={cn('flex shrink-0 items-center rounded-full border border-line bg-surface-solid p-0.5', className)}
+    >
       <button
-        key={`filled-${i}`}
+        type="button"
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          onRevisionChange(i);
+          onRevisionChange(locked ? 0 : revisionCount - 1);
         }}
-        className="shrink-0 outline-none hover:scale-110 transition-transform"
-        aria-label={`Unmark revision ${i + 1}`}
+        disabled={revisionCount <= 0}
+        className="btn btn-ghost btn-icon btn-sm"
+        aria-label={locked ? `Clear revisions for ${label}` : `Unmark revision ${revisionCount} for ${label}`}
+        title={locked ? 'Clear revisions' : 'One revision fewer'}
       >
-        <Icon 
-          className={cn(iconSize, 'transition-all drop-shadow-md')} 
-          style={{ color: subjectColor, fill: subjectColor }} 
-        />
+        {locked ? (
+          <RotateCcw className="h-3.5 w-3.5" weight="bold" />
+        ) : (
+          <Minus className="h-3.5 w-3.5" weight="bold" />
+        )}
       </button>
-    );
-  }
 
-  // The next empty icon to click
-  icons.push(
-    <button
-      key={`empty-${revisionCount}`}
-      onClick={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onRevisionChange(revisionCount + 1);
-      }}
-      onMouseEnter={() => setHoverEmpty(true)}
-      onMouseLeave={() => setHoverEmpty(false)}
-      className="shrink-0 outline-none hover:scale-110 transition-transform"
-      aria-label={`Mark revision ${revisionCount + 1}`}
-    >
-      <Icon 
-        className={cn(iconSize, 'transition-colors')} 
-        style={{ 
-          color: hoverEmpty ? subjectColor : 'hsl(var(--muted-foreground))',
-          fill: hoverEmpty ? `${subjectColor}40` : 'none'
-        }}
-      />
-    </button>
-  );
-
-  return (
-    <div className="flex items-center gap-2">
-      <div className="flex items-center gap-1.5">{icons}</div>
-      {revisionCount > 0 && (
-        <span 
-          className={cn(
-            "text-[10px] font-bold px-1.5 py-0.5 rounded-md",
-            size === 'sm' && "text-[9px] px-1 py-px"
-          )}
-          style={{ backgroundColor: `${subjectColor}20`, color: subjectColor }}
-        >
-          {revisionCount} {revisionCount === 1 ? 'rev' : 'revs'}
+      <span className={cn('flex items-baseline justify-center gap-1 px-1', size === 'sm' ? 'min-w-7' : 'min-w-14')}>
+        <span className={cn('num text-sm font-bold', revisionCount > 0 ? 'text-gold-ink' : 'text-ink-soft')}>
+          {revisionCount}
         </span>
-      )}
+        {size === 'md' && (
+          <span className="text-2xs font-semibold text-ink-soft">{revisionCount === 1 ? 'rev' : 'revs'}</span>
+        )}
+        {size === 'sm' && <span className="sr-only">{revisionCount === 1 ? 'revision' : 'revisions'}</span>}
+      </span>
+
+      <button
+        type="button"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onRevisionChange(revisionCount + 1);
+        }}
+        disabled={locked}
+        className="btn btn-ghost btn-icon btn-sm"
+        aria-label={`Mark revision ${revisionCount + 1} for ${label}`}
+        title={locked ? 'Complete this topic in Subjects first' : 'One more revision'}
+      >
+        <Plus className="h-3.5 w-3.5" weight="bold" />
+      </button>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Revision pips: up to five dots, one filled per revision.
+// Decorative — the counter beside them carries the number.
+// ---------------------------------------------------------------------------
+const PIP_SLOTS = [0, 1, 2, 3, 4];
+
+function RevisionPips({ count, className }: { count: number; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn('flex shrink-0 items-center gap-1', className)}>
+      {PIP_SLOTS.map((slot) => (
+        <span
+          key={slot}
+          className={cn(
+            'h-2 w-2 rounded-full transition-colors duration-500 ease-out',
+            slot < count ? 'bg-gold' : 'bg-line-strong',
+          )}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -172,101 +154,127 @@ interface TopicRowProps {
   topic: Topic;
   subjectId: string;
   chapterId: string;
-  subjectColor: string;
-  subjectIcon: string;
 }
 
-function TopicRow({ topic, subjectId, chapterId, subjectColor, subjectIcon }: TopicRowProps) {
+function TopicRow({ topic, subjectId, chapterId }: TopicRowProps) {
   const setTopicRevisionCount = useSubjectsStore((s) => s.setTopicRevisionCount);
   const setSubtopicRevisionCount = useSubjectsStore((s) => s.setSubtopicRevisionCount);
 
-  const [hoverTopic, setHoverTopic] = useState(false);
-
   const isRevisable = topic.status === 'completed' || topic.status === 'revised';
 
-  return (
-    <div className={cn('space-y-1', !isRevisable && 'opacity-60 grayscale-[30%]')}>
-      {/* Main Topic Row */}
-      <div
-        className={cn(
-          'flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 p-2.5 sm:p-2 rounded-xl transition-all',
-          'hover:bg-[hsl(var(--muted))]/50 group'
-        )}
-        onMouseEnter={() => setHoverTopic(true)}
-        onMouseLeave={() => setHoverTopic(false)}
-      >
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span 
-              className="text-sm font-medium transition-colors break-words"
-              style={{ color: hoverTopic ? subjectColor : 'inherit' }}
-            >
-              {topic.name}
-            </span>
-            {!isRevisable && (
-              <span className="text-[10px] italic text-[hsl(var(--muted-foreground))] shrink-0">
-                (Complete in Subjects first)
-              </span>
-            )}
-          </div>
-        </div>
+  const importance = topic.importance ? IMPORTANCE_TAG_CONFIG[topic.importance] : undefined;
+  const hasDueDate = isRevisable && !!topic.nextRevisionDue;
+  const dueToday = hasDueDate && isToday(topic.nextRevisionDue);
+  const overdue = hasDueDate && isOverdue(topic.nextRevisionDue);
+  const hasRevisions = topic.revisionCount > 0;
 
-        <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-          {/* Importance Tag */}
-          {topic.importance && IMPORTANCE_TAG_CONFIG[topic.importance] && (
-            <div
-              className={cn(
-                'shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border',
-                IMPORTANCE_TAG_CONFIG[topic.importance].bg,
-                IMPORTANCE_TAG_CONFIG[topic.importance].text,
-                IMPORTANCE_TAG_CONFIG[topic.importance].border
+  return (
+    <li className="group/topic min-w-0 py-4 first:border-t first:border-line">
+      {/* Topic: name, status and dates on the left; its counter on the right (under the name on phones) */}
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <p
+            className={cn(
+              'text-base font-semibold wrap-anywhere transition-colors duration-300 group-hover/topic:text-subject-ink',
+              isRevisable ? 'text-ink' : 'text-ink-soft',
+            )}
+          >
+            {topic.name}
+          </p>
+
+          {(overdue || dueToday || hasRevisions || importance) && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {overdue ? (
+                <span className="tag tag-berry">
+                  <AlertCircle weight="fill" aria-hidden="true" />
+                  Overdue
+                </span>
+              ) : dueToday ? (
+                <span className="tag tag-gold">
+                  <Clock weight="fill" aria-hidden="true" />
+                  Due today
+                </span>
+              ) : hasRevisions ? (
+                <span className="tag tag-sage">
+                  <CheckCircle2 weight="fill" aria-hidden="true" />
+                  Revised
+                </span>
+              ) : null}
+
+              {importance && (
+                <span className={cn('tag', `tag-${importance.tone}`)} title={importance.description}>
+                  <Tag aria-hidden="true" />
+                  {importance.label}
+                </span>
               )}
-            >
-              <Tag className="w-3 h-3" />
-              <span className="hidden sm:inline">{IMPORTANCE_TAG_CONFIG[topic.importance].label}</span>
             </div>
           )}
 
-          <RevisionIconGroup
-            revisionCount={topic.revisionCount}
-            onRevisionChange={(count) => {
-              if (isRevisable || count === 0) {
-                setTopicRevisionCount(subjectId, chapterId, topic.id, count);
-              }
-            }}
-            subjectColor={subjectColor}
-            subjectIcon={subjectIcon}
-          />
+          {(topic.lastRevised || (hasDueDate && !dueToday) || !isRevisable) && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
+              {topic.lastRevised && (
+                <span>
+                  Last revised{' '}
+                  <span className="num font-semibold text-ink">{getRelativeDate(topic.lastRevised)}</span>
+                </span>
+              )}
+
+              {hasDueDate && !dueToday && topic.nextRevisionDue && (
+                <span>
+                  {overdue ? 'Due' : 'Next due'}{' '}
+                  <span className="num font-semibold text-ink">{getRelativeDate(topic.nextRevisionDue)}</span>
+                </span>
+              )}
+
+              {!isRevisable && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Complete in Subjects first
+                </span>
+              )}
+            </p>
+          )}
         </div>
+
+        <RevisionCounter
+          className="self-end sm:self-start"
+          label={topic.name}
+          locked={!isRevisable}
+          revisionCount={topic.revisionCount}
+          onRevisionChange={(count) => {
+            if (isRevisable || count === 0) {
+              setTopicRevisionCount(subjectId, chapterId, topic.id, count);
+            }
+          }}
+        />
       </div>
 
-      {/* Subtopics */}
+      {/* Subtopics: nested under the topic, each with its own counter */}
       {topic.subtopics && topic.subtopics.length > 0 && (
-        <div className="pl-4 space-y-1 mt-1">
-          {topic.subtopics.map((sub) => (
-            <div
-              key={sub.id}
-              className="flex items-center gap-2.5 p-1.5 rounded-lg hover:bg-[hsl(var(--muted))]/30 transition-colors"
-            >
-              <span className="flex-1 min-w-0 text-xs text-[hsl(var(--muted-foreground))] truncate">
-                {sub.name}
-              </span>
-              <RevisionIconGroup
-                size="sm"
-                revisionCount={sub.revisionCount || 0}
-                onRevisionChange={(count) => {
-                  if (isRevisable || count === 0) {
-                    setSubtopicRevisionCount(subjectId, chapterId, topic.id, sub.id, count);
-                  }
-                }}
-                subjectColor={subjectColor}
-                subjectIcon={subjectIcon}
-              />
-            </div>
-          ))}
+        <div className="mt-3 min-w-0 border-l-2 border-line pl-4">
+          <p className="eyebrow mb-1">Subtopics</p>
+          <ul>
+            {topic.subtopics.map((sub) => (
+              <li key={sub.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 py-1">
+                <span className="min-w-0 grow basis-40 text-sm text-ink-soft wrap-anywhere">{sub.name}</span>
+                <RevisionCounter
+                  size="sm"
+                  className="ml-auto"
+                  label={sub.name}
+                  locked={!isRevisable}
+                  revisionCount={sub.revisionCount || 0}
+                  onRevisionChange={(count) => {
+                    if (isRevisable || count === 0) {
+                      setSubtopicRevisionCount(subjectId, chapterId, topic.id, sub.id, count);
+                    }
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
         </div>
       )}
-    </div>
+    </li>
   );
 }
 
@@ -276,12 +284,12 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, subjectIcon }: To
 interface ChapterAccordionProps {
   chapter: Chapter;
   subjectId: string;
+  /** The chapter's place in its paper, shown on the badge. */
+  number: number;
   defaultOpen?: boolean;
-  subjectColor: string;
-  subjectIcon: string;
 }
 
-function ChapterAccordion({ chapter, subjectId, defaultOpen = false, subjectColor, subjectIcon }: ChapterAccordionProps) {
+function ChapterAccordion({ chapter, subjectId, number, defaultOpen = false }: ChapterAccordionProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const setChapterRevisionCount = useSubjectsStore((s) => s.setChapterRevisionCount);
 
@@ -290,59 +298,147 @@ function ChapterAccordion({ chapter, subjectId, defaultOpen = false, subjectColo
     return Math.min(...chapter.topics.map((t) => t.revisionCount || 0));
   }, [chapter.topics]);
 
-  return (
-    <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] overflow-hidden">
-      <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 hover:bg-[hsl(var(--muted))]/30 transition-colors">
-        <button
-          onClick={() => setIsOpen((prev) => !prev)}
-          className="flex-1 flex flex-col items-start text-left"
-        >
-          <h3 className="font-semibold text-sm sm:text-base break-words">{chapter.name}</h3>
-          <p className="text-xs text-[hsl(var(--muted-foreground))] mt-0.5">
-            {chapter.topics.length} topic{chapter.topics.length === 1 ? '' : 's'}
-          </p>
-        </button>
+  const panelId = `revision-chapter-panel-${chapter.id}`;
 
-        <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0">
-          <RevisionIconGroup
+  // The chapter's figures, counted the way the page counts its filter tabs.
+  const topicCount = chapter.topics.length;
+  let revisedCount = 0;
+  let dueCount = 0;
+  chapter.topics.forEach((t) => {
+    const isRevisable = t.status === 'completed' || t.status === 'revised';
+    if (!isRevisable) return;
+    if (t.nextRevisionDue && (isOverdue(t.nextRevisionDue) || isToday(t.nextRevisionDue))) dueCount++;
+    if ((t.revisionCount || 0) > 0) revisedCount++;
+  });
+  const revisedPercent = topicCount > 0 ? Math.round((revisedCount / topicCount) * 100) : 0;
+
+  return (
+    <div className="card min-w-0">
+      {/*
+        Chapter header.
+        Phones: number, name and caret on the first line; the figures and the
+        whole-chapter counter each get a full line beneath.
+        From tablet width: number · name over figures · counter · caret, in one row.
+      */}
+      <div className="group/chapter grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-3.5 p-4 sm:p-5 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:gap-x-5 md:gap-y-2">
+        <span
+          aria-hidden="true"
+          className="num col-start-1 row-start-1 flex h-9 w-9 items-center justify-center rounded-full bg-subject-soft text-xs font-bold text-subject-ink transition-transform duration-500 ease-out group-hover/chapter:-rotate-6 group-hover/chapter:scale-110 md:row-span-2 md:row-start-1"
+        >
+          {String(number).padStart(2, '0')}
+        </span>
+
+        <h3 className="col-start-2 row-start-1 min-w-0 self-center md:self-end">
+          <button
+            type="button"
+            onClick={() => setIsOpen((prev) => !prev)}
+            aria-expanded={isOpen}
+            aria-controls={isOpen ? panelId : undefined}
+            className="block w-full text-left"
+          >
+            <span className="display text-lg leading-snug text-ink wrap-anywhere">
+              {chapter.name}
+            </span>
+          </button>
+        </h3>
+
+        {/* Figures for the topics listed: how many, how many revised, how many due */}
+        <div className="col-span-3 row-start-2 min-w-0 md:col-span-1 md:col-start-2 md:self-start">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
+            <span>
+              <span className="num">{topicCount}</span> topic{topicCount === 1 ? '' : 's'}
+            </span>
+            <span aria-hidden="true" className="h-1 w-1 shrink-0 rounded-full bg-line-strong" />
+            <span>
+              <span className="num">{revisedCount}</span> revised
+            </span>
+            {dueCount > 0 ? (
+              <span className="tag tag-berry">
+                <AlertCircle weight="fill" aria-hidden="true" />
+                <span className="num">{dueCount} due</span>
+              </span>
+            ) : (
+              <>
+                <span aria-hidden="true" className="h-1 w-1 shrink-0 rounded-full bg-line-strong" />
+                <span>
+                  <span className="num">0</span> due
+                </span>
+              </>
+            )}
+          </p>
+
+          <div className="mt-3 flex items-center gap-3 md:max-w-sm">
+            <div
+              className="meter min-w-10 flex-1"
+              role="progressbar"
+              aria-label={`${revisedCount} of ${topicCount} topics revised in ${chapter.name}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={revisedPercent}
+            >
+              <div className="meter-fill meter-fill-subject animate-grow" style={{ width: `${revisedPercent}%` }} />
+            </div>
+            <span className="num w-10 shrink-0 text-right text-xs font-bold text-ink-soft">{revisedPercent}%</span>
+          </div>
+        </div>
+
+        {/* Whole-chapter revisions */}
+        <div className="col-span-3 row-start-3 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:grid-cols-[auto_auto] md:justify-items-end md:self-center">
+          <p className="eyebrow md:col-span-2">Chapter revisions</p>
+          <RevisionPips count={chapterRevisionCount} className="col-start-1 row-start-2" />
+          <RevisionCounter
+            className="col-start-2 row-span-2 row-start-1 md:row-span-1 md:row-start-2"
+            label={chapter.name}
             revisionCount={chapterRevisionCount}
             onRevisionChange={(count) => {
               setChapterRevisionCount(subjectId, chapter.id, count);
             }}
-            subjectColor={subjectColor}
-            subjectIcon={subjectIcon}
           />
-          <button
-            onClick={() => setIsOpen((prev) => !prev)}
-            className="p-1 rounded-lg hover:bg-[hsl(var(--muted))] transition text-[hsl(var(--muted-foreground))]"
-            aria-label={isOpen ? "Collapse chapter" : "Expand chapter"}
-          >
-            <motion.div animate={{ rotate: isOpen ? 180 : 0 }} transition={{ type: 'spring', stiffness: 300, damping: 25 }}>
-              <ChevronDown className="w-5 h-5 text-[hsl(var(--muted-foreground))]" />
-            </motion.div>
-          </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="btn btn-ghost btn-icon btn-sm col-start-3 row-start-1 md:col-start-4 md:row-span-2 md:row-start-1 md:self-center"
+          aria-label={isOpen ? 'Collapse chapter' : 'Expand chapter'}
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? panelId : undefined}
+        >
+          <motion.span
+            className="flex"
+            animate={{ rotate: isOpen ? 180 : 0 }}
+            transition={{ duration: 0.5, ease: EASE }}
+          >
+            <ChevronDown className="h-4 w-4" weight="bold" aria-hidden="true" />
+          </motion.span>
+        </button>
       </div>
 
       <AnimatePresence initial={false}>
         {isOpen && (
           <motion.div
+            id={panelId}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-            className="overflow-hidden border-t border-[hsl(var(--border))]"
+            transition={{ duration: 0.45, ease: EASE }}
+            className="overflow-hidden"
           >
-            <div className="p-3 sm:p-4 space-y-2">
-              {chapter.topics.length === 0 ? (
-                <div className="text-center py-4 text-xs text-[hsl(var(--muted-foreground))]">
-                  No topics matching the current filter.
-                </div>
-              ) : (
-                chapter.topics.map((topic) => (
-                  <TopicRow key={topic.id} topic={topic} subjectId={subjectId} chapterId={chapter.id} subjectColor={subjectColor} subjectIcon={subjectIcon} />
-                ))
-              )}
+            <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+              {/* From tablet width the topics hang from a rule under the chapter number */}
+              <div className="min-w-0 md:ml-4 md:border-l-2 md:border-line md:pl-6">
+                {chapter.topics.length === 0 ? (
+                  <p className="border-t border-line py-6 text-center text-sm text-ink-soft">
+                    No topics matching the current filter.
+                  </p>
+                ) : (
+                  <ul className="ledger">
+                    {chapter.topics.map((topic) => (
+                      <TopicRow key={topic.id} topic={topic} subjectId={subjectId} chapterId={chapter.id} />
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
           </motion.div>
         )}
@@ -357,10 +453,8 @@ function ChapterAccordion({ chapter, subjectId, defaultOpen = false, subjectColo
 export default function RevisionSubjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const hydrated = useHydration();
-  
-  const { subject, isResolving: subjectResolving } = useResolvedSubject(id, hydrated);
 
-  const HeaderIcon = getIcon(subject?.icon);
+  const { subject, isResolving: subjectResolving } = useResolvedSubject(id, hydrated);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [topicFilter, setTopicFilter] = useState<TopicFilter>('all');
@@ -464,204 +558,141 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id: 
 
   if (!subject) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
-        <div className="w-16 h-16 rounded-full bg-[hsl(var(--muted))] flex items-center justify-center">
-          <BookOpen className="w-8 h-8 text-[hsl(var(--muted-foreground))]" />
-        </div>
-        <h2 className="text-xl font-bold">Subject not found</h2>
-        <Link
-          href="/revisions"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 hover:bg-indigo-500/25 hover:border-indigo-400 transition-all shadow-sm"
-        >
-          <ArrowLeft className="w-4 h-4" />
+      <div className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
+        <span aria-hidden="true" className="orb orb-lg mb-5 animate-float">
+          <BookOpen weight="duotone" />
+        </span>
+        <h1 className="display text-2xl text-ink">Subject not found</h1>
+        <Link href="/revisions" className="btn btn-outline mt-6">
+          <ArrowLeft className="h-4 w-4" />
           Return to Revisions
         </Link>
       </div>
     );
   }
 
+  const englishTitle = getSubjectEnglishTitle(subject);
+  const filtersActive = Boolean(searchQuery) || topicFilter !== 'all';
+  const hasPapers = availablePapers.length > 1;
+
+  // Chapters keep the number of their place in the paper, whatever the filter shows.
+  const chapterNumbers = new Map<string, number>();
+  for (const chapter of paperChapters) chapterNumbers.set(chapter.id, chapterNumbers.size + 1);
+
   return (
-    <div className="w-full max-w-5xl mx-auto pb-24 sm:pb-12">
-      <PageHeader
-        title={
-          <div className="flex items-center gap-3">
-            <div 
-              className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center text-white shadow-lg shrink-0"
-              style={{ backgroundColor: subject.color }}
-            >
-              <HeaderIcon className="w-5 h-5 sm:w-6 sm:h-6" />
-            </div>
-            <div className="flex min-w-0 flex-col break-words [overflow-wrap:anywhere]">
-              <span className="text-[hsl(var(--muted-foreground))] text-xs sm:text-sm font-medium -mb-0.5">Revise</span>
-              <span style={{ color: subject.color }}>{getSubjectDisplayName(subject)}</span>
-              {getSubjectEnglishTitle(subject) && <span className="text-xs font-normal text-[hsl(var(--muted-foreground))]">{getSubjectEnglishTitle(subject)}</span>}
-            </div>
-          </div>
-        }
-        description="Track your multiple revisions for each topic and subtopic."
-      >
-        {/* Prominent, visually highlighted Back button */}
-        <Link
-          href="/revisions"
-          className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-indigo-500/15 border border-indigo-500/35 text-indigo-400 hover:bg-indigo-500/25 hover:border-indigo-400 hover:text-indigo-300 transition-all shadow-sm hover:shadow-indigo-500/10 group shrink-0"
-        >
-          <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
-          <span>Back to Revisions</span>
-        </Link>
-      </PageHeader>
+    <div className="space-y-6 sm:space-y-8">
+      <RevisionSubjectHeader
+        subject={subject}
+        englishTitle={englishTitle}
+        counts={filterCounts}
+        paperLabel={hasPapers ? currentPaper : undefined}
+      />
 
-      {/* Paper Tabs — Paper-wise bifurcation following subjects page convention */}
-      {availablePapers.length > 1 && (
-        <LayoutGroup id="revision-paper-tabs">
-          <div className="w-full overflow-x-auto pb-1 mb-4">
-            <div role="group" aria-label="Subject papers" className="inline-flex max-w-full items-center gap-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-1 shrink-0">
-              {availablePapers.map((paper) => (
-                <button
-                  key={paper}
-                  onClick={() => setActivePaper(paper)}
-                  type="button"
-                  aria-pressed={currentPaper === paper}
-                  className={cn(
-                    'relative whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] shrink-0 cursor-pointer',
-                    currentPaper === paper
-                      ? 'text-white'
-                      : 'text-[hsl(var(--muted-foreground))] hover:text-foreground hover:bg-[hsl(var(--accent))]'
-                  )}
-                >
-                  {currentPaper === paper && (
-                    <motion.div
-                      layoutId="revisionPaperTab"
-                      className="absolute inset-0 rounded-xl gpu-smooth"
-                      style={{ backgroundColor: subject.color, willChange: 'transform' }}
-                      initial={false}
-                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    />
-                  )}
-                  <span className="relative z-10">{paper}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </LayoutGroup>
-      )}
-
-      {/* Search & Topic Status Filter Bar */}
-      <div className="mb-6 space-y-3">
-        {/* Search topics */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[hsl(var(--muted-foreground))]" />
-          <input
-            type="text"
-            placeholder={`Search ${availablePapers.length > 1 ? `${currentPaper} ` : ''}topics or subtopics...`}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2.5 pl-10 text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--ring))]/50 transition"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] transition"
-              aria-label="Clear search"
-            >
-              <X className="h-4 w-4" />
-            </button>
+      {/* Papers, search and topic filter. Stays under the site header while the chapters scroll
+          (except on very short screens, where it would crowd them out). */}
+      <Reveal delay={0.08} className="sticky top-header z-20 [@media(max-height:34rem)]:static">
+        <div className="card bg-surface-solid p-2.5 sm:p-4">
+          {/* Paper tabs — paper-wise bifurcation following the subjects page convention */}
+          {hasPapers && (
+            <UnderlineTabs
+              value={currentPaper}
+              onChange={setActivePaper}
+              options={availablePapers.map((paper) => ({ value: paper, label: paper }))}
+              layoutId="revisionPaperTab"
+              ariaLabel="Subject papers"
+              className="mb-2.5 px-2 sm:mb-3"
+            />
           )}
-        </div>
 
-        {/* Topic Filter Pills — Moved here from the subject selection page */}
-        <LayoutGroup id="revision-topic-filter-tabs">
-          <div
-            className={cn(
-              'flex gap-1.5 sm:flex-wrap w-full sm:w-auto relative items-center p-1 rounded-xl bg-[hsl(var(--card))] border border-[hsl(var(--border))]',
-              'flex-nowrap overflow-x-auto pb-1 sm:pb-1 sm:overflow-x-visible',
-              '[&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'
-            )}
-          >
-            {TOPIC_FILTER_OPTIONS.map((opt) => {
-              const isActive = topicFilter === opt.value;
-              const count = filterCounts[opt.countKey];
-
-              return (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Search topics */}
+            <div className="search min-w-0 grow basis-52 lg:max-w-md">
+              <Search aria-hidden="true" />
+              <input
+                type="text"
+                aria-label="Search topics or subtopics"
+                placeholder={`Search ${hasPapers ? `${currentPaper} ` : ''}topics or subtopics...`}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={cn('field', searchQuery && 'pr-11')}
+              />
+              {searchQuery && (
                 <button
-                  key={opt.value}
-                  onClick={() => setTopicFilter(opt.value)}
-                  className={cn(
-                    'relative flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 active:scale-95 cursor-pointer whitespace-nowrap',
-                    isActive
-                      ? 'text-white'
-                      : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-                  )}
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="btn btn-ghost btn-icon btn-sm absolute right-1 top-1/2 -translate-y-1/2"
+                  aria-label="Clear search"
                 >
-                  {isActive && (
-                    <motion.div
-                      layoutId="revision-topic-filter-active-pill"
-                      className="absolute inset-0 rounded-lg shadow-sm gpu-smooth"
-                      style={{ backgroundColor: subject.color || 'hsl(var(--primary))', willChange: 'transform' }}
-                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    />
-                  )}
-                  <span className="relative z-10">{opt.label}</span>
-                  <span
-                    className={cn(
-                      'relative z-10 ml-1.5 inline-flex items-center justify-center min-w-[1.25rem] h-[1.125rem] px-1 rounded-full text-[0.625rem] font-semibold transition-colors duration-150',
-                      isActive
-                        ? 'bg-white/25 text-white'
-                        : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'
-                    )}
-                  >
-                    {count}
-                  </span>
+                  <X className="h-4 w-4" />
                 </button>
-              );
-            })}
-          </div>
-        </LayoutGroup>
-      </div>
+              )}
+            </div>
 
-      {/* Chapters & Topics List */}
+            {/* Topic status filter: tabs with their counts; scrolls in its own track on phones */}
+            <RevisionFilterTabs
+              value={topicFilter}
+              onChange={setTopicFilter}
+              options={TOPIC_FILTER_OPTIONS.map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+                count: filterCounts[opt.countKey],
+                tone: opt.tone,
+              }))}
+              layoutId="revision-topic-filter-active-pill"
+              ariaLabel="Filter topics by revision status"
+              className="lg:ml-auto"
+            />
+          </div>
+        </div>
+      </Reveal>
+
+      {/* Chapters & topics */}
       <AnimatePresence mode="wait">
         <motion.div
           key={`${currentPaper}-${topicFilter}`}
-          initial={{ opacity: 0, y: 6 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-          className="space-y-4 gpu-smooth"
+          transition={{ duration: 0.25, ease: EASE }}
+          style={subjectStyle(subject.color)}
+          // keyboard focus scrolls a control clear of the sticky toolbar, not under it
+          className="space-y-4 gpu-smooth sm:space-y-5 [&_button]:scroll-mt-48 lg:[&_button]:scroll-mt-32"
         >
           {filteredChapters.length === 0 ? (
-            <div className="text-center py-12 rounded-2xl border border-dashed border-[hsl(var(--border))] bg-[hsl(var(--card))]/50">
-              <div className="w-14 h-14 rounded-2xl bg-[hsl(var(--muted))] flex items-center justify-center mx-auto mb-3">
-                <Search className="w-7 h-7 text-[hsl(var(--muted-foreground))]" />
-              </div>
-              <h3 className="font-semibold mb-1">No topics found</h3>
-              <p className="text-sm text-[hsl(var(--muted-foreground))] mb-4">
-                {searchQuery || topicFilter !== 'all'
+            <div className="flex flex-col items-center justify-center rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-14 text-center sm:py-16">
+              <span aria-hidden="true" className="orb orb-lg mb-5 animate-float">
+                <Search weight="duotone" />
+              </span>
+              <h2 className="display text-2xl text-ink">No topics found</h2>
+              <p className="mt-2 max-w-sm text-sm text-ink-soft wrap-anywhere">
+                {filtersActive
                   ? 'Try adjusting your search query or topic filter.'
                   : `No chapters or topics found in ${currentPaper}.`}
               </p>
-              {(searchQuery || topicFilter !== 'all') && (
+              {filtersActive && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearchQuery('');
                     setTopicFilter('all');
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 transition"
+                  className="btn btn-outline mt-6"
                 >
+                  <X className="h-4 w-4" />
                   Reset filters
                 </button>
               )}
             </div>
           ) : (
-            filteredChapters.map((chapter) => (
-              <ChapterAccordion
-                key={chapter.id}
-                chapter={chapter}
-                subjectId={subject.id}
-                subjectColor={subject.color}
-                subjectIcon={subject.icon}
-                defaultOpen={filteredChapters.length === 1 || searchQuery.length > 0 || topicFilter !== 'all'}
-              />
+            filteredChapters.map((chapter, index) => (
+              <Reveal key={chapter.id} delay={Math.min(index, 5) * 0.06}>
+                <ChapterAccordion
+                  chapter={chapter}
+                  subjectId={subject.id}
+                  number={chapterNumbers.get(chapter.id) ?? index + 1}
+                  defaultOpen={filteredChapters.length === 1 || searchQuery.length > 0 || topicFilter !== 'all'}
+                />
+              </Reveal>
             ))
           )}
         </motion.div>

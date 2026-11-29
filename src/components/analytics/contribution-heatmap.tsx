@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronLeft,
@@ -11,10 +11,9 @@ import {
   Flame,
   Trophy,
   Calendar,
-  Filter,
-  CheckCircle2,
   Sparkles,
-} from 'lucide-react';
+  type IconType,
+} from '@/components/ui/icons';
 import { format, parseISO } from 'date-fns';
 import type { DailyLog, Subject, StudyBlock } from '@/types';
 import { getSubjectDisplayName } from '@/lib/subject-display';
@@ -24,7 +23,9 @@ import {
   CalendarDayCell,
   HeatmapMetric,
 } from '@/lib/analytics-calculations';
-import { cn } from '@/lib/utils';
+import { cn, type Tone } from '@/lib/utils';
+import { SectionHeading } from '@/components/ui/section-heading';
+import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -40,57 +41,39 @@ interface ContributionHeatmapProps {
 }
 
 // ---------------------------------------------------------------------------
-// Cell Color Mapper (GitHub Dark Palette)
+// Cell colours: an empty well, then four steps of rose mixed into the surface
 // ---------------------------------------------------------------------------
 
-function getCellColorClass(cell: CalendarDayCell | null): {
-  bg: string;
-  border: string;
-  glow?: string;
-} {
-  if (!cell) {
-    return { bg: 'transparent', border: 'transparent' };
-  }
+const HEAT_SCALE = [
+  'var(--well)',
+  'color-mix(in srgb, var(--rose) 25%, var(--surface-solid))',
+  'color-mix(in srgb, var(--rose) 45%, var(--surface-solid))',
+  'color-mix(in srgb, var(--rose) 70%, var(--surface-solid))',
+  'var(--rose)',
+] as const;
 
-  if (cell.isFuture) {
-    return {
-      bg: 'bg-zinc-100/40 dark:bg-[#0d1117]/40',
-      border: 'border-dashed border-zinc-200/80 dark:border-white/[0.05]',
-    };
-  }
+const HEAT_LEVEL_TITLES = ['0', 'Low', 'Medium', 'High', 'Very high'] as const;
 
-  switch (cell.intensity) {
-    case 1:
-      return {
-        bg: 'bg-[#9be9a8] dark:bg-[#0e4429]',
-        border: 'border-[#40c463]/40 dark:border-[#006d32]/30',
-        glow: 'hover:shadow-[0_0_8px_rgba(64,196,99,0.5)] dark:hover:shadow-[0_0_8px_rgba(14,68,41,0.6)]',
-      };
-    case 2:
-      return {
-        bg: 'bg-[#40c463] dark:bg-[#006d32]',
-        border: 'border-[#30a14e]/40 dark:border-[#26a641]/30',
-        glow: 'hover:shadow-[0_0_10px_rgba(48,161,78,0.6)] dark:hover:shadow-[0_0_10px_rgba(0,109,50,0.7)]',
-      };
-    case 3:
-      return {
-        bg: 'bg-[#30a14e] dark:bg-[#26a641]',
-        border: 'border-[#216e39]/50 dark:border-[#39d353]/40',
-        glow: 'hover:shadow-[0_0_12px_rgba(33,110,57,0.7)] dark:hover:shadow-[0_0_12px_rgba(38,166,65,0.8)]',
-      };
-    case 4:
-      return {
-        bg: 'bg-[#216e39] dark:bg-[#39d353]',
-        border: 'border-[#1b4728]/60 dark:border-[#7ee787]/50',
-        glow: 'hover:shadow-[0_0_14px_rgba(27,71,40,0.8)] dark:hover:shadow-[0_0_14px_rgba(57,211,83,0.9)]',
-      };
-    case 0:
-    default:
-      return {
-        bg: 'bg-zinc-100 dark:bg-[#161b22]',
-        border: 'border-zinc-200/90 dark:border-white/[0.04]',
-      };
-  }
+function getCellColor(cell: CalendarDayCell): string {
+  if (cell.isFuture) return HEAT_SCALE[0];
+  return HEAT_SCALE[cell.intensity] ?? HEAT_SCALE[0];
+}
+
+const METRIC_OPTIONS: SegmentOption<HeatmapMetric>[] = [
+  { value: 'hours', label: 'Hours' },
+  { value: 'topics', label: 'Topics' },
+  { value: 'revisions', label: 'Revisions' },
+];
+
+/** Space the hover card needs above a cell; with less, it opens below instead. */
+const TOOLTIP_ROOM_PX = 340;
+
+interface YearSummaryItem {
+  label: string;
+  value: React.ReactNode;
+  unit?: string;
+  icon: IconType;
+  tone: Tone;
 }
 
 // ---------------------------------------------------------------------------
@@ -128,8 +111,8 @@ export function ContributionHeatmap({
 
   // Tooltip State
   const [hoveredCell, setHoveredCell] = useState<CalendarDayCell | null>(null);
-  const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number; below: boolean } | null>(null);
+  const containerRef = useRef<HTMLElement>(null);
 
   // Generate Calendar Grid
   const grid = useMemo(() => {
@@ -186,10 +169,12 @@ export function ContributionHeatmap({
     const containerRect = containerRef.current?.getBoundingClientRect();
 
     if (containerRect) {
-      // Calculate relative position to container
+      // Calculate relative position to container; the card opens above the cell,
+      // or below it when the cell sits too close to the top of the screen.
       const relativeX = rect.left - containerRect.left + rect.width / 2;
-      const relativeY = rect.top - containerRect.top;
-      setTooltipPos({ x: relativeX, y: relativeY });
+      const below = rect.top < TOOLTIP_ROOM_PX;
+      const relativeY = (below ? rect.bottom : rect.top) - containerRect.top;
+      setTooltipPos({ x: relativeX, y: relativeY, below });
     }
     setHoveredCell(cell);
   };
@@ -211,305 +196,217 @@ export function ContributionHeatmap({
 
   const weekdays = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
 
+  const yearSummary: YearSummaryItem[] = [
+    { label: 'Total Hours', value: grid.totalHours, unit: 'hrs', icon: Clock, tone: 'rose' },
+    { label: 'Active Days', value: grid.activeDaysCount, unit: 'days', icon: Calendar, tone: 'sage' },
+    { label: 'Topics', value: grid.totalTopics, icon: BookOpen, tone: 'sage' },
+    { label: 'Revisions', value: grid.totalRevisions, icon: RotateCcw, tone: 'gold' },
+    { label: 'Avg/Active Day', value: yearStats.avgDurationPerActiveDay, unit: 'h', icon: Sparkles, tone: 'iris' },
+    { label: 'Current Streak', value: yearStats.currentStreak, unit: 'days', icon: Flame, tone: 'gold' },
+    { label: 'Longest Streak', value: yearStats.longestStreak, unit: 'days', icon: Trophy, tone: 'gold' },
+  ];
+
+  const goalReached = hoveredCell ? hoveredCell.studyHours >= dailyGoalHours : false;
+
   return (
-    <div
-      ref={containerRef}
-      className="relative max-w-full overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-6 shadow-sm"
-    >
+    <section ref={containerRef} className="card p-5 sm:p-7" aria-labelledby="analytics-heatmap-title">
       {/* ------------------------------------------------------------------ */}
       {/* Header Controls */}
       {/* ------------------------------------------------------------------ */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Calendar className="h-5 w-5 text-emerald-400 shrink-0" />
-            <h3 className="text-base sm:text-lg font-semibold text-[hsl(var(--foreground))]">
-              Study Contribution Heatmap
-            </h3>
-            <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400 border border-emerald-500/20">
-              {grid.activeDaysCount} active days in {selectedYear}
-            </span>
-          </div>
-          <p className="text-xs text-[hsl(var(--muted-foreground))] mt-1">
-            GitHub-style yearly visualization of study duration, completions, and revision habits.
-          </p>
+      <SectionHeading
+        id="analytics-heatmap-title"
+        title="Study Contribution Heatmap"
+        description="GitHub-style yearly visualization of study duration, completions, and revision habits."
+        action={
+          <span className="tag tag-rose num">
+            {grid.activeDaysCount} active days in {selectedYear}
+          </span>
+        }
+      />
+
+      {/* Filters and Controls */}
+      <div className="mb-5 flex flex-wrap items-center gap-2.5">
+        {/* Metric Selector */}
+        <div className="min-w-0 max-w-full">
+          <SegmentedControl
+            value={metric}
+            onChange={setMetric}
+            options={METRIC_OPTIONS}
+            layoutId="analytics-heatmap-metric"
+            ariaLabel="Heatmap metric"
+          />
         </div>
 
-        {/* Filters and Controls */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          {/* Metric Selector */}
-          <div className="flex items-center rounded-xl bg-[hsl(var(--muted))] p-1 text-xs">
-            <button
-              onClick={() => setMetric('hours')}
-              className={cn(
-                'rounded-lg px-2.5 py-1 font-medium transition-all flex items-center gap-1.5',
-                metric === 'hours'
-                  ? 'bg-[hsl(var(--card))] text-[hsl(var(--foreground))] shadow-xs'
-                  : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-              )}
-            >
-              <Clock className="h-3 w-3" />
-              Hours
-            </button>
-            <button
-              onClick={() => setMetric('topics')}
-              className={cn(
-                'rounded-lg px-2.5 py-1 font-medium transition-all flex items-center gap-1.5',
-                metric === 'topics'
-                  ? 'bg-[hsl(var(--card))] text-[hsl(var(--foreground))] shadow-xs'
-                  : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-              )}
-            >
-              <BookOpen className="h-3 w-3" />
-              Topics
-            </button>
-            <button
-              onClick={() => setMetric('revisions')}
-              className={cn(
-                'rounded-lg px-2.5 py-1 font-medium transition-all flex items-center gap-1.5',
-                metric === 'revisions'
-                  ? 'bg-[hsl(var(--card))] text-[hsl(var(--foreground))] shadow-xs'
-                  : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-              )}
-            >
-              <RotateCcw className="h-3 w-3" />
-              Revisions
-            </button>
-          </div>
+        {/* Subject Filter Dropdown */}
+        <select
+          aria-label="Filter heatmap by subject"
+          value={selectedSubjectId}
+          onChange={(e) => setSelectedSubjectId(e.target.value)}
+          className="field field-sm min-w-0 flex-1 basis-40 sm:w-auto sm:max-w-64 sm:flex-none sm:basis-auto"
+        >
+          <option value="all">All Subjects</option>
+          {subjects.map((s) => (
+            <option key={s.id} value={s.id}>
+              {getSubjectDisplayName(s)}
+            </option>
+          ))}
+        </select>
 
-          {/* Subject Filter Dropdown */}
-          <div className="relative flex items-center">
-            <Filter className="absolute left-2.5 h-3.5 w-3.5 text-[hsl(var(--muted-foreground))] pointer-events-none" />
-            <select
-              aria-label="Filter heatmap by subject"
-              value={selectedSubjectId}
-              onChange={(e) => setSelectedSubjectId(e.target.value)}
-              className="h-8 pl-8 pr-3 text-xs rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))] text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
-            >
-              <option value="all">All Subjects</option>
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {getSubjectDisplayName(s)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Year Navigator */}
-          <div className="flex items-center rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))] p-0.5">
-            <button
-              onClick={handlePrevYear}
-              className="p-1 rounded-lg hover:bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
-              title="Previous year"
-              aria-label="Previous year"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <select
-              aria-label="Select year"
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(parseInt(e.target.value, 10))}
-              className="bg-transparent px-2 text-xs font-semibold text-[hsl(var(--foreground))] focus:outline-none cursor-pointer"
-            >
-              {availableYears.map((yr) => (
-                <option key={yr} value={yr} className="bg-[hsl(var(--card))] text-[hsl(var(--foreground))]">
-                  {yr}
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={handleNextYear}
-              className="p-1 rounded-lg hover:bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
-              title="Next year"
-              aria-label="Next year"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+        {/* Year Navigator */}
+        <div className="flex items-center gap-1 lg:ml-auto">
+          <button
+            type="button"
+            onClick={handlePrevYear}
+            className="btn btn-ghost btn-icon btn-sm"
+            title="Previous year"
+            aria-label="Previous year"
+          >
+            <ChevronLeft className="h-4 w-4" weight="bold" aria-hidden="true" />
+          </button>
+          <select
+            aria-label="Select year"
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(parseInt(e.target.value, 10))}
+            className="field field-sm num w-auto"
+          >
+            {/* A year reached with the arrows may hold no records yet; keep it selectable. */}
+            {!availableYears.includes(selectedYear) && <option value={selectedYear}>{selectedYear}</option>}
+            {availableYears.map((yr) => (
+              <option key={yr} value={yr}>
+                {yr}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={handleNextYear}
+            className="btn btn-ghost btn-icon btn-sm"
+            title="Next year"
+            aria-label="Next year"
+          >
+            <ChevronRight className="h-4 w-4" weight="bold" aria-hidden="true" />
+          </button>
         </div>
       </div>
 
       {/* ------------------------------------------------------------------ */}
-      {/* Heatmap Grid & Headers */}
+      {/* Heatmap Grid & Headers: scrolls sideways inside the card on small screens */}
       {/* ------------------------------------------------------------------ */}
-      <div className="overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-white/10">
-        <div className="min-w-[760px] select-none">
-          {/* Month Header Row */}
-          <div className="mb-1.5 text-[11px] font-medium text-[hsl(var(--muted-foreground))] h-4 relative">
-            {grid.monthHeaders.map((mh, idx) => {
-              // Week column starts after weekday labels (w-6 = 24px + gap-2 = 8px => 32px)
-              // Each cell is 12px + 3px gap = 15px
-              const leftOffset = 32 + mh.weekColumn * 15;
+      <div className="overflow-x-auto pb-1">
+        <div
+          className="grid min-w-[68rem] select-none gap-[3px] p-2 lg:min-w-[54rem]"
+          style={{ gridTemplateColumns: `auto repeat(${grid.columns.length}, minmax(0, 1fr))` }}
+        >
+          {/* Month Header Row: each label spans the weeks up to the next month */}
+          {grid.monthHeaders.map((mh, idx) => {
+            const next = grid.monthHeaders[idx + 1];
+            return (
+              <span
+                key={idx}
+                className="truncate pb-1.5 text-xs font-semibold text-ink-soft"
+                style={{
+                  gridRow: 1,
+                  gridColumn: `${mh.weekColumn + 2} / ${next ? next.weekColumn + 2 : -1}`,
+                }}
+              >
+                {mh.shortName}
+              </span>
+            );
+          })}
+
+          {/* Weekday labels on the left */}
+          {weekdays.map((wd, idx) => (
+            <span
+              key={idx}
+              className="self-center pr-2 text-right text-xs leading-[0] text-ink-soft"
+              style={{ gridColumn: 1, gridRow: idx + 2 }}
+            >
+              {wd}
+            </span>
+          ))}
+
+          {/* Weeks columns */}
+          {grid.columns.map((column, colIdx) =>
+            column.map((cell, rowIdx) => {
+              if (!cell) return null;
+
+              const isSelected = selectedDate === cell.date;
+
               return (
-                <span
-                  key={idx}
-                  className="absolute transform text-[10px] tracking-wide uppercase text-[hsl(var(--muted-foreground))] font-semibold"
-                  style={{ left: `${leftOffset}px` }}
-                >
-                  {mh.shortName}
-                </span>
+                <button
+                  key={cell.date}
+                  type="button"
+                  onClick={() => onSelectDate(cell.date)}
+                  onMouseEnter={(e) => handleCellMouseEnter(cell, e)}
+                  onMouseLeave={handleCellMouseLeave}
+                  aria-label={`Date: ${cell.date}, Intensity: ${cell.intensity}`}
+                  style={{
+                    gridColumn: colIdx + 2,
+                    gridRow: rowIdx + 2,
+                    backgroundColor: getCellColor(cell),
+                  }}
+                  className={cn(
+                    'relative aspect-square w-full rounded-[30%] transition-transform duration-300 ease-out hover:z-10 hover:scale-125',
+                    cell.isFuture && 'opacity-50',
+                    isSelected && 'z-10 scale-125 ring-2 ring-ink ring-offset-2 ring-offset-surface-solid'
+                  )}
+                />
               );
-            })}
-          </div>
-
-          {/* Calendar Grid with Weekday Labels on Left */}
-          <div className="flex items-start gap-2">
-            {/* Weekday labels */}
-            <div className="flex flex-col gap-[3px] text-[10px] font-medium text-[hsl(var(--muted-foreground))] w-6 pt-[1px] text-right pr-1">
-              {weekdays.map((wd, idx) => (
-                <div key={idx} className="h-3 leading-3 flex items-center justify-end">
-                  {wd}
-                </div>
-              ))}
-            </div>
-
-            {/* Weeks columns */}
-            <div className="flex gap-[3px]">
-              {grid.columns.map((column, colIdx) => (
-                <div key={colIdx} className="flex flex-col gap-[3px]">
-                  {column.map((cell, rowIdx) => {
-                    if (!cell) {
-                      return (
-                        <div
-                          key={`empty-${colIdx}-${rowIdx}`}
-                          className="w-3 h-3 rounded-[2.5px] bg-transparent"
-                        />
-                      );
-                    }
-
-                    const colors = getCellColorClass(cell);
-                    const isSelected = selectedDate === cell.date;
-
-                    return (
-                      <button
-                        key={cell.date}
-                        type="button"
-                        onClick={() => onSelectDate(cell.date)}
-                        onMouseEnter={(e) => handleCellMouseEnter(cell, e)}
-                        onMouseLeave={handleCellMouseLeave}
-                        aria-label={`Date: ${cell.date}, Intensity: ${cell.intensity}`}
-                        className={cn(
-                          'w-3 h-3 rounded-[2.5px] border transition-all duration-150 relative cursor-pointer',
-                          colors.bg,
-                          colors.border,
-                          colors.glow,
-                          isSelected && 'ring-2 ring-emerald-400 ring-offset-1 ring-offset-[hsl(var(--card))] scale-125 z-10',
-                          'hover:scale-125 hover:z-20'
-                        )}
-                      />
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
+            })
+          )}
         </div>
       </div>
 
       {/* ------------------------------------------------------------------ */}
       {/* Heatmap Legend & Summary Footer */}
       {/* ------------------------------------------------------------------ */}
-      <div className="mt-4 pt-4 border-t border-[hsl(var(--border))] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[hsl(var(--muted-foreground))]">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line pt-4">
         {/* Metric info */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-[hsl(var(--foreground))]">
+        <p className="min-w-0 text-sm text-ink-soft">
+          <span className="font-semibold text-ink">
             {metric === 'hours' && 'Study Duration scale:'}
             {metric === 'topics' && 'Topics Completed scale:'}
             {metric === 'revisions' && 'Revisions Completed scale:'}
-          </span>
-          <span className="text-[11px] text-zinc-400">
+          </span>{' '}
+          <span className="num">
             {metric === 'hours' && '0h • <1h • 1-2.5h • 2.5-4.5h • 4.5h+'}
             {metric === 'topics' && '0 • 1 • 2-3 • 4-6 • 7+ topics'}
             {metric === 'revisions' && '0 • 1 • 2 • 3-4 • 5+ revisions'}
           </span>
-        </div>
+        </p>
 
         {/* Legend */}
-        <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-auto">
-          <span className="text-[11px] text-[hsl(var(--muted-foreground))] mr-1">Less</span>
-          <div className="w-3 h-3 rounded-[2.5px] bg-zinc-100 dark:bg-[#161b22] border border-zinc-200/90 dark:border-white/[0.04]" title="0" />
-          <div className="w-3 h-3 rounded-[2.5px] bg-[#9be9a8] dark:bg-[#0e4429] border border-[#40c463]/40 dark:border-[#006d32]/30" title="Low" />
-          <div className="w-3 h-3 rounded-[2.5px] bg-[#40c463] dark:bg-[#006d32] border border-[#30a14e]/40 dark:border-[#26a641]/30" title="Medium" />
-          <div className="w-3 h-3 rounded-[2.5px] bg-[#30a14e] dark:bg-[#26a641] border border-[#216e39]/50 dark:border-[#39d353]/40" title="High" />
-          <div className="w-3 h-3 rounded-[2.5px] bg-[#216e39] dark:bg-[#39d353] border border-[#1b4728]/60 dark:border-[#7ee787]/50" title="Very high" />
-          <span className="text-[11px] text-[hsl(var(--muted-foreground))] ml-1">More</span>
+        <div className="flex shrink-0 items-center gap-1.5 text-xs text-ink-soft">
+          <span className="mr-1">Less</span>
+          {HEAT_SCALE.map((fill, level) => (
+            <span
+              key={level}
+              title={HEAT_LEVEL_TITLES[level]}
+              className="h-3.5 w-3.5 rounded-[30%]"
+              style={{ backgroundColor: fill }}
+            />
+          ))}
+          <span className="ml-1">More</span>
         </div>
       </div>
 
       {/* ------------------------------------------------------------------ */}
       {/* Annual Summary Metrics Bar */}
       {/* ------------------------------------------------------------------ */}
-      <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 pt-3 border-t border-[hsl(var(--border))]/60">
-        <div className="rounded-xl bg-[hsl(var(--muted))]/50 p-2.5">
-          <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1">
-            <Clock className="h-3 w-3 text-indigo-400" />
-            Total Hours
+      <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-5 border-t border-line pt-5 sm:grid-cols-4 xl:grid-cols-7">
+        {yearSummary.map((item) => (
+          <div key={item.label} className={cn('flex min-w-0 flex-col-reverse gap-1', `tone-${item.tone}`)}>
+            <dt className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+              <item.icon className="h-4 w-4 shrink-0 text-tone" weight="fill" aria-hidden="true" />
+              <span className="min-w-0">{item.label}</span>
+            </dt>
+            <dd className="flex flex-wrap items-baseline gap-x-1.5">
+              <span className="figure text-2xl text-ink">{item.value}</span>
+              {item.unit && <span className="text-sm text-ink-soft">{item.unit}</span>}
+            </dd>
           </div>
-          <div className="text-sm sm:text-base font-bold text-[hsl(var(--foreground))] mt-0.5">
-            {grid.totalHours} <span className="text-[11px] font-normal text-zinc-400">hrs</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-[hsl(var(--muted))]/50 p-2.5">
-          <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1">
-            <Calendar className="h-3 w-3 text-emerald-400" />
-            Active Days
-          </div>
-          <div className="text-sm sm:text-base font-bold text-[hsl(var(--foreground))] mt-0.5">
-            {grid.activeDaysCount} <span className="text-[11px] font-normal text-zinc-400">days</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-[hsl(var(--muted))]/50 p-2.5">
-          <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1">
-            <BookOpen className="h-3 w-3 text-cyan-400" />
-            Topics
-          </div>
-          <div className="text-sm sm:text-base font-bold text-[hsl(var(--foreground))] mt-0.5">
-            {grid.totalTopics}
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-[hsl(var(--muted))]/50 p-2.5">
-          <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1">
-            <RotateCcw className="h-3 w-3 text-purple-400" />
-            Revisions
-          </div>
-          <div className="text-sm sm:text-base font-bold text-[hsl(var(--foreground))] mt-0.5">
-            {grid.totalRevisions}
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-[hsl(var(--muted))]/50 p-2.5">
-          <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1">
-            <Sparkles className="h-3 w-3 text-amber-400" />
-            Avg/Active Day
-          </div>
-          <div className="text-sm sm:text-base font-bold text-[hsl(var(--foreground))] mt-0.5">
-            {yearStats.avgDurationPerActiveDay} <span className="text-[11px] font-normal text-zinc-400">h</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-[hsl(var(--muted))]/50 p-2.5">
-          <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1">
-            <Flame className="h-3 w-3 text-orange-400" />
-            Current Streak
-          </div>
-          <div className="text-sm sm:text-base font-bold text-[hsl(var(--foreground))] mt-0.5">
-            {yearStats.currentStreak} <span className="text-[11px] font-normal text-zinc-400">days</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-[hsl(var(--muted))]/50 p-2.5 col-span-2 sm:col-span-1">
-          <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1">
-            <Trophy className="h-3 w-3 text-yellow-400" />
-            Longest Streak
-          </div>
-          <div className="text-sm sm:text-base font-bold text-[hsl(var(--foreground))] mt-0.5">
-            {yearStats.longestStreak} <span className="text-[11px] font-normal text-zinc-400">days</span>
-          </div>
-        </div>
-      </div>
+        ))}
+      </dl>
 
       {/* ------------------------------------------------------------------ */}
       {/* Interactive Floating Tooltip */}
@@ -517,85 +414,84 @@ export function ContributionHeatmap({
       <AnimatePresence>
         {hoveredCell && tooltipPos && (
           <motion.div
-            initial={{ opacity: 0, y: 6, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.12 }}
-            className="absolute z-50 pointer-events-none rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]/95 backdrop-blur-md px-3.5 py-2.5 shadow-2xl text-xs w-64 max-w-[90vw] text-[hsl(var(--foreground))]"
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className={cn(
+              'popover pointer-events-none absolute z-[var(--z-popover)] w-64 max-w-[calc(100%-1rem)] px-3.5 py-3',
+              tooltipPos.below ? 'origin-top' : 'origin-bottom'
+            )}
             style={{
-              left: `${Math.min(
-                Math.max(130, tooltipPos.x),
-                (containerRef.current?.clientWidth || 700) - 140
-              )}px`,
-              top: `${Math.max(10, tooltipPos.y - 125)}px`,
-              transform: 'translateX(-50%)',
+              // Centred on the cell, kept inside the card's edges
+              left: `clamp(8.5rem, ${tooltipPos.x}px, calc(100% - 8.5rem))`,
+              top: `${tooltipPos.below ? tooltipPos.y + 10 : tooltipPos.y - 10}px`,
+              x: '-50%',
+              y: tooltipPos.below ? '0%' : '-100%',
             }}
           >
             {/* Date and Day */}
-            <div className="font-semibold text-[hsl(var(--foreground))] flex items-center justify-between border-b border-[hsl(var(--border))] pb-1.5 mb-2">
-              <span>{format(parseISO(hoveredCell.date), 'EEEE, MMMM d, yyyy')}</span>
-              {hoveredCell.isFuture && (
-                <span className="text-[10px] text-[hsl(var(--muted-foreground))] font-normal">Future</span>
-              )}
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line pb-2">
+              <p className="text-sm font-semibold text-ink">
+                {format(parseISO(hoveredCell.date), 'EEEE, MMMM d, yyyy')}
+              </p>
+              {hoveredCell.isFuture && <span className="tag tag-neutral">Future</span>}
             </div>
 
             {/* Study Duration */}
-            <div className="flex items-center justify-between text-[hsl(var(--muted-foreground))] mb-1">
-              <span className="flex items-center gap-1.5 text-[hsl(var(--muted-foreground))]">
-                <Clock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <p className="flex items-center justify-between gap-3 text-sm">
+              <span className="flex items-center gap-1.5 text-ink-soft">
+                <Clock className="h-4 w-4 shrink-0 text-rose" aria-hidden="true" />
                 Study Duration:
               </span>
-              <span className="font-bold text-emerald-600 dark:text-emerald-400">
+              <span className="num font-semibold text-ink">
                 {hoveredCell.studyMinutes > 0
                   ? `${Math.floor(hoveredCell.studyMinutes / 60)}h ${hoveredCell.studyMinutes % 60}m`
                   : '0m (No activity)'}
               </span>
-            </div>
+            </p>
 
             {/* Sessions count */}
             {hoveredCell.sessionsCount > 0 && (
-              <div className="flex items-center justify-between text-[hsl(var(--muted-foreground))] mb-1">
-                <span className="text-[hsl(var(--muted-foreground))]">Sessions recorded:</span>
-                <span className="font-medium text-[hsl(var(--foreground))]">{hoveredCell.sessionsCount}</span>
-              </div>
+              <p className="mt-1 flex items-center justify-between gap-3 text-sm">
+                <span className="text-ink-soft">Sessions recorded:</span>
+                <span className="num font-semibold text-ink">{hoveredCell.sessionsCount}</span>
+              </p>
             )}
 
             {/* Topics & Revisions */}
             {(hoveredCell.topicsCompleted > 0 || hoveredCell.revisionsCompleted > 0) && (
-              <div className="grid grid-cols-2 gap-2 text-[11px] py-1 border-t border-[hsl(var(--border))] my-1">
-                <div className="flex items-center gap-1 text-cyan-600 dark:text-cyan-300">
-                  <BookOpen className="h-3 w-3" />
-                  <span>{hoveredCell.topicsCompleted} topics</span>
-                </div>
-                <div className="flex items-center gap-1 text-purple-600 dark:text-purple-300">
-                  <RotateCcw className="h-3 w-3" />
-                  <span>{hoveredCell.revisionsCompleted} revisions</span>
-                </div>
-              </div>
+              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
+                <span className="flex items-center gap-1.5">
+                  <BookOpen className="h-4 w-4 shrink-0 text-sage" aria-hidden="true" />
+                  <span className="num">{hoveredCell.topicsCompleted} topics</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <RotateCcw className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
+                  <span className="num">{hoveredCell.revisionsCompleted} revisions</span>
+                </span>
+              </p>
             )}
 
             {/* Subjects Studied */}
             {hoveredCell.subjectsStudied.length > 0 && (
-              <div className="mt-1 pt-1 border-t border-[hsl(var(--border))] text-[10px] text-[hsl(var(--muted-foreground))] truncate">
-                Subjects: <span className="text-[hsl(var(--foreground))]">{hoveredCell.subjectsStudied.join(', ')}</span>
-              </div>
+              <p className="mt-2 line-clamp-2 text-xs text-ink-soft">
+                Subjects: <span className="font-semibold text-ink">{hoveredCell.subjectsStudied.join(', ')}</span>
+              </p>
             )}
 
             {/* Daily Goal Progress Bar */}
             {dailyGoalHours > 0 && !hoveredCell.isFuture && (
-              <div className="mt-2 pt-1.5 border-t border-[hsl(var(--border))]">
-                <div className="flex items-center justify-between text-[10px] text-[hsl(var(--muted-foreground))] mb-1">
+              <div className="mt-2.5">
+                <p className="mb-1.5 flex items-center justify-between gap-3 text-xs text-ink-soft">
                   <span>Daily Goal ({dailyGoalHours}h)</span>
-                  <span className="font-semibold text-[hsl(var(--foreground))]">
+                  <span className="num font-semibold text-ink">
                     {Math.round((hoveredCell.studyHours / dailyGoalHours) * 100)}%
                   </span>
-                </div>
-                <div className="w-full bg-[hsl(var(--muted))] rounded-full h-1.5 overflow-hidden">
+                </p>
+                <div className={cn('meter', goalReached && 'tone-sage')}>
                   <div
-                    className={cn(
-                      'h-full rounded-full transition-all',
-                      hoveredCell.studyHours >= dailyGoalHours ? 'bg-emerald-500' : 'bg-indigo-500'
-                    )}
+                    className={cn('meter-fill', goalReached && 'meter-fill-tone')}
                     style={{
                       width: `${Math.min(100, Math.round((hoveredCell.studyHours / dailyGoalHours) * 100))}%`,
                     }}
@@ -604,12 +500,10 @@ export function ContributionHeatmap({
               </div>
             )}
 
-            <div className="text-[9px] text-[hsl(var(--muted-foreground))] text-center mt-2">
-              Click date to view detailed session log
-            </div>
+            <p className="mt-2.5 text-center text-xs text-ink-soft">Click date to view detailed session log</p>
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </section>
   );
 }

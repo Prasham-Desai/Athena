@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Search, X } from '@/components/ui/icons';
 
 import { useSubjectsStore } from '@/store/subjects-store';
 import { useHydration } from '@/hooks/use-hydration';
@@ -37,7 +37,7 @@ export default function RevisionsPage() {
       const q = searchQuery.toLowerCase();
       result = result.filter(s => {
         if (getSubjectDisplayName(s).toLowerCase().includes(q)) return true;
-        return s.chapters.some(c => 
+        return s.chapters.some(c =>
           c.name.toLowerCase().includes(q) ||
           c.topics.some(t => t.name.toLowerCase().includes(q))
         );
@@ -47,7 +47,7 @@ export default function RevisionsPage() {
     // Sort subjects
     result.sort((a, b) => {
       if (sortBy === 'name') return getSubjectDisplayName(a).localeCompare(getSubjectDisplayName(b));
-      
+
       const getSubjectStats = (subject: Subject) => {
         let total = 0, revised = 0, due = 0;
         subject.chapters.forEach(c => {
@@ -68,7 +68,7 @@ export default function RevisionsPage() {
 
       if (sortBy === 'progress') return statsB.progress - statsA.progress;
       if (sortBy === 'due-count') return statsB.due - statsA.due;
-      
+
       return 0;
     });
 
@@ -80,15 +80,14 @@ export default function RevisionsPage() {
   }
 
   return (
-    <div className="relative pb-24">
+    <div className="space-y-6 sm:space-y-8">
       <PageHeader
         title="Revisions"
-        description="Repetition is the mother of learning — each revision makes you stronger! 🧠"
+        description="Repetition is the mother of learning — each revision makes you stronger!"
+        art="revisions"
       />
 
       <RevisionStatsHeader subjects={subjects} isLoading={subjectsLoading} />
-
-      <div className="my-6" />
 
       {subjectsLoading ? (
         <CardGridLoader cards={4} />
@@ -101,24 +100,37 @@ export default function RevisionsPage() {
             onSortChange={setSortBy}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            shownCount={filteredAndSortedSubjects.length}
+            totalCount={subjects.length}
           />
 
           {filteredAndSortedSubjects.length === 0 ? (
-            <EmptyState
-              icon={BookOpen}
-              title="No subjects found"
-              description="Try adjusting your search query to find what you're looking for."
-              actionLabel="Clear Search"
-              onAction={() => setSearchQuery('')}
-            />
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-col items-center justify-center rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-14 text-center sm:py-16"
+            >
+              <span aria-hidden="true" className="orb orb-lg mb-5 animate-float">
+                <Search weight="duotone" />
+              </span>
+              <h2 className="display text-2xl text-ink">No subjects found</h2>
+              <p className="mt-2 max-w-sm text-sm text-ink-soft">
+                Try adjusting your search query to find what you&apos;re looking for.
+              </p>
+              <button type="button" onClick={() => setSearchQuery('')} className="btn btn-outline mt-6">
+                <X className="h-4 w-4" />
+                Clear Search
+              </button>
+            </motion.div>
           ) : (
-            <motion.div 
+            <motion.div
               layout
               className={cn(
-                "grid gap-4 gpu-smooth",
-                viewMode === 'grid' 
-                  ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3" 
-                  : "grid-cols-1"
+                'grid gap-4 gpu-smooth sm:gap-5',
+                viewMode === 'grid'
+                  ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
+                  : 'grid-cols-1'
               )}
             >
               <AnimatePresence mode="popLayout">

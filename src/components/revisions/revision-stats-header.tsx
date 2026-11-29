@@ -1,23 +1,30 @@
 'use client';
 
 import { useMemo } from 'react';
-import { motion } from 'framer-motion';
+import Link from 'next/link';
 import {
+  ArrowRight,
   BookOpen,
-  Calendar,
+  CheckCircle2,
   Flame,
-} from 'lucide-react';
+  Hourglass,
+} from '@/components/ui/icons';
 
 import { StatCard } from '@/components/shared/stat-card';
 import { ProgressRing } from '@/components/shared/progress-ring';
 import type { Subject } from '@/types';
 import { isOverdue, isToday } from '@/lib/utils';
+import { getSubjectDisplayName } from '@/lib/subject-display';
+import { revisionSubjectHref } from '@/lib/routes';
 import { Skeleton } from '@/components/ui/loading';
 
 interface RevisionStatsHeaderProps {
   subjects: Subject[];
   isLoading?: boolean;
 }
+
+/** A placeholder bar on the jewel panel (the page skeleton is tuned for light cards). */
+const JEWEL_SKELETON = 'animate-pulse rounded-full bg-white/15';
 
 export function RevisionStatsHeader({ subjects, isLoading = false }: RevisionStatsHeaderProps) {
   const stats = useMemo(() => {
@@ -27,8 +34,12 @@ export function RevisionStatsHeader({ subjects, isLoading = false }: RevisionSta
     let totalRevisionCount = 0;
     let dueForRevision = 0;
     let revisedToday = 0;
+    // Where the due topics are: how many subjects hold some, and which holds the most.
+    let subjectsWithDue = 0;
+    const mostDue: { subject: Subject | null; count: number } = { subject: null, count: 0 };
 
     subjects.forEach((s) => {
+      let dueInSubject = 0;
       s.chapters.forEach((c) => {
         c.topics.forEach((t) => {
           totalTopics++;
@@ -40,17 +51,36 @@ export function RevisionStatsHeader({ subjects, isLoading = false }: RevisionSta
             (t.nextRevisionDue && (isOverdue(t.nextRevisionDue) || isToday(t.nextRevisionDue)))
           ) {
             dueForRevision++;
+            dueInSubject++;
           }
           if (t.lastRevised && isToday(t.lastRevised)) {
             revisedToday++;
           }
         });
       });
+      if (dueInSubject > 0) {
+        subjectsWithDue++;
+        if (dueInSubject > mostDue.count) {
+          mostDue.subject = s;
+          mostDue.count = dueInSubject;
+        }
+      }
     });
 
     const coveragePercent = totalTopics > 0 ? Math.round((revisedAtLeastOnce / totalTopics) * 100) : 0;
 
-    return { totalTopics, completedTopics, revisedAtLeastOnce, totalRevisionCount, dueForRevision, revisedToday, coveragePercent };
+    return {
+      totalTopics,
+      completedTopics,
+      revisedAtLeastOnce,
+      totalRevisionCount,
+      dueForRevision,
+      revisedToday,
+      coveragePercent,
+      subjectsWithDue,
+      mostDueSubject: mostDue.subject,
+      mostDueCount: mostDue.count,
+    };
   }, [subjects]);
 
   // Overall totals across all subjects
@@ -69,83 +99,140 @@ export function RevisionStatsHeader({ subjects, isLoading = false }: RevisionSta
     return { overallTotal: total, overallRevised: revised, overallPercent: percent };
   }, [subjects]);
 
+  const hasDue = stats.dueForRevision > 0;
+  const mostDueSubject = stats.mostDueSubject;
+  const mostDueName = mostDueSubject ? getSubjectDisplayName(mostDueSubject) : '';
+
   return (
-    <div className="space-y-4 sm:space-y-5">
-      {/* Stat cards — 3 clean cards without duplicate coverage percentage */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <StatCard
-          title="Total Topics"
-          value={stats.totalTopics}
-          icon={BookOpen}
-          color="#6366f1"
-          subtitle={`${stats.completedTopics} completed`}
-          isLoading={isLoading}
-        />
+    <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
+      {/* What is due now: the one jewel on the page */}
+      <section
+        aria-labelledby="revision-due-heading"
+        className="card-jewel flex min-w-0 animate-rise flex-col p-6 sm:p-7 lg:col-span-5"
+      >
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15">
+            <Hourglass className="h-5 w-5" weight="fill" />
+          </span>
+          <h2 id="revision-due-heading" className="eyebrow text-white/80">
+            Due for Revision
+          </h2>
+        </div>
+
+        {isLoading ? (
+          <div role="status" aria-busy="true" className="mt-6 flex flex-1 flex-col gap-4">
+            <span className="sr-only">Loading revisions due</span>
+            <div aria-hidden="true" className={`${JEWEL_SKELETON} h-12 w-28`} />
+            <div aria-hidden="true" className={`${JEWEL_SKELETON} h-4 w-full max-w-72`} />
+            <div aria-hidden="true" className={`${JEWEL_SKELETON} mt-auto h-11 w-52 max-w-full`} />
+          </div>
+        ) : hasDue ? (
+          <>
+            <p className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="figure text-5xl text-white">{stats.dueForRevision}</span>
+              <span className="text-lg font-semibold text-white">
+                {stats.dueForRevision === 1 ? 'topic needs attention' : 'topics need attention'}
+              </span>
+            </p>
+            {mostDueSubject && (
+              <p className="mt-3 max-w-md text-base text-white/80 wrap-anywhere">
+                {stats.subjectsWithDue === 1 ? (
+                  <>All in {mostDueName}.</>
+                ) : (
+                  <>
+                    Across <span className="num font-semibold text-white">{stats.subjectsWithDue}</span> subjects.{' '}
+                    {mostDueName} has the most:{' '}
+                    <span className="num font-semibold text-white">{stats.mostDueCount}</span>.
+                  </>
+                )}
+              </p>
+            )}
+            {mostDueSubject && (
+              <div className="mt-auto pt-6">
+                <Link
+                  href={revisionSubjectHref(mostDueSubject.id)}
+                  className="btn btn-white group/start h-auto max-w-full rounded-3xl py-2.5 text-left leading-snug whitespace-normal"
+                >
+                  <span className="min-w-0 wrap-anywhere">Start with {mostDueName}</span>
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-300 ease-out group-hover/start:translate-x-1"
+                    weight="bold"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="mt-5 flex items-center gap-3">
+              <CheckCircle2 className="h-10 w-10 shrink-0 text-white" weight="fill" aria-hidden="true" />
+              <span className="display text-3xl text-white">All caught up!</span>
+            </p>
+            <p className="mt-3 max-w-md text-base text-white/80">
+              Nothing is due for revision right now. Topics come back here as their next revision falls due.
+            </p>
+          </>
+        )}
+      </section>
+
+      {/* The other figures: today's revisions, the syllabus, and coverage of the whole curriculum */}
+      <div className="grid min-w-0 grid-cols-2 gap-4 sm:gap-5 lg:col-span-7">
         <StatCard
           title="Revised Today"
           value={stats.revisedToday}
           icon={Flame}
-          color="#f97316"
-          subtitle={stats.revisedToday > 0 ? 'Keep it up! 🔥' : 'Start revising!'}
+          tone="gold"
+          subtitle={stats.revisedToday > 0 ? 'Keep it up!' : 'Start revising!'}
           isLoading={isLoading}
         />
         <StatCard
-          title="Due for Revision"
-          value={stats.dueForRevision}
-          icon={Calendar}
-          color={stats.dueForRevision > 0 ? '#ef4444' : '#22c55e'}
-          subtitle={stats.dueForRevision > 0 ? 'Topics need attention' : 'All caught up!'}
+          title="Total Topics"
+          value={stats.totalTopics}
+          icon={BookOpen}
+          tone="iris"
+          subtitle={`${stats.completedTopics} completed`}
           isLoading={isLoading}
         />
-      </div>
 
-      {/* Redesigned Revision Coverage Card — Sleek macro overview without redundant per-subject list */}
-      {isLoading ? (
-        <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 space-y-4" role="status" aria-busy="true">
-          <Skeleton className="h-5 w-44" />
-          <Skeleton className="h-3 w-full" />
-          <span className="sr-only">Loading revision coverage</span>
-        </div>
-      ) : subjects.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-5"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2.5 mb-1.5">
-                <h3 className="text-base font-semibold">Revision Coverage</h3>
-                <span className="text-xs font-bold text-indigo-500 bg-indigo-500/10 px-2.5 py-0.5 rounded-full">
-                  {overallPercent}%
-                </span>
-              </div>
-              <p className="text-xs text-[hsl(var(--muted-foreground))] mb-3.5">
-                Overall progress across all subjects in your curriculum · {overallRevised} of {overallTotal} topics revised at least once
-              </p>
-              <div className="h-2 rounded-full bg-[hsl(var(--muted))] overflow-hidden max-w-2xl">
-                <motion.div
-                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-500"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${overallPercent}%` }}
-                  transition={{ duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
-                />
-              </div>
+        {isLoading ? (
+          <div
+            className="card col-span-2 flex min-w-0 flex-col items-center gap-5 p-5 sm:flex-row sm:gap-6 sm:p-6"
+            role="status"
+            aria-busy="true"
+          >
+            <Skeleton className="h-24 w-24 shrink-0 rounded-full" />
+            <div className="w-full min-w-0 flex-1 space-y-3">
+              <Skeleton className="h-6 w-44 max-w-full" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-2/3" />
             </div>
-
-            <div className="hidden sm:flex items-center gap-3 shrink-0 pl-5 border-l border-[hsl(var(--border))]/50">
-              <ProgressRing
-                value={overallPercent}
-                size={56}
-                strokeWidth={5}
-                color="#6366f1"
-                sublabel="overall"
-              />
-            </div>
+            <span className="sr-only">Loading revision coverage</span>
           </div>
-        </motion.div>
-      )}
+        ) : subjects.length > 0 && (
+          <section
+            aria-labelledby="revision-coverage-heading"
+            className="card col-span-2 flex min-w-0 animate-rise flex-col items-center gap-5 p-5 [animation-delay:160ms] sm:flex-row sm:gap-6 sm:p-6"
+          >
+            <ProgressRing value={overallPercent} size={104} strokeWidth={9} />
+
+            <div className="w-full min-w-0 flex-1 text-center sm:text-left">
+              <h2 id="revision-coverage-heading" className="display text-2xl text-ink">
+                Revision Coverage
+              </h2>
+              <p className="mt-2 text-sm text-ink-soft wrap-anywhere">
+                Overall progress across all subjects in your curriculum ·{' '}
+                <span className="num font-semibold text-ink">{overallRevised}</span> of{' '}
+                <span className="num font-semibold text-ink">{overallTotal}</span> topics revised at least once
+              </p>
+              <p className="mt-3 flex flex-wrap items-baseline justify-center gap-x-2 text-sm text-ink-soft sm:justify-start">
+                <span className="figure text-2xl text-gold-ink">{stats.totalRevisionCount}</span>
+                <span>{stats.totalRevisionCount === 1 ? 'revision logged in all' : 'revisions logged in all'}</span>
+              </p>
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 }

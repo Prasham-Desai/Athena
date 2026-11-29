@@ -1,14 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { Timer, Play, Pause, Save, RotateCcw, Clock, Target, BookOpen, CheckSquare, Sparkles, Plus } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn, getToday } from '@/lib/utils';
+import { Fragment } from 'react';
+import { Play, Pause, Save, RotateCcw, Target, BookOpen, CheckSquare, Plus } from '@/components/ui/icons';
+import { getToday } from '@/lib/utils';
 import { useTimerStore, type ActiveTimerTarget } from '@/store/timer-store';
 import { useActivityStore } from '@/store/activity-store';
 import { useSettingsStore } from '@/store/settings-store';
-import { ProgressRing } from '@/components/shared/progress-ring';
-import { Skeleton } from '@/components/ui/loading';
 
 export function FocusTimerCard({
   date = getToday(),
@@ -104,138 +101,143 @@ export function FocusTimerCard({
     resetMain();
   };
 
+  // Presentation only
+  const clockParts = formatSecs(mainSeconds).split(':');
+  const sessionState = isMainRunning ? 'Running' : mainSeconds > 0 ? 'Paused' : 'Ready';
+  const TargetIcon =
+    activeTarget?.type === 'task' ? CheckSquare : activeTarget?.type === 'study-block' ? BookOpen : Target;
+  const showSecondaryActions = (mainSeconds > 0 && !isMainRunning) || Boolean(onOpenAddHours);
+
   return (
-    <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-indigo-500/20 bg-gradient-to-br from-indigo-500/10 via-[hsl(var(--card))] to-purple-500/10 p-4 sm:p-6 shadow-sm">
-      {/* Decorative ambient glows */}
-      <div className="absolute -right-16 -top-16 h-40 w-40 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
-      <div className="absolute -left-16 -bottom-16 h-40 w-40 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-
-      <div className="relative flex flex-col md:flex-row items-center justify-between gap-6">
-        {/* Left: Stopwatch & Activity Target */}
-        <div className="flex-1 w-full space-y-4 text-center md:text-left">
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-xs font-semibold uppercase tracking-wider">
-              <Timer className="w-3.5 h-3.5" />
-              Timer
-            </span>
-
-            {/* Target indicator pill */}
-            {activeTarget ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[hsl(var(--muted))] border border-[hsl(var(--border))] text-xs font-medium text-[hsl(var(--foreground))]">
-                {activeTarget.type === 'task' ? (
-                  <CheckSquare className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                ) : activeTarget.type === 'study-block' ? (
-                  <BookOpen className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-                ) : (
-                  <Target className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-                )}
-                <span className="truncate max-w-[180px] font-semibold">{activeTarget.title}</span>
-                {!isMainRunning && (
-                  <button
-                    onClick={() => setActiveTarget(null)}
-                    className="ml-1 text-[hsl(var(--muted-foreground))] hover:text-red-600 dark:hover:text-red-400 text-[10px] uppercase font-bold"
-                  >
-                    Clear
-                  </button>
-                )}
-              </span>
-            ) : (
-              <span className="text-xs text-[hsl(var(--muted-foreground))]">
-                General Study Session (Select any task or block to time)
-              </span>
-            )}
-          </div>
-
-          {/* Time digits */}
-          <div className="font-mono text-4xl sm:text-6xl md:text-7xl font-black tracking-tight tabular-nums text-[hsl(var(--foreground))]">
-            {formatSecs(mainSeconds)}
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 sm:gap-3">
-            <button
-              onClick={handleToggle}
-              className={cn(
-                'inline-flex items-center gap-2 px-6 py-3 rounded-2xl text-sm font-bold shadow-lg transition-all active:scale-95',
-                isMainRunning
-                  ? 'bg-amber-500 hover:bg-amber-400 text-amber-950 shadow-amber-500/25 ring-2 ring-amber-400/50'
-                  : 'bg-gradient-to-r from-indigo-600 to-purple-600 hover:opacity-95 text-white shadow-indigo-500/25'
-              )}
-            >
-              {isMainRunning ? (
-                <>
-                  <Pause className="w-4 h-4 fill-current" />
-                  Pause
-                </>
-              ) : (
-                <>
-                  <Play className="w-4 h-4 fill-current" />
-                  {mainSeconds > 0 ? 'Resume Timer' : 'Start Timer'}
-                </>
-              )}
-            </button>
-
-            {mainSeconds > 0 && (
-              <button
-                onClick={handleSaveSession}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-lg shadow-emerald-500/20 transition-all active:scale-95"
-              >
-                <Save className="w-4 h-4" />
-                Save Session
-              </button>
-            )}
-
-            {mainSeconds > 0 && !isMainRunning && (
-              <button
-                onClick={resetMain}
-                className="inline-flex items-center gap-1.5 px-3 py-3 rounded-2xl bg-[hsl(var(--muted))] text-xs font-semibold text-[hsl(var(--muted-foreground))] hover:text-red-600 dark:hover:text-red-400 transition"
-                title="Discard timer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset
-              </button>
-            )}
-
-            {onOpenAddHours && (
-              <button
-                type="button"
-                onClick={onOpenAddHours}
-                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-[hsl(var(--background))] hover:bg-[hsl(var(--muted))] text-xs font-semibold text-[hsl(var(--foreground))] border border-[hsl(var(--border))] shadow-sm transition active:scale-95"
-                title="Manually log hours studied offline"
-              >
-                <Plus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>Add Hours</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Right: Daily Progress Ring */}
-        <div className="flex flex-col items-center justify-center shrink-0 p-3 rounded-2xl bg-[hsl(var(--card))]/60 border border-[hsl(var(--border))] backdrop-blur-sm">
-          {progressLoading ? (
-            <Skeleton className="h-[110px] w-[110px] rounded-full" />
+    <section
+      aria-labelledby="focus-timer-heading"
+      className="card-jewel flex min-w-0 animate-rise flex-col p-6 [animation-delay:80ms] sm:p-7"
+    >
+      {/* Eyebrow: what this is, and whether it is running */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 id="focus-timer-heading" className="eyebrow flex items-center gap-2 text-white/80">
+          {isMainRunning ? (
+            <span className="live-dot text-coral" aria-hidden="true" />
           ) : (
-            <ProgressRing
-              value={progressPct}
-              size={110}
-              strokeWidth={8}
-              color={progressPct >= 100 ? '#22c55e' : '#6366f1'}
-              bgColor="hsl(var(--muted))"
-              sublabel="daily goal"
-            />
+            <span className="h-2 w-2 shrink-0 rounded-full bg-white/40" aria-hidden="true" />
           )}
-          <div className="mt-2 text-center">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
-              Total Studied Today
+          Focus session
+        </h2>
+        <span className="tag bg-white/15 text-white">{sessionState}</span>
+      </div>
+
+      {/* Time digits */}
+      <p role="timer" className="figure mt-6 text-5xl text-white lg:text-hero">
+        {clockParts.map((part, index) => (
+          <Fragment key={index}>
+            {index > 0 && <span className="text-white/50">:</span>}
+            {part}
+          </Fragment>
+        ))}
+      </p>
+
+      {/* What the timer is bound to */}
+      <div className="mt-3">
+        {activeTarget ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="flex min-w-0 items-start gap-2 text-base font-semibold text-white">
+              <TargetIcon className="mt-1 h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
+              <span className="wrap-anywhere">{activeTarget.title}</span>
             </p>
-            {progressLoading ? <Skeleton className="mx-auto mt-1 h-4 w-16 rounded-md" /> : (
-              <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                {Math.floor(totalMinutes / 60)}h {(totalMinutes % 60).toString().padStart(2, '0')}m
-              </p>
+            {!isMainRunning && (
+              <button type="button" onClick={() => setActiveTarget(null)} className="btn btn-glass btn-sm shrink-0">
+                Clear
+              </button>
             )}
           </div>
+        ) : (
+          <p className="text-base text-white/80">General Study Session (Select any task or block to time)</p>
+        )}
+      </div>
+
+      {/* Daily goal */}
+      <div className="mt-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm font-semibold text-white/80">
+          <span>Total Studied Today</span>
+          {progressLoading ? (
+            <span className="h-4 w-16 animate-pulse rounded-full bg-white/15" aria-hidden="true" />
+          ) : (
+            <span className="num text-white">
+              {Math.floor(totalMinutes / 60)}h {(totalMinutes % 60).toString().padStart(2, '0')}m
+            </span>
+          )}
+        </div>
+        <div
+          role="progressbar"
+          aria-label="Daily goal progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progressLoading ? undefined : progressPct}
+          className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/20"
+        >
+          <div
+            className="h-full rounded-full bg-white transition-[width] duration-1000 ease-out"
+            style={{ width: `${progressLoading ? 0 : progressPct}%` }}
+          />
+        </div>
+        <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm text-white/80">
+          {progressLoading ? (
+            <span>Loading daily goal</span>
+          ) : (
+            <>
+              <span className="num">{progressPct >= 100 ? 'Daily goal reached' : `${progressPct}% of daily goal`}</span>
+              <span className="num">{goalMinutes / 60}h goal</span>
+            </>
+          )}
         </div>
       </div>
-    </div>
+
+      {/* Action buttons */}
+      <div className="mt-auto flex flex-wrap gap-2.5 pt-7">
+        <button type="button" onClick={handleToggle} className="btn btn-white flex-auto">
+          {isMainRunning ? (
+            <>
+              <Pause className="h-4 w-4" weight="fill" aria-hidden="true" />
+              Pause
+            </>
+          ) : (
+            <>
+              <Play className="h-4 w-4" weight="fill" aria-hidden="true" />
+              {mainSeconds > 0 ? 'Resume Timer' : 'Start Timer'}
+            </>
+          )}
+        </button>
+
+        {mainSeconds > 0 && (
+          <button type="button" onClick={handleSaveSession} className="btn btn-glass flex-auto">
+            <Save className="h-4 w-4" aria-hidden="true" />
+            Save Session
+          </button>
+        )}
+      </div>
+
+      {showSecondaryActions && (
+        <div className="mt-2.5 flex flex-wrap gap-2.5">
+          {mainSeconds > 0 && !isMainRunning && (
+            <button type="button" onClick={resetMain} title="Discard timer" className="btn btn-glass btn-sm shrink-0">
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Reset
+            </button>
+          )}
+
+          {onOpenAddHours && (
+            <button
+              type="button"
+              onClick={onOpenAddHours}
+              title="Manually log hours studied offline"
+              className="btn btn-glass btn-sm shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5" weight="bold" aria-hidden="true" />
+              Add Hours
+            </button>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

@@ -1,67 +1,22 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
-  BookOpen,
-  Calculator,
-  Atom,
-  Globe,
-  Code,
-  Palette,
-  Music,
-  FlaskConical,
-  Scale,
-  Languages,
-  Brain,
-  Lightbulb,
-  GraduationCap,
-  Microscope,
-  Compass,
-  PenTool,
-  Pencil,
-  Trash2,
-  ChevronRight,
   ArrowRight,
-  CheckCircle2,
-  RotateCcw,
+  FilePdf,
   FileText,
   Image as ImageIcon,
-  Layers,
-  Sparkles,
-  type LucideIcon,
-} from 'lucide-react';
+  Pencil,
+  Trash2,
+} from '@/components/ui/icons';
+import { SubjectBanner } from '@/components/brand/subject-art';
+import { SubjectSeal } from '@/components/shared/subject-glyph';
 import { cn, isOverdue, isToday } from '@/lib/utils';
-import { getSubjectDisplayName } from '@/lib/subject-display';
+import { getSubjectDisplayName, subjectStyle } from '@/lib/subject-display';
 import { revisionSubjectHref, subjectDetailHref } from '@/lib/routes';
 import type { Subject } from '@/types';
-
-// ---------------------------------------------------------------------------
-// Icon Map
-// ---------------------------------------------------------------------------
-const ICON_MAP: Record<string, LucideIcon> = {
-  BookOpen,
-  Calculator,
-  Atom,
-  Globe,
-  Code,
-  Palette,
-  Music,
-  FlaskConical,
-  Scale,
-  Languages,
-  Brain,
-  Lightbulb,
-  GraduationCap,
-  Microscope,
-  Compass,
-  PenTool,
-};
-
-function getIcon(name: string): LucideIcon {
-  return ICON_MAP[name] ?? BookOpen;
-}
 
 // ---------------------------------------------------------------------------
 // Types & Props
@@ -88,6 +43,65 @@ export interface UniversalSubjectCardProps {
   className?: string;
 }
 
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+/**
+ * The card's title carries the navigation: its hit area is stretched over the
+ * whole card, so the card is one link while the edit / delete buttons stay
+ * separate controls above it.
+ */
+const STRETCHED =
+  'outline-none after:absolute after:inset-0 after:rounded-[var(--radius-3xl)] focus-visible:after:[outline:2px_solid_var(--rose-ink)] focus-visible:after:[outline-offset:3px]';
+
+/** A chip that sits on the banner: solid, so it reads over the illustration in both themes. */
+const BANNER_CHIP = 'tag relative shrink-0 bg-surface-solid shadow-sm';
+
+/**
+ * The card is a column in a grid and a row in a one-column list. The card
+ * measures itself (container queries), so the same component is right in both:
+ *
+ *   narrow            banner on top, the body stacked beneath it
+ *   from 42rem wide   banner as a block on the left, the body beside it
+ *   from 56rem wide   the body splits into two zones
+ *   from 72rem wide   the revisions body splits into three
+ */
+const WIDE = {
+  revisions: {
+    body: '@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] @4xl:gap-x-8 @6xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)_minmax(0,17rem)]',
+    identity: '@4xl:col-start-1 @4xl:row-start-1',
+    status: '@4xl:col-start-2 @4xl:row-start-1 @4xl:row-span-2 @6xl:col-start-3',
+    progress: '@4xl:col-start-1 @4xl:row-start-2 @6xl:col-start-2 @6xl:row-start-1',
+    figures: '@4xl:col-start-1 @4xl:row-start-3 @6xl:col-start-2 @6xl:row-start-2',
+    footer: '@4xl:col-start-2 @4xl:row-start-3 @4xl:self-end @6xl:col-start-1 @6xl:row-start-2',
+  },
+  standard: {
+    body: '@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] @4xl:gap-x-8',
+    identity: '@4xl:col-start-1 @4xl:row-start-1',
+    status: '',
+    progress: '@4xl:col-start-2 @4xl:row-start-1',
+    figures: '@4xl:col-start-2 @4xl:row-start-2',
+    footer: '@4xl:col-start-1 @4xl:row-start-2 @4xl:self-end',
+  },
+} as const;
+
+/** One figure in the footer row. */
+function Stat({
+  label,
+  first = false,
+  children,
+}: {
+  label: React.ReactNode;
+  first?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn('min-w-0', first ? 'pr-3' : 'border-l border-line pl-3 pr-2')}>
+      <dt className="flex items-center gap-1 text-xs font-semibold text-ink-soft wrap-anywhere">{label}</dt>
+      <dd className="num mt-1 text-base font-bold text-ink wrap-anywhere">{children}</dd>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Central Unified Subject Card
 // ---------------------------------------------------------------------------
@@ -101,8 +115,6 @@ export function SubjectCard({
   onSelect,
   className,
 }: UniversalSubjectCardProps) {
-  const Icon = getIcon(subject.icon);
-  const color = subject.color || '#6366f1';
   const displayName = getSubjectDisplayName(subject);
   const chaptersCount = subject.chapters?.length || 0;
 
@@ -168,79 +180,287 @@ export function SubjectCard({
     }
   };
 
-  // ── Card Content ─────────────────────────────────────────────────────────
-  const cardContent = (
-    <div
-      className={cn(
-        'group relative flex flex-col justify-between h-full rounded-2xl',
-        'border border-[hsl(var(--border))]/80 bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(var(--card))]/90',
-        'dark:from-[#0d1222]/95 dark:to-[#090d18]/95',
-        'shadow-sm hover:shadow-xl transition-all duration-200 active:scale-[0.98] active:brightness-95',
-        'hover:-translate-y-1 overflow-hidden select-none cursor-pointer gpu-smooth',
-        className
-      )}
-      style={{
-        // Dynamic border highlight on hover via CSS custom property
-        ['--subject-color' as any]: color,
+  // ── Copy for each variant ────────────────────────────────────────────────
+  const statusLine =
+    variant === 'subjects'
+      ? stats.totalTopics === 0
+        ? 'No topics yet'
+        : stats.inProgress > 0
+        ? `${stats.inProgress} in progress`
+        : stats.remaining === 0
+        ? 'All topics complete'
+        : `${stats.remaining} remaining`
+      : variant === 'revisions'
+      ? stats.dueRevisions > 0
+        ? `${stats.dueRevisions} topics need review`
+        : 'All scheduled revisions done'
+      : noteStats.total === 0
+      ? 'No notes yet'
+      : `${noteStats.total} documents available`;
+
+  const progressLabel =
+    variant === 'subjects'
+      ? 'Syllabus Progress'
+      : variant === 'revisions'
+      ? 'Revision Coverage'
+      : 'Document Distribution';
+
+  const actionLabel =
+    variant === 'subjects'
+      ? 'Open subject'
+      : variant === 'revisions'
+      ? 'Start revision'
+      : 'Open workspace';
+
+  const percent = variant === 'revisions' ? stats.revisionPercent : stats.syllabusPercent;
+  const hasActions = variant === 'subjects' && Boolean(onEdit || onDelete);
+  const meterDelay = `${200 + (index % 3) * 80}ms`;
+  const hasDue = stats.dueRevisions > 0;
+  const wide = variant === 'revisions' ? WIDE.revisions : WIDE.standard;
+
+  return (
+    <motion.div
+      layout="position"
+      initial={{ opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -10, transition: { duration: 0.3, ease: EASE } }}
+      viewport={{ once: true, margin: '0px 0px -6% 0px' }}
+      transition={{
+        duration: 0.8,
+        delay: (index % 3) * 0.08,
+        ease: EASE,
+        layout: { duration: 0.5, ease: EASE },
       }}
-      onClick={handleCardClick}
+      className="@container h-full min-w-0"
     >
-      {/* ── Top Ambient Light Glow Strip ─────────────────────────────────── */}
-      <div
-        className="absolute top-0 left-0 right-0 h-[2.5px] transition-all duration-300 group-hover:h-[3.5px]"
-        style={{
-          background: `linear-gradient(90deg, ${color} 0%, ${color}aa 70%, transparent 100%)`,
-        }}
-      />
+      <article
+        style={subjectStyle(subject.color)}
+        className={cn('card card-lift group flex h-full min-w-0 flex-col @2xl:flex-row', className)}
+      >
+        {/* ── Banner: the subject's own illustration on a tint of its colour ── */}
+        <div
+          style={subjectStyle(subject.color)}
+          className={cn(
+            'subject-art relative flex min-h-30 shrink-0 overflow-hidden bg-[var(--sa-soft)] p-4 sm:min-h-34',
+            // follows the card's own corners (the card has a 1px border)
+            'rounded-t-[calc(var(--radius-3xl)_-_1px)]',
+            '@2xl:w-56 @2xl:rounded-tr-none @2xl:rounded-bl-[calc(var(--radius-3xl)_-_1px)]',
+          )}
+        >
+          <SubjectBanner
+            name={subject.name}
+            color={subject.color}
+            className="pointer-events-none absolute bottom-0 right-0 w-[13rem] max-w-full transition-transform duration-700 ease-out group-hover:-translate-x-1.5 sm:w-[14.5rem]"
+          />
 
-      {/* ── Corner Radial Aura ───────────────────────────────────────────── */}
-      <div
-        className="pointer-events-none absolute -top-14 -right-14 w-36 h-36 rounded-full blur-3xl opacity-15 group-hover:opacity-30 transition-opacity duration-500"
-        style={{ backgroundColor: color }}
-      />
+          {/* Seal and status sit over the quiet left side of the banner */}
+          <div className="relative flex min-w-0 flex-1 flex-col-reverse items-start justify-between gap-2 @2xl:flex-none @2xl:flex-row @2xl:items-center @2xl:justify-start @2xl:self-start">
+            <SubjectSeal
+              icon={subject.icon}
+              color={subject.color}
+              name={subject.name}
+              className="bg-surface-solid shadow-sm"
+            />
 
-      {/* ── CARD BODY ────────────────────────────────────────────────────── */}
-      <div className="p-4 sm:p-5 flex flex-col flex-1 justify-between gap-4">
-        {/* ── 1. Header Row: Icon, Title & Context Controls ──────────────── */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            {/* Glowing Icon Squircle */}
-            <div
-              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-all duration-300 group-hover:scale-105 border"
-              style={{
-                backgroundColor: `${color}18`,
-                borderColor: `${color}35`,
-                color: color,
-                boxShadow: `0 8px 16px -4px ${color}25`,
-              }}
-            >
-              <Icon className="h-5 w-5 transition-transform duration-300 group-hover:-rotate-3" />
-            </div>
 
-            {/* Name + Chapter Pill */}
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 mb-1">
-                <span
-                  className="inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border"
-                  style={{
-                    backgroundColor: `${color}12`,
-                    borderColor: `${color}28`,
-                    color: color,
-                  }}
-                >
-                  {chaptersCount} {chaptersCount === 1 ? 'Chapter' : 'Chapters'}
+            {variant === 'notes' && (
+              <span className={cn(BANNER_CHIP, 'text-subject-ink')}>
+                <FileText weight="bold" aria-hidden="true" />
+                <span className="num">
+                  {noteStats.total} {noteStats.total === 1 ? 'doc' : 'docs'}
                 </span>
-              </div>
-              <h3 className="break-words text-base font-bold leading-snug text-[hsl(var(--foreground))] transition-colors group-hover:text-indigo-600 dark:group-hover:text-indigo-400 [overflow-wrap:anywhere]">
-                {displayName}
-              </h3>
-            </div>
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* ── Body ── */}
+        <div className={cn('flex min-w-0 flex-1 flex-col gap-4 p-5 sm:gap-5 sm:p-6', wide.body)}>
+          {/* Identity: the name is the link for the whole card */}
+          <div className={cn('min-w-0', wide.identity)}>
+            <h3 className="display text-xl text-ink wrap-anywhere">
+              {href ? (
+                <Link href={href} className={STRETCHED}>
+                  {displayName}
+                </Link>
+              ) : variant === 'notes' && onSelect ? (
+                <button type="button" onClick={handleCardClick} className={cn(STRETCHED, 'text-left')}>
+                  {displayName}
+                </button>
+              ) : (
+                displayName
+              )}
+            </h3>
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-ink-soft">
+              <span>
+                <span className="num">{chaptersCount}</span> {chaptersCount === 1 ? 'chapter' : 'chapters'}
+              </span>
+              {(variant !== 'revisions' || !hasDue) && (
+                <>
+                  <span aria-hidden="true" className="h-1 w-1 shrink-0 rounded-full bg-line-strong" />
+                  <span>{statusLine}</span>
+                </>
+              )}
+            </p>
           </div>
 
-          {/* Right Action / Status Badge */}
-          <div className="flex items-center gap-1 shrink-0">
+          {/* Revisions: what is due is the loudest thing on the card; with nothing due there is no panel */}
+          {variant === 'revisions' && hasDue && (
+            <p className={cn('tone-berry flex min-w-0 items-center gap-3.5 rounded-2xl bg-tone-soft px-4 py-3', wide.status)}>
+              <span className="figure shrink-0 text-4xl text-tone-ink">{stats.dueRevisions}</span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-tone-ink">Due now</span>
+                <span className="block text-sm text-ink-soft">
+                  {stats.dueRevisions === 1 ? 'topic needs review' : 'topics need review'}
+                </span>
+              </span>
+            </p>
+          )}
+
+          {/* Progress */}
+          <div className={cn('min-w-0', wide.progress)}>
+            <div className="flex items-end justify-between gap-3">
+              <span className="min-w-0 text-sm font-semibold text-ink-soft">{progressLabel}</span>
+              {variant === 'notes' ? (
+                <span className="num shrink-0 text-sm font-bold text-ink">
+                  {noteStats.total === 0 ? 'Empty' : `${noteStats.pdfs} PDF · ${noteStats.images} Img`}
+                </span>
+              ) : (
+                <span className="figure shrink-0 text-2xl text-ink">
+                  {percent}
+                  <span className="ml-0.5 text-sm text-ink-soft">%</span>
+                </span>
+              )}
+            </div>
+
+            {variant === 'notes' ? (
+              <div
+                className="meter mt-2.5 flex"
+                role="img"
+                aria-label={
+                  noteStats.total === 0
+                    ? 'No documents yet'
+                    : `${noteStats.pdfs} PDFs and ${noteStats.images} images`
+                }
+              >
+                {noteStats.total > 0 && (
+                  <>
+                    <div
+                      className="h-full bg-berry transition-[width] duration-700 ease-out"
+                      style={{ width: `${(noteStats.pdfs / noteStats.total) * 100}%` }}
+                      title={`${noteStats.pdfs} PDFs`}
+                    />
+                    <div
+                      className="h-full bg-sage transition-[width] duration-700 ease-out"
+                      style={{ width: `${(noteStats.images / noteStats.total) * 100}%` }}
+                      title={`${noteStats.images} Images`}
+                    />
+                  </>
+                )}
+              </div>
+            ) : (
+              <div
+                className="meter mt-2.5"
+                role="progressbar"
+                aria-label={`${progressLabel} for ${displayName}`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={percent}
+              >
+                <div
+                  className="meter-fill meter-fill-subject animate-grow"
+                  style={{ width: `${percent}%`, animationDelay: meterDelay }}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Three figures divided by hairlines */}
+          <dl className={cn('grid min-w-0 grid-cols-3 border-t border-line pt-4', wide.figures)}>
             {variant === 'subjects' && (
-              <div className="flex items-center gap-0.5">
+              <>
+                <Stat label="Topics" first>
+                  {stats.totalTopics}
+                </Stat>
+                <Stat label="Completed">
+                  {stats.completed}
+                  <span className="text-xs font-medium text-ink-soft">/{stats.totalTopics}</span>
+                </Stat>
+                <Stat label="Revisions">
+                  <span className={stats.dueRevisions > 0 ? 'text-berry-ink' : undefined}>{stats.dueRevisions}</span>
+                  <span className="ml-1 text-xs font-medium text-ink-soft">due</span>
+                </Stat>
+              </>
+            )}
+
+            {variant === 'revisions' && (
+              <>
+                <Stat label="Total" first>
+                  {stats.totalTopics}
+                  <span className="ml-1 text-xs font-medium text-ink-soft">topics</span>
+                </Stat>
+                <Stat label="Revised">
+                  <span className="text-gold-ink">{stats.revised}</span>
+                  <span className="text-xs font-medium text-ink-soft">/{stats.totalTopics}</span>
+                </Stat>
+                <Stat label="Due Now">
+                  <span className={stats.dueRevisions > 0 ? 'text-berry-ink' : 'text-sage-ink'}>{stats.dueRevisions}</span>
+                </Stat>
+              </>
+            )}
+
+            {variant === 'notes' && (
+              <>
+                <Stat label="Total" first>
+                  {noteStats.total}
+                  <span className="ml-1 text-xs font-medium text-ink-soft">files</span>
+                </Stat>
+                <Stat
+                  label={
+                    <>
+                      <FilePdf className="h-3.5 w-3.5 shrink-0 text-berry-ink" aria-hidden="true" />
+                      PDFs
+                    </>
+                  }
+                >
+                  {noteStats.pdfs}
+                </Stat>
+                <Stat
+                  label={
+                    <>
+                      <ImageIcon className="h-3.5 w-3.5 shrink-0 text-sage-ink" aria-hidden="true" />
+                      Images
+                    </>
+                  }
+                >
+                  {noteStats.images}
+                </Stat>
+              </>
+            )}
+          </dl>
+
+          {/* Footer: where the card leads, and the subject's own controls */}
+          <div className={cn('mt-auto flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2', wide.footer)}>
+            {/* The whole card is the link; this only says where it leads. */}
+            <p aria-hidden="true" className="min-w-0">
+              {variant === 'revisions' ? (
+                <span className={cn('btn btn-sm pointer-events-none', hasDue ? 'btn-ink' : 'btn-outline')}>
+                  {actionLabel}
+                  <ArrowRight
+                    className="h-3.5 w-3.5 transition-[translate] duration-500 ease-out group-hover:translate-x-1"
+                    weight="bold"
+                  />
+                </span>
+              ) : (
+                <span className="link-quiet group-hover:bg-[length:100%_2px]">
+                  {actionLabel}
+                  <ArrowRight className="h-3.5 w-3.5 transition-[translate] duration-500 ease-out group-hover:translate-x-1" />
+                </span>
+              )}
+            </p>
+
+            {hasActions && (
+              <div className="relative z-10 ml-auto flex shrink-0 items-center gap-0.5">
                 {onEdit && (
                   <button
                     type="button"
@@ -250,9 +470,10 @@ export function SubjectCard({
                       onEdit(subject.id);
                     }}
                     aria-label={`Edit ${displayName}`}
-                    className="rounded-lg p-1.5 text-[hsl(var(--muted-foreground))] transition hover:bg-indigo-500/15 hover:text-indigo-600 dark:hover:text-indigo-300"
+                    title="Edit subject"
+                    className="btn btn-ghost btn-icon btn-sm"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
                 {onDelete && (
@@ -264,340 +485,17 @@ export function SubjectCard({
                       onDelete(subject.id);
                     }}
                     aria-label={`Delete ${displayName}`}
-                    className="rounded-lg p-1.5 text-[hsl(var(--muted-foreground))] transition hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400"
+                    title="Delete subject"
+                    className="btn btn-ghost btn-icon btn-sm hover:bg-berry-soft hover:text-berry-ink"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
               </div>
             )}
-
-            {variant === 'revisions' && (
-              <>
-                {stats.dueRevisions > 0 ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-sm animate-pulse">
-                    <RotateCcw className="w-3 h-3" />
-                    <span>{stats.dueRevisions} Due</span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>Up to date</span>
-                  </span>
-                )}
-              </>
-            )}
-
-            {variant === 'notes' && (
-              <span
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border"
-                style={{
-                  backgroundColor: `${color}15`,
-                  borderColor: `${color}30`,
-                  color: color,
-                }}
-              >
-                <FileText className="w-3 h-3" />
-                <span>
-                  {noteStats.total} {noteStats.total === 1 ? 'doc' : 'docs'}
-                </span>
-              </span>
-            )}
           </div>
         </div>
-
-        {/* ── 2. Stat Pods Grid (3 Modern Metric Pods) ────────────────────── */}
-        <div className="grid grid-cols-3 gap-2 rounded-xl bg-[hsl(var(--muted))]/50 dark:bg-white/[0.02] border border-[hsl(var(--border))]/70 p-2.5 sm:p-3">
-          {variant === 'subjects' && (
-            <>
-              {/* Pod 1: Topics */}
-              <div className="text-left">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
-                  Topics
-                </p>
-                <p className="mt-0.5 text-base font-bold tabular-nums text-[hsl(var(--foreground))]">
-                  {stats.totalTopics}
-                </p>
-              </div>
-
-              {/* Pod 2: Completed */}
-              <div className="text-left border-l border-[hsl(var(--border))]/50 pl-2.5">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
-                  Completed
-                </p>
-                <p className="mt-0.5 text-base font-bold tabular-nums text-[hsl(var(--foreground))]">
-                  {stats.completed}
-                  <span className="text-xs font-normal text-[hsl(var(--muted-foreground))]">
-                    /{stats.totalTopics}
-                  </span>
-                </p>
-              </div>
-
-              {/* Pod 3: Revisions Due */}
-              <div className="text-left border-l border-[hsl(var(--border))]/50 pl-2.5">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
-                  Revisions
-                </p>
-                <p
-                  className={cn(
-                    'mt-0.5 text-base font-bold tabular-nums',
-                    stats.dueRevisions > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-[hsl(var(--foreground))]'
-                  )}
-                >
-                  {stats.dueRevisions}
-                  <span className="text-xs font-normal text-[hsl(var(--muted-foreground))] ml-1">
-                    due
-                  </span>
-                </p>
-              </div>
-            </>
-          )}
-
-          {variant === 'revisions' && (
-            <>
-              {/* Pod 1: Total Topics */}
-              <div className="text-left">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
-                  Total
-                </p>
-                <p className="mt-0.5 text-base font-bold tabular-nums text-[hsl(var(--foreground))]">
-                  {stats.totalTopics}
-                  <span className="text-[10px] font-normal text-[hsl(var(--muted-foreground))] ml-1">
-                    topics
-                  </span>
-                </p>
-              </div>
-
-              {/* Pod 2: Revised */}
-              <div className="text-left border-l border-[hsl(var(--border))]/50 pl-2.5">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
-                  Revised
-                </p>
-                <p className="mt-0.5 text-base font-bold tabular-nums text-violet-600 dark:text-violet-400">
-                  {stats.revised}
-                  <span className="text-xs font-normal text-[hsl(var(--muted-foreground))]">
-                    /{stats.totalTopics}
-                  </span>
-                </p>
-              </div>
-
-              {/* Pod 3: Due Now */}
-              <div className="text-left border-l border-[hsl(var(--border))]/50 pl-2.5">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
-                  Due Now
-                </p>
-                <p
-                  className={cn(
-                    'mt-0.5 text-base font-bold tabular-nums',
-                    stats.dueRevisions > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
-                  )}
-                >
-                  {stats.dueRevisions}
-                </p>
-              </div>
-            </>
-          )}
-
-          {variant === 'notes' && (
-            <>
-              {/* Pod 1: All Documents */}
-              <div className="text-left">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
-                  Total
-                </p>
-                <p className="mt-0.5 text-base font-bold tabular-nums text-[hsl(var(--foreground))]">
-                  {noteStats.total}
-                  <span className="text-[10px] font-normal text-[hsl(var(--muted-foreground))] ml-1">
-                    files
-                  </span>
-                </p>
-              </div>
-
-              {/* Pod 2: PDFs */}
-              <div className="text-left border-l border-[hsl(var(--border))]/50 pl-2.5">
-                <div className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                  <FileText className="w-3 h-3" />
-                  <span>PDFs</span>
-                </div>
-                <p className="mt-0.5 text-base font-bold tabular-nums text-[hsl(var(--foreground))]">
-                  {noteStats.pdfs}
-                </p>
-              </div>
-
-              {/* Pod 3: Images */}
-              <div className="text-left border-l border-[hsl(var(--border))]/50 pl-2.5">
-                <div className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                  <ImageIcon className="w-3 h-3" />
-                  <span>Images</span>
-                </div>
-                <p className="mt-0.5 text-base font-bold tabular-nums text-[hsl(var(--foreground))]">
-                  {noteStats.images}
-                </p>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* ── 3. Progress / Ratio Bar Section ──────────────────────────────── */}
-        <div className="space-y-1.5">
-          {variant === 'subjects' && (
-            <>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
-                  Syllabus Progress
-                </span>
-                <span className="font-bold tabular-nums text-xs" style={{ color }}>
-                  {stats.syllabusPercent}%
-                </span>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-[hsl(var(--muted))]/70 relative">
-                <motion.div
-                  className="h-full rounded-full"
-                  style={{
-                    backgroundColor: color,
-                    boxShadow: `0 0 10px ${color}90`,
-                  }}
-                  initial={{ width: 0 }}
-                  animate={{ width: `${stats.syllabusPercent}%` }}
-                  transition={{ duration: 0.6, delay: index * 0.04 }}
-                />
-              </div>
-            </>
-          )}
-
-          {variant === 'revisions' && (
-            <>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
-                  Revision Coverage
-                </span>
-                <span className="font-bold tabular-nums text-xs" style={{ color }}>
-                  {stats.revisionPercent}%
-                </span>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-[hsl(var(--muted))]/70 relative">
-                <motion.div
-                  className="h-full rounded-full"
-                  style={{
-                    backgroundColor: color,
-                    boxShadow: `0 0 10px ${color}90`,
-                  }}
-                  initial={{ width: 0 }}
-                  animate={{ width: `${stats.revisionPercent}%` }}
-                  transition={{ duration: 0.6, delay: index * 0.04 }}
-                />
-              </div>
-            </>
-          )}
-
-          {variant === 'notes' && (
-            <>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
-                  Document Distribution
-                </span>
-                <span className="text-[11px] font-semibold text-[hsl(var(--muted-foreground))]">
-                  {noteStats.total === 0
-                    ? 'Empty'
-                    : `${noteStats.pdfs} PDF · ${noteStats.images} Img`}
-                </span>
-              </div>
-              {/* Multi-segment distribution bar */}
-              <div className="h-2 w-full overflow-hidden rounded-full bg-[hsl(var(--muted))]/70 flex">
-                {noteStats.total > 0 ? (
-                  <>
-                    <div
-                      className="h-full bg-rose-500 transition-all duration-500"
-                      style={{
-                        width: `${(noteStats.pdfs / noteStats.total) * 100}%`,
-                      }}
-                      title={`${noteStats.pdfs} PDFs`}
-                    />
-                    <div
-                      className="h-full bg-emerald-500 transition-all duration-500"
-                      style={{
-                        width: `${(noteStats.images / noteStats.total) * 100}%`,
-                      }}
-                      title={`${noteStats.images} Images`}
-                    />
-                  </>
-                ) : (
-                  <div className="h-full w-full bg-[hsl(var(--muted))]" />
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* ── 4. Card Footer Row ───────────────────────────────────────────── */}
-      <div className="px-4 py-3 sm:px-5 sm:py-3.5 border-t border-[hsl(var(--border))]/70 bg-[hsl(var(--muted))]/30 dark:bg-white/[0.015] flex items-center justify-between text-xs">
-        <span className="text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
-          {variant === 'subjects' && (
-            <>
-              {stats.inProgress > 0
-                ? `${stats.inProgress} in progress`
-                : stats.remaining === 0
-                ? 'All topics complete 🎉'
-                : `${stats.remaining} remaining`}
-            </>
-          )}
-          {variant === 'revisions' && (
-            <>
-              {stats.dueRevisions > 0
-                ? `${stats.dueRevisions} topics need review`
-                : 'All scheduled revisions done'}
-            </>
-          )}
-          {variant === 'notes' && (
-            <>
-              {noteStats.total === 0
-                ? 'No notes yet'
-                : `${noteStats.total} documents available`}
-            </>
-          )}
-        </span>
-
-        {/* Action text + Animated Arrow */}
-        <span className="inline-flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-300 transition-colors">
-          <span>
-            {variant === 'subjects'
-              ? 'Open subject'
-              : variant === 'revisions'
-              ? 'Start revision'
-              : 'Open workspace'}
-          </span>
-          <ChevronRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
-        </span>
-      </div>
-    </div>
-  );
-
-  // ── Motion Wrapper & Link Resolution ─────────────────────────────────────
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10, scale: 0.96 }}
-      transition={{
-        delay: index * 0.04,
-        type: 'spring',
-        stiffness: 300,
-        damping: 24,
-      }}
-      layout
-      className="h-full"
-    >
-      {href ? (
-        <Link
-          href={href}
-          className="block h-full outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-2xl"
-        >
-          {cardContent}
-        </Link>
-      ) : (
-        cardContent
-      )}
+      </article>
     </motion.div>
   );
 }

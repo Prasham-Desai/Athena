@@ -1,8 +1,21 @@
 'use client';
 
 import { useRef } from 'react';
-import { motion } from 'framer-motion';
-import { Sun, Moon, Monitor, Download, Upload, Trash2, Clock, Target, Type } from 'lucide-react';
+import {
+  Sun,
+  Moon,
+  Monitor,
+  Download,
+  Upload,
+  Trash2,
+  Target,
+  Type,
+  Palette,
+  FolderOpen,
+  Info,
+  AlertTriangle,
+  type IconType,
+} from '@/components/ui/icons';
 import { useTheme } from 'next-themes';
 import { defaultSettings, useSettingsStore } from '@/store/settings-store';
 import { useSubjectsStore } from '@/store/subjects-store';
@@ -10,42 +23,104 @@ import { usePlannerStore } from '@/store/planner-store';
 import { useTasksStore } from '@/store/tasks-store';
 import { useActivityStore } from '@/store/activity-store';
 import { useHydration } from '@/hooks/use-hydration';
-import { cn } from '@/lib/utils';
+import { cn, type Tone } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/page-header';
 import { ConfirmModal } from '@/components/shared/confirm-modal';
 import { PageLoader } from '@/components/ui/loading';
 import { SectionLoader } from '@/components/ui/loading';
+import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
+import { Reveal } from '@/components/ui/reveal';
 import { useState } from 'react';
+import type { UserSettings } from '@/types';
+
+// ---------------------------------------------------------------------------
+// Options
+// ---------------------------------------------------------------------------
+
+const themeOptions: SegmentOption<UserSettings['theme']>[] = [
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'system', label: 'System', icon: Monitor },
+];
+
+/** A fixed-size specimen, so each choice previews its own scale. */
+function FontSizeLabel({ name, size }: { name: string; size: number }) {
+  return (
+    <span className="flex flex-col items-center gap-1 py-2">
+      <span aria-hidden="true" className="display flex h-7 items-end leading-none" style={{ fontSize: size }}>
+        Aa
+      </span>
+      <span>{name}</span>
+    </span>
+  );
+}
+
+const fontSizeOptions: SegmentOption<UserSettings['fontSize']>[] = [
+  { value: 'small', label: <FontSizeLabel name="Small" size={14} /> },
+  { value: 'medium', label: <FontSizeLabel name="Medium" size={16} /> },
+  { value: 'large', label: <FontSizeLabel name="Large" size={20} /> },
+  { value: 'extra-large', label: <FontSizeLabel name="Extra Large" size={24} /> },
+];
+
+// ---------------------------------------------------------------------------
 // Section wrapper
 // ---------------------------------------------------------------------------
 
 function SettingsSection({
+  id,
   title,
   description,
+  eyebrow,
+  icon: Icon,
+  tone = 'rose',
   children,
   delay = 0,
   isLoading = false,
+  className,
 }: {
+  id: string;
   title: string;
   description?: string;
+  eyebrow?: string;
+  icon: IconType;
+  tone?: Tone;
   children: React.ReactNode;
   delay?: number;
   isLoading?: boolean;
+  className?: string;
 }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay }}
-      className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 sm:p-6"
-    >
-      <h3 className="text-base font-semibold mb-0.5">{title}</h3>
-      {description && (
-        <p className="text-xs text-[hsl(var(--muted-foreground))] mb-5">{description}</p>
-      )}
-      {!description && <div className="mb-5" />}
-      {isLoading ? <SectionLoader rows={2} /> : children}
-    </motion.div>
+    <Reveal delay={delay}>
+      <section aria-labelledby={id} className={cn('card group p-5 sm:p-7', className)}>
+        <div className="grid gap-5 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-10 xl:grid-cols-[20rem_minmax(0,1fr)]">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <span className={cn('orb orb-sm', `tone-${tone}`)} aria-hidden="true">
+              <Icon weight="fill" />
+            </span>
+            <div className="min-w-0">
+              {eyebrow && <p className="eyebrow mb-1.5 text-berry-ink">{eyebrow}</p>}
+              <h2 id={id} className="display text-xl text-ink wrap-anywhere">{title}</h2>
+              {description && <p className="mt-1.5 text-sm text-ink-soft">{description}</p>}
+            </div>
+          </div>
+          {/* A readable measure keeps each action near its description on wide screens */}
+          <div className="min-w-0 max-w-3xl">{isLoading ? <SectionLoader rows={2} /> : children}</div>
+        </div>
+      </section>
+    </Reveal>
+  );
+}
+
+/** One data action: what it does on the left, its button on the right (below on phones). */
+function ActionRow({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-5 gap-y-3 py-4 first:pt-0 last:pb-0">
+      <div className="min-w-0 flex-1 basis-52">
+        <p className="text-base font-semibold text-ink">{title}</p>
+        <p className="mt-0.5 text-sm text-ink-soft">{description}</p>
+      </div>
+      {children}
+    </li>
   );
 }
 
@@ -61,7 +136,7 @@ export default function SettingsPage() {
   const { studyBlocks, isLoading: blocksLoading, setStudyBlocks } = usePlannerStore();
   const { tasks, isLoading: tasksLoading, setTasks } = useTasksStore();
   const { activities, dailyLogs, isLoadingActivities: activitiesLoading, isLoadingDailyLogs: logsLoading, setActivities, setDailyLogs } = useActivityStore();
-  
+
   const [confirmReset, setConfirmReset] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -117,7 +192,7 @@ export default function SettingsPage() {
         window.dispatchEvent(
           new CustomEvent('add-toast', { detail: { message: 'Data imported successfully! Reloading...', type: 'success' } }),
         );
-        
+
         // Reload page to ensure a perfectly clean state hydration across all components
         setTimeout(() => {
           window.location.reload();
@@ -138,7 +213,7 @@ export default function SettingsPage() {
   const handleReset = async () => {
     setConfirmReset(true);
   };
-  
+
   const executeReset = async () => {
     setSubjects([]);
     setStudyBlocks([]);
@@ -156,117 +231,120 @@ export default function SettingsPage() {
 
   // Loading skeleton
   if (!hydrated) {
-    return <PageLoader label="Loading settings" variant="settings" className="max-w-2xl" />;
+    return <PageLoader label="Loading settings" variant="settings" />;
   }
 
-  const themeOptions = [
-    { value: 'light', label: 'Light', icon: Sun },
-    { value: 'dark', label: 'Dark', icon: Moon },
-    { value: 'system', label: 'System', icon: Monitor },
-  ] as const;
+  // The theme in use, falling back to the saved setting until next-themes resolves.
+  const activeTheme = (theme || settings.theme) as UserSettings['theme'];
+  const dataLoading = subjectsLoading || blocksLoading || tasksLoading || activitiesLoading || logsLoading;
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <PageHeader title="Settings" description="Personalize Athena to fit your study style perfectly ⚙️" />
+    <div className="space-y-6 sm:space-y-8">
+      <PageHeader
+        title="Settings"
+        description="Personalize Athena to fit your study style perfectly"
+        art="settings"
+      />
 
-      <div className="space-y-6">
-        {/* ---- Appearance ---- */}
-        <SettingsSection title="Appearance" description="Customize how the app looks" delay={0.05} isLoading={settingsLoading}>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {themeOptions.map(({ value, label, icon: Icon }) => (
-              <button
-                key={value}
-                onClick={() => {
-                  updateSettings({ theme: value });
-                  setTheme(value);
-                }}
-                className={cn(
-                  'flex items-center justify-center gap-2 rounded-xl border-2 px-3 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-medium transition-all',
-                  (theme === value || (!theme && settings.theme === value))
-                    ? 'border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold'
-                    : 'border-[hsl(var(--border))] hover:border-[hsl(var(--ring))] text-[hsl(var(--muted-foreground))]',
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
-        </SettingsSection>
+      {/* ---- Appearance ---- */}
+      <SettingsSection
+        id="settings-appearance"
+        title="Appearance"
+        description="Customize how the app looks"
+        icon={Palette}
+        tone="rose"
+        isLoading={settingsLoading}
+      >
+        <p className="field-label">Theme</p>
+        <SegmentedControl
+          value={activeTheme}
+          onChange={(value) => {
+            updateSettings({ theme: value });
+            setTheme(value);
+          }}
+          options={themeOptions}
+          layoutId="settings-theme"
+          ariaLabel="Theme"
+          className="[&>button]:px-3 sm:[&>button]:px-4"
+        />
+        <p className="field-hint">System follows the light or dark setting of your device.</p>
+      </SettingsSection>
 
-        {/* ---- Font Size ---- */}
-        <SettingsSection title="Font Size" description="Adjust text size across the app" delay={0.07} isLoading={settingsLoading}>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-            {([
-              { value: 'small' as const, label: 'Small', preview: 'Aa' },
-              { value: 'medium' as const, label: 'Medium', preview: 'Aa' },
-              { value: 'large' as const, label: 'Large', preview: 'Aa' },
-              { value: 'extra-large' as const, label: 'Extra Large', preview: 'Aa' },
-            ]).map(({ value, label, preview }) => (
-              <button
-                key={value}
-                onClick={() => updateSettings({ fontSize: value })}
-                className={cn(
-                  'flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-2.5 sm:px-5 sm:py-3 text-sm font-medium transition-all',
-                  settings.fontSize === value
-                    ? 'border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold'
-                    : 'border-[hsl(var(--border))] hover:border-[hsl(var(--ring))] text-[hsl(var(--muted-foreground))]',
-                )}
-              >
-                <span style={{ fontSize: value === 'small' ? 14 : value === 'medium' ? 16 : value === 'large' ? 20 : 24 }} className="font-bold leading-none">{preview}</span>
-                <span className="text-[10px] truncate max-w-full">{label}</span>
-              </button>
-            ))}
-          </div>
-        </SettingsSection>
+      {/* ---- Font Size ---- */}
+      <SettingsSection
+        id="settings-font-size"
+        title="Font Size"
+        description="Adjust text size across the app"
+        icon={Type}
+        tone="iris"
+        delay={0.08}
+        isLoading={settingsLoading}
+      >
+        <p className="field-label">Text size</p>
+        <SegmentedControl
+          value={settings.fontSize}
+          onChange={(value) => updateSettings({ fontSize: value })}
+          options={fontSizeOptions}
+          layoutId="settings-font-size"
+          ariaLabel="Text size"
+          className="grid w-full grid-cols-2 rounded-3xl sm:inline-flex sm:w-auto sm:rounded-full"
+        />
+        <p className="field-hint">Every page scales with this choice, including headings and buttons.</p>
+      </SettingsSection>
 
-        {/* ---- Study Goals ---- */}
-        <SettingsSection title="Study Goals" description="Set your daily study targets" delay={0.1} isLoading={settingsLoading}>
-          <div className="flex items-center gap-4">
-            <Target className="h-5 w-5 text-[hsl(var(--muted-foreground))] shrink-0" />
-            <div className="flex-1">
-              <label className="text-xs font-medium text-[hsl(var(--muted-foreground))] uppercase tracking-wider">
-                Daily study goal (hours)
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={24}
-                step={0.5}
-                value={settings.dailyStudyGoalHours}
-                onChange={(e) => updateSettings({ dailyStudyGoalHours: Number(e.target.value) })}
-                className="mt-1.5 w-full max-w-[140px] rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-              />
-            </div>
-          </div>
-        </SettingsSection>
+      {/* ---- Study Goals ---- */}
+      <SettingsSection
+        id="settings-study-goals"
+        title="Study Goals"
+        description="Set your daily study targets"
+        icon={Target}
+        tone="gold"
+        delay={0.16}
+        isLoading={settingsLoading}
+      >
+        <label htmlFor="daily-study-goal" className="field-label">
+          Daily study goal (hours)
+        </label>
+        <input
+          id="daily-study-goal"
+          type="number"
+          min={0}
+          max={24}
+          step={0.5}
+          value={settings.dailyStudyGoalHours}
+          onChange={(e) => updateSettings({ dailyStudyGoalHours: Number(e.target.value) })}
+          aria-describedby="daily-study-goal-hint"
+          className="field num max-w-40"
+        />
+        <p id="daily-study-goal-hint" className="field-hint">
+          From 0 to 24 hours, in half-hour steps. Your dashboard and analytics measure each day against this goal.
+        </p>
+      </SettingsSection>
 
-
-        {/* ---- Data Management ---- */}
-        <SettingsSection title="Data Management" description="Export, import, or reset your study data" delay={0.2} isLoading={subjectsLoading || blocksLoading || tasksLoading || activitiesLoading || logsLoading}>
-          <div className="space-y-3">
-            {/* Export */}
-            <button
-              onClick={handleExport}
-              className="flex w-full items-center gap-3 rounded-xl border border-[hsl(var(--border))] px-4 py-3 text-sm font-medium transition-colors hover:bg-[hsl(var(--muted))]"
-            >
-              <Download className="h-4 w-4 text-indigo-500" />
-              <div className="text-left">
-                <p>Export Data</p>
-                <p className="text-xs text-[hsl(var(--muted-foreground))] font-normal">Download all your data as a JSON file</p>
-              </div>
+      {/* ---- Data Management ---- */}
+      <SettingsSection
+        id="settings-data"
+        title="Data Management"
+        description="Export your study data or restore it from a backup"
+        icon={FolderOpen}
+        tone="sage"
+        delay={0.24}
+        isLoading={dataLoading}
+      >
+        <ul className="ledger">
+          {/* Export */}
+          <ActionRow title="Export Data" description="Download all your data as a JSON file">
+            <button type="button" onClick={handleExport} className="btn btn-outline shrink-0">
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export
             </button>
+          </ActionRow>
 
-            {/* Import */}
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="flex w-full items-center gap-3 rounded-xl border border-[hsl(var(--border))] px-4 py-3 text-sm font-medium transition-colors hover:bg-[hsl(var(--muted))]"
-            >
-              <Upload className="h-4 w-4 text-emerald-500" />
-              <div className="text-left">
-                <p>Import Data</p>
-                <p className="text-xs text-[hsl(var(--muted-foreground))] font-normal">Restore data from a backup file</p>
-              </div>
+          {/* Import */}
+          <ActionRow title="Import Data" description="Restore data from a backup file">
+            <button type="button" onClick={() => fileInputRef.current?.click()} className="btn btn-outline shrink-0">
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              Import
             </button>
             <input
               ref={fileInputRef}
@@ -275,39 +353,52 @@ export default function SettingsPage() {
               onChange={handleImport}
               className="hidden"
             />
+          </ActionRow>
+        </ul>
+      </SettingsSection>
 
-            {/* Reset */}
-            <button
-              onClick={handleReset}
-              className="flex w-full items-center gap-3 rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-sm font-medium text-red-500 transition-colors hover:bg-red-500/10"
-            >
-              <Trash2 className="h-4 w-4" />
-              <div className="text-left">
-                <p>Reset All Data</p>
-                <p className="text-xs text-red-400 font-normal">Permanently delete all data and reset settings</p>
-              </div>
+      {/* ---- Danger zone: Reset ---- */}
+      <SettingsSection
+        id="settings-danger"
+        eyebrow="Danger zone"
+        title="Reset All Data"
+        description="Permanently delete all data and reset settings"
+        icon={AlertTriangle}
+        tone="berry"
+        delay={0.32}
+        isLoading={dataLoading}
+        className="border-berry/40"
+      >
+        <ul className="ledger">
+          <ActionRow
+            title="Erase all study data"
+            description="Removes your subjects, tasks, planner entries and activity logs, then restores the default settings. This cannot be undone."
+          >
+            <button type="button" onClick={handleReset} className="btn btn-danger-outline shrink-0">
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Reset All Data
             </button>
-          </div>
-        </SettingsSection>
+          </ActionRow>
+        </ul>
+      </SettingsSection>
 
-        {/* ---- About ---- */}
-        <SettingsSection title="About" delay={0.25}>
-          <div className="space-y-2 text-sm text-[hsl(var(--muted-foreground))]">
-            <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-              <span>Version</span>
-              <span className="font-mono text-xs">Athena v0.1.0</span>
-            </div>
-            <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-              <span>Built with</span>
-              <span className="font-mono text-xs">Next.js · React · Tailwind CSS</span>
-            </div>
-            <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-              <span>Storage</span>
-              <span className="font-mono text-xs">Database sync (server-backed)</span>
-            </div>
+      {/* ---- About ---- */}
+      <SettingsSection id="settings-about" title="About" icon={Info} tone="neutral" delay={0.4}>
+        <dl className="ledger text-sm">
+          <div className="flex flex-col gap-0.5 pb-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+            <dt className="text-ink-soft">Version</dt>
+            <dd className="num min-w-0 font-semibold text-ink wrap-anywhere sm:text-right">Athena v0.1.0</dd>
           </div>
-        </SettingsSection>
-      </div>
+          <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+            <dt className="text-ink-soft">Built with</dt>
+            <dd className="min-w-0 font-semibold text-ink wrap-anywhere sm:text-right">Next.js · React · Tailwind CSS</dd>
+          </div>
+          <div className="flex flex-col gap-0.5 pt-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+            <dt className="text-ink-soft">Storage</dt>
+            <dd className="min-w-0 font-semibold text-ink wrap-anywhere sm:text-right">Database sync (server-backed)</dd>
+          </div>
+        </dl>
+      </SettingsSection>
 
       <ConfirmModal
         isOpen={confirmReset}

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
 import {
   AreaChart,
   Area,
@@ -11,21 +10,28 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { TrendingUp, Clock } from 'lucide-react';
 import {
   format,
   parseISO,
   eachDayOfInterval,
-  startOfWeek,
   endOfWeek,
-  startOfMonth,
   endOfMonth,
   eachWeekOfInterval,
   eachMonthOfInterval,
 } from 'date-fns';
 import type { DailyLog } from '@/types';
 import type { AggregationPeriod } from '@/lib/analytics-calculations';
-import { cn } from '@/lib/utils';
+import { CHART_COLORS } from '@/lib/utils';
+import { SectionHeading } from '@/components/ui/section-heading';
+import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
+import {
+  AXIS_TICK,
+  GRID_PROPS,
+  LINE_CURSOR,
+  ChartEmpty,
+  ChartTooltip,
+  ChartTooltipRow,
+} from '@/components/analytics/analytics-ui';
 
 interface StudyHoursChartProps {
   dailyLogs: DailyLog[];
@@ -33,23 +39,32 @@ interface StudyHoursChartProps {
   endDateStr: string;
 }
 
-function CustomChartTooltip({ active, payload, label }: any) {
+const PERIOD_OPTIONS: SegmentOption<AggregationPeriod>[] = [
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+];
+
+interface HoursTooltipProps {
+  active?: boolean;
+  payload?: Array<{ value?: number | string }>;
+  label?: string | number;
+}
+
+function CustomChartTooltip({ active, payload, label }: HoursTooltipProps) {
   if (!active || !payload?.length) return null;
   const value = payload[0].value as number;
   const h = Math.floor(value);
   const m = Math.round((value - h) * 60);
 
   return (
-    <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]/95 backdrop-blur-md px-3.5 py-2 shadow-xl text-xs space-y-1">
-      <div className="font-semibold text-[hsl(var(--foreground))]">{label}</div>
-      <div className="flex items-center gap-2">
-        <span className="h-2 w-2 rounded-full bg-indigo-500" />
-        <span className="text-[hsl(var(--muted-foreground))]">Study Time:</span>
-        <span className="font-bold text-indigo-600 dark:text-indigo-400">
-          {h > 0 ? `${h}h ${m}m` : `${m}m`} ({value.toFixed(1)} hrs)
-        </span>
-      </div>
-    </div>
+    <ChartTooltip label={label}>
+      <ChartTooltipRow
+        color={CHART_COLORS.rose}
+        name="Study Time"
+        value={`${h > 0 ? `${h}h ${m}m` : `${m}m`} (${value.toFixed(1)} hrs)`}
+      />
+    </ChartTooltip>
   );
 }
 
@@ -152,90 +167,92 @@ export function StudyHoursChart({
   }, [chartData]);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.1 }}
-      className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-5 shadow-sm"
-    >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400">
-            <TrendingUp className="h-4 w-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-[hsl(var(--foreground))]">
-              Study Hours Trend
-            </h3>
-            <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
-              {totalPeriodHours} hrs total in selected range
-            </p>
-          </div>
-        </div>
+    <section className="card h-full p-5 sm:p-7" aria-labelledby="analytics-hours-title">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <SectionHeading
+          id="analytics-hours-title"
+          title="Study Hours Trend"
+          description="Recorded study time across the selected range"
+          className="mb-0 min-w-0 grow basis-56"
+        />
 
         {/* Aggregation Toggle */}
-        <div className="flex items-center rounded-xl bg-[hsl(var(--muted))] p-1 text-xs self-start sm:self-auto">
-          {(['daily', 'weekly', 'monthly'] as const).map((p) => (
-            <button
-              key={p}
-              onClick={() => setPeriod(p)}
-              className={cn(
-                'rounded-lg px-2.5 py-1 font-medium capitalize transition-all',
-                period === p
-                  ? 'bg-[hsl(var(--card))] text-[hsl(var(--foreground))] shadow-xs'
-                  : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-              )}
-            >
-              {p}
-            </button>
-          ))}
+        <div className="min-w-0 max-w-full">
+          <SegmentedControl
+            value={period}
+            onChange={setPeriod}
+            options={PERIOD_OPTIONS}
+            layoutId="analytics-hours-period"
+            ariaLabel="Group study hours by"
+          />
         </div>
       </div>
 
-      <div className="h-56 sm:h-64">
+      <p className="mb-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="figure text-3xl text-ink">{totalPeriodHours}</span>
+        <span className="text-sm font-semibold text-ink-soft">hrs total in selected range</span>
+      </p>
+
+      <div className="h-64 min-w-0 sm:h-72">
         {chartData.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-xs text-[hsl(var(--muted-foreground))]">
-            No study records in this interval
-          </div>
+          <ChartEmpty>No study records in this interval</ChartEmpty>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <AreaChart data={chartData} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
               <defs>
-                <linearGradient id="studyTrendGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#6366f1" stopOpacity={0.35} />
-                  <stop offset="100%" stopColor="#6366f1" stopOpacity={0.0} />
+                <linearGradient id="analyticsHoursFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={CHART_COLORS.rose} stopOpacity={0.28} />
+                  <stop offset="100%" stopColor={CHART_COLORS.rose} stopOpacity={0} />
+                </linearGradient>
+                {/* Spans the chart, not the line's own box, so a flat line still gets its colour. */}
+                <linearGradient
+                  id="analyticsHoursStroke"
+                  gradientUnits="userSpaceOnUse"
+                  x1="0"
+                  y1="0"
+                  x2="100%"
+                  y2="0"
+                >
+                  <stop offset="0%" stopColor={CHART_COLORS.plum} />
+                  <stop offset="55%" stopColor={CHART_COLORS.rose} />
+                  <stop offset="100%" stopColor={CHART_COLORS.coral} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+              <CartesianGrid {...GRID_PROPS} />
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
+                tick={AXIS_TICK}
                 axisLine={false}
                 tickLine={false}
-                minTickGap={18}
+                tickMargin={10}
+                minTickGap={24}
+                interval="preserveStartEnd"
               />
               <YAxis
                 domain={[0, maxHours]}
-                tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
+                tick={AXIS_TICK}
                 axisLine={false}
                 tickLine={false}
+                width={44}
                 unit="h"
               />
-              <Tooltip content={<CustomChartTooltip />} />
+              <Tooltip content={<CustomChartTooltip />} cursor={LINE_CURSOR} />
               <Area
                 type="monotone"
                 dataKey="hours"
                 name="Study Hours"
-                stroke="#6366f1"
-                strokeWidth={2.5}
-                fill="url(#studyTrendGrad)"
+                stroke="url(#analyticsHoursStroke)"
+                strokeWidth={3}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="url(#analyticsHoursFill)"
                 dot={false}
-                activeDot={{ r: 5, fill: '#6366f1', stroke: '#fff', strokeWidth: 2 }}
+                activeDot={{ r: 6, fill: CHART_COLORS.rose, stroke: CHART_COLORS.surface, strokeWidth: 3 }}
               />
             </AreaChart>
           </ResponsiveContainer>
         )}
       </div>
-    </motion.div>
+    </section>
   );
 }

@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { RotateCcw, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { RotateCcw, X } from '@/components/ui/icons';
 
 export interface UndoEntry {
   topicId: string;
@@ -75,23 +74,24 @@ export function RevisionUndoToast({
   const getMessage = () => {
     if (isBatch) {
       return (
-        <span className="text-sm text-[hsl(var(--foreground))]">
-          <span className="font-semibold">{entries.length} topics</span>{' '}
-          marked as revised
-        </span>
+        <>
+          <p className="truncate text-sm font-semibold text-ink">
+            <span className="num">{entries.length}</span> topics
+          </p>
+          <p className="truncate text-sm text-ink-soft">marked as revised</p>
+        </>
       );
     }
 
     const entry = entries[0];
+    const name = `${entry.subjectName} – ${entry.topicName}`;
     return (
-      <span className="text-sm text-[hsl(var(--foreground))]">
-        <span className="font-semibold line-clamp-1">
-          {entry.subjectName} – {entry.topicName}
-        </span>{' '}
-        <span className="text-[hsl(var(--muted-foreground))]">
-          marked as revised
-        </span>
-      </span>
+      <>
+        <p className="truncate text-sm font-semibold text-ink" title={name}>
+          {name}
+        </p>
+        <p className="truncate text-sm text-ink-soft">marked as revised</p>
+      </>
     );
   };
 
@@ -100,84 +100,50 @@ export function RevisionUndoToast({
       {isVisible && (
         <motion.div
           key={entries.map((e) => e.topicId).join('-')}
-          initial={{ opacity: 0, y: 50, scale: 0.9 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 20, scale: 0.95 }}
-          transition={{
-            type: 'spring',
-            stiffness: 380,
-            damping: 28,
-            mass: 0.8,
-          }}
-          className={cn(
-            'fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50',
-            'max-w-md w-[90%]',
-            'bg-[hsl(var(--card))]/95 backdrop-blur-xl',
-            'border border-[hsl(var(--border))] rounded-2xl shadow-2xl',
-            'overflow-hidden'
-          )}
+          role="status"
+          aria-live="polite"
+          initial={{ opacity: 0, y: 28 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 16 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="popover fixed inset-x-4 above-bottom-nav z-[var(--z-toast)] mx-auto flex max-w-md items-center gap-3 rounded-full py-2 pl-2 pr-2"
         >
-          {/* Main Content */}
-          <div className="relative flex items-center gap-3 p-3 sm:p-3.5">
-            {/* Icon */}
-            <div
-              className={cn(
-                'flex-shrink-0 flex items-center justify-center',
-                'w-9 h-9 sm:w-10 sm:h-10 rounded-xl',
-                'bg-violet-500/10'
-              )}
-            >
-              <RotateCcw className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-violet-400" />
+          {/* Icon */}
+          <span className="orb orb-sm tone-gold max-[359px]:hidden" aria-hidden="true">
+            <RotateCcw weight="fill" />
+          </span>
+
+          {/* Message, with the undo window draining underneath */}
+          <div className="min-w-0 flex-1 max-[359px]:pl-3">
+            {getMessage()}
+            <div className="meter mt-1.5" aria-hidden="true">
+              <motion.div
+                key={entries.map((e) => e.topicId).join('-') + '-bar'}
+                initial={{ width: '100%' }}
+                animate={{ width: '0%' }}
+                transition={{
+                  duration: undoWindowSeconds,
+                  ease: 'linear',
+                }}
+                className="meter-fill transition-none"
+              />
             </div>
-
-            {/* Message */}
-            <div className="flex-1 min-w-0 pr-6">{getMessage()}</div>
-
-            {/* Undo Button */}
-            <button
-              onClick={handleUndo}
-              className={cn(
-                'flex-shrink-0 text-sm font-medium',
-                'text-violet-400 hover:bg-violet-500/10',
-                'rounded-lg px-3 py-1.5 sm:px-3 sm:py-1.5',
-                'min-h-[36px] sm:min-h-0',
-                'transition-colors duration-200',
-                'active:scale-95'
-              )}
-            >
-              {isBatch ? 'Undo All' : 'Undo'}
-            </button>
-
-            {/* Dismiss X */}
-            <button
-              onClick={handleDismiss}
-              className={cn(
-                'absolute top-1.5 right-1.5',
-                'flex items-center justify-center',
-                'w-6 h-6 rounded-full',
-                'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]',
-                'hover:bg-[hsl(var(--muted))]/50',
-                'transition-colors duration-200'
-              )}
-              aria-label="Dismiss"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
           </div>
 
-          {/* Countdown Progress Bar */}
-          <div className="w-full h-0.5 bg-[hsl(var(--muted))]/30">
-            <motion.div
-              key={entries.map((e) => e.topicId).join('-') + '-bar'}
-              initial={{ width: '100%' }}
-              animate={{ width: '0%' }}
-              transition={{
-                duration: undoWindowSeconds,
-                ease: 'linear',
-              }}
-              className="h-full bg-gradient-to-r from-violet-500 to-indigo-500 rounded-full"
-            />
-          </div>
+          {/* Undo */}
+          <button type="button" onClick={handleUndo} className="btn btn-outline btn-sm shrink-0">
+            {isBatch ? 'Undo All' : 'Undo'}
+          </button>
+
+          {/* Dismiss */}
+          <button
+            type="button"
+            onClick={handleDismiss}
+            className="btn btn-ghost btn-icon btn-sm shrink-0"
+            aria-label="Dismiss"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </motion.div>
       )}
     </AnimatePresence>

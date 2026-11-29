@@ -1,8 +1,9 @@
 'use client';
 
-import { CheckSquare, BookOpen, Clock, Sparkles } from 'lucide-react';
+import { CheckSquare, BookOpen, Clock, Sparkles } from '@/components/ui/icons';
 import { formatDurationHuman } from '@/lib/study-analytics';
 import { Skeleton } from '@/components/ui/loading';
+import { SectionHeading } from '@/components/ui/section-heading';
 
 interface DailySummarySectionProps {
   completedTasksCount: number;
@@ -26,85 +27,125 @@ export function DailySummarySection({
   isLoading = false,
 }: DailySummarySectionProps) {
   return (
-    <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
-      {/* 1. Tasks Done */}
-      <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-5 shadow-sm min-w-0">
-        <div className="flex items-center justify-between text-[11px] font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wider mb-2">
-          <span>Tasks Done</span>
-          <CheckSquare className="w-4 h-4 text-emerald-500 shrink-0" />
+    <section className="card h-full min-w-0 p-5 sm:p-7" aria-labelledby="planner-summary-heading">
+      <SectionHeading id="planner-summary-heading" eyebrow="Today" title="Daily Summary" />
+
+      {/* Actual Study Time (Verified Deduplicated): the figure the day is measured by */}
+      <div className="flex min-w-0 items-center gap-4 rounded-2xl bg-sage-soft p-4 sm:p-5">
+        <span className="orb tone-sage bg-surface-solid" aria-hidden="true">
+          <Sparkles weight="fill" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow text-sage-ink">Actual Study</p>
+          <div className="figure mt-1.5 text-4xl text-ink wrap-anywhere">
+            {isLoading ? <Skeleton className="h-10 w-28" /> : formatDurationHuman(actualStudyMinutes)}
+          </div>
+          <div className="mt-1.5 text-sm text-ink-soft">
+            {isLoading ? (
+              <Skeleton className="h-4 w-40 max-w-full" />
+            ) : overlappingMinutes > 0 ? (
+              `Verified (${overlappingMinutes}m overlap deduplicated)`
+            ) : (
+              'Verified timer & study logs'
+            )}
+          </div>
         </div>
-        <div className="flex items-baseline gap-2">
-          <span className="text-2xl sm:text-3xl font-black text-[hsl(var(--foreground))]">
-            {isLoading ? <Skeleton className="h-8 w-12 rounded-md" /> : completedTasksCount}
-          </span>
-          {isLoading ? <Skeleton className="h-3 w-16 rounded-md" /> : (
-            <span className="text-xs text-[hsl(var(--muted-foreground))]">
-              / {totalTasksTodayCount} today
-            </span>
-          )}
-        </div>
-        <p className="mt-1.5 text-[11px] text-[hsl(var(--muted-foreground))] truncate">
-          {isLoading ? <Skeleton className="h-3 w-28 rounded-md" /> : totalTasksTodayCount === 0
-            ? 'No tasks due today'
-            : completedTasksCount >= totalTasksTodayCount
-            ? 'All tasks completed! 🎉'
-            : `${totalTasksTodayCount - completedTasksCount} due remaining`}
-        </p>
       </div>
 
-      {/* 2. Study Logs */}
-      <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-5 shadow-sm min-w-0">
-        <div className="flex items-center justify-between text-[11px] font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wider mb-2">
-          <span>Study Logs</span>
-          <BookOpen className="w-4 h-4 text-indigo-500 shrink-0" />
-        </div>
-        <div className="flex items-baseline gap-2">
-          <span className="text-2xl sm:text-3xl font-black text-[hsl(var(--foreground))]">
-            {isLoading ? <Skeleton className="h-8 w-12 rounded-md" /> : studyLogsCount}
+      <ul className="ledger mt-2">
+        {/* Tasks Done */}
+        <li className="group ledger-row">
+          <span className="orb orb-sm tone-sage" aria-hidden="true">
+            <CheckSquare weight="fill" />
           </span>
-          <span className="text-xs text-indigo-400 font-semibold">
-            {isLoading ? <Skeleton className="h-4 w-14 rounded-md" /> : `(${formatDurationHuman(manualLogMinutes)})`}
-          </span>
-        </div>
-        <p className="mt-1.5 text-[11px] text-[hsl(var(--muted-foreground))] truncate">
-          {isLoading ? <Skeleton className="h-3 w-32 rounded-md" /> : studyLogsCount === 0 ? 'No logs added today' : `${studyLogsCount} logged study sessions`}
-        </p>
-      </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-ink">Tasks Done</p>
+            <div className="mt-0.5 text-sm text-ink-soft">
+              {isLoading ? (
+                <Skeleton className="h-4 w-28 max-w-full" />
+              ) : totalTasksTodayCount === 0 ? (
+                'No tasks due today'
+              ) : completedTasksCount >= totalTasksTodayCount ? (
+                'All tasks completed!'
+              ) : (
+                `${totalTasksTodayCount - completedTasksCount} due remaining`
+              )}
+            </div>
+          </div>
+          <div className="shrink-0 text-right">
+            {isLoading ? (
+              <Skeleton className="h-8 w-16" />
+            ) : (
+              <p className="figure text-2xl text-ink">
+                {completedTasksCount}
+                <span className="ml-1.5 font-sans text-sm font-semibold tracking-normal text-ink-soft">
+                  / {totalTasksTodayCount} today
+                </span>
+              </p>
+            )}
+          </div>
+        </li>
 
-      {/* 3. Actual Study Time (Verified Deduplicated) */}
-      <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 sm:p-5 shadow-sm min-w-0">
-        <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-500 uppercase tracking-wider mb-2">
-          <span>Actual Study</span>
-          <Sparkles className="w-4 h-4 text-emerald-500 shrink-0" />
-        </div>
-        <div className="flex items-baseline gap-2">
-          <span className="text-2xl sm:text-3xl font-black text-emerald-500">
-            {isLoading ? <Skeleton className="h-8 w-24 rounded-md" /> : formatDurationHuman(actualStudyMinutes)}
+        {/* Study Logs */}
+        <li className="group ledger-row">
+          <span className="orb orb-sm tone-rose" aria-hidden="true">
+            <BookOpen weight="fill" />
           </span>
-        </div>
-        <p className="mt-1.5 text-[11px] text-emerald-600/80 dark:text-emerald-400/80 truncate">
-          {isLoading ? <Skeleton className="h-3 w-32 rounded-md" /> : overlappingMinutes > 0
-            ? `Verified (${overlappingMinutes}m overlap deduplicated)`
-            : 'Verified timer & study logs'}
-        </p>
-      </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-ink">Study Logs</p>
+            <div className="mt-0.5 text-sm text-ink-soft">
+              {isLoading ? (
+                <Skeleton className="h-4 w-32 max-w-full" />
+              ) : studyLogsCount === 0 ? (
+                'No logs added today'
+              ) : (
+                `${studyLogsCount} logged study sessions`
+              )}
+            </div>
+          </div>
+          <div className="shrink-0 text-right">
+            {isLoading ? (
+              <Skeleton className="h-8 w-16" />
+            ) : (
+              <p className="figure text-2xl text-ink">
+                {studyLogsCount}
+                <span className="ml-1.5 font-sans text-sm font-semibold tracking-normal text-rose-ink">
+                  ({formatDurationHuman(manualLogMinutes)})
+                </span>
+              </p>
+            )}
+          </div>
+        </li>
 
-      {/* 4. Remaining Tasks */}
-      <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-5 shadow-sm min-w-0">
-        <div className="flex items-center justify-between text-[11px] font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wider mb-2">
-          <span>Remaining Tasks</span>
-          <Clock className="w-4 h-4 text-amber-500 shrink-0" />
-        </div>
-        <div className="flex items-baseline gap-2">
-          <span className="text-2xl sm:text-3xl font-black text-[hsl(var(--foreground))]">
-            {isLoading ? <Skeleton className="h-8 w-12 rounded-md" /> : pendingTasksCount}
+        {/* Remaining Tasks */}
+        <li className="group ledger-row">
+          <span className="orb orb-sm tone-gold" aria-hidden="true">
+            <Clock weight="fill" />
           </span>
-          <span className="text-xs text-[hsl(var(--muted-foreground))]">pending</span>
-        </div>
-        <p className="mt-1.5 text-[11px] text-[hsl(var(--muted-foreground))] truncate">
-          {isLoading ? <Skeleton className="h-3 w-28 rounded-md" /> : pendingTasksCount === 0 ? 'Queue is clear!' : `${pendingTasksCount} total tasks in queue`}
-        </p>
-      </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-ink">Remaining Tasks</p>
+            <div className="mt-0.5 text-sm text-ink-soft">
+              {isLoading ? (
+                <Skeleton className="h-4 w-28 max-w-full" />
+              ) : pendingTasksCount === 0 ? (
+                'Queue is clear!'
+              ) : (
+                `${pendingTasksCount} total tasks in queue`
+              )}
+            </div>
+          </div>
+          <div className="shrink-0 text-right">
+            {isLoading ? (
+              <Skeleton className="h-8 w-16" />
+            ) : (
+              <p className="figure text-2xl text-ink">
+                {pendingTasksCount}
+                <span className="ml-1.5 font-sans text-sm font-semibold tracking-normal text-ink-soft">pending</span>
+              </p>
+            )}
+          </div>
+        </li>
+      </ul>
     </section>
   );
 }

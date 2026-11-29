@@ -3,8 +3,10 @@
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth-store';
+import { useHydration } from '@/hooks/use-hydration';
 
-const PUBLIC_ROUTES = ['/login'];
+// TEMP(art-preview): the illustration review route is public in development only. Removed before hand-off.
+const PUBLIC_ROUTES = process.env.NODE_ENV === 'development' ? ['/login', '/art-preview'] : ['/login'];
 
 /**
  * AuthGuard
@@ -22,6 +24,9 @@ const PUBLIC_ROUTES = ['/login'];
  */
 export function AuthGuard({ children, shell }: { children: React.ReactNode; shell: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  // The auth flag lives in localStorage, so the server always renders the
+  // signed-out state. Wait for hydration before trusting it to avoid a mismatch.
+  const hydrated = useHydration();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -41,7 +46,7 @@ export function AuthGuard({ children, shell }: { children: React.ReactNode; shel
 
   // Protected route but not yet authenticated → show nothing (blank screen)
   // while the redirect is happening to prevent content flash.
-  if (!isAuthenticated) return null;
+  if (!hydrated || !isAuthenticated) return null;
 
   // Authenticated: render the full app shell + current page.
   return <>{shell}</>;

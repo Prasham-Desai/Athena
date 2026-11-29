@@ -1,23 +1,22 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Timer, Clock, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Timer, Clock, Trash2, Edit2 } from '@/components/ui/icons';
 import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
+import { cn, getToday } from '@/lib/utils';
 import { ProgressRing } from '@/components/shared/progress-ring';
 import { useActivityStore } from '@/store/activity-store';
 import { useSettingsStore } from '@/store/settings-store';
 import { useTimerStore } from '@/store/timer-store';
 import { useTasksStore } from '@/store/tasks-store';
-import { getToday } from '@/lib/utils';
 
 export function TimeStudiedWidget({ date }: { date: string }) {
   const { dailyLogs, updateDailyLog, addStudySession, removeStudySession } = useActivityStore();
   const { settings } = useSettingsStore();
   const updateTask = useTasksStore(s => s.updateTask);
-  
-  const { 
-    isMainRunning, mainSeconds, mainStartTime, toggleMain, resetMain,
+
+  const {
+    isMainRunning, mainSeconds, toggleMain, resetMain,
     segmentStartTime, lastPauseTime, setSegmentStartTime, setLastPauseTime
   } = useTimerStore();
 
@@ -43,7 +42,7 @@ export function TimeStudiedWidget({ date }: { date: string }) {
   const [inputMins, setInputMins] = useState(String(totalMins));
   const handleToggleMain = () => {
     const now = new Date();
-    
+
     if (isMainRunning) {
       // PAUSING: log the study segment
       if (segmentStartTime) {
@@ -79,7 +78,7 @@ export function TimeStudiedWidget({ date }: { date: string }) {
       setSegmentStartTime(now.toISOString());
       setLastPauseTime(null);
     }
-    
+
     toggleMain();
   };
 
@@ -100,7 +99,7 @@ export function TimeStudiedWidget({ date }: { date: string }) {
         });
       }
     }
-    
+
     // Alert the user of total saved
     const minsToSave = Math.max(1, Math.round(mainSeconds / 60));
     window.dispatchEvent(new CustomEvent('toast', { detail: { message: `Saved ${minsToSave} minutes total for this session!`, type: 'success' } }));
@@ -111,7 +110,7 @@ export function TimeStudiedWidget({ date }: { date: string }) {
   const handleManualSave = () => {
     const newTotalMins = Math.max(0, Number(inputHours) * 60 + Number(inputMins));
     const difference = newTotalMins - totalMinutes;
-    
+
     if (difference > 0) {
       const now = new Date();
       const startIso = new Date(now.getTime() - difference * 60000).toISOString();
@@ -150,101 +149,108 @@ export function TimeStudiedWidget({ date }: { date: string }) {
   };
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-emerald-500/15 bg-gradient-to-br from-emerald-500/12 via-[hsl(var(--card))] to-indigo-500/10 p-5 shadow-sm sm:p-6">
-      <div className="absolute -right-14 -top-16 h-40 w-40 rounded-full bg-emerald-500/10 blur-3xl" />
-      <div className="absolute -left-10 bottom-0 h-28 w-28 rounded-full bg-indigo-500/10 blur-3xl" />
-
-      <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1.45fr)_auto] lg:items-center">
-        <div className="space-y-5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15">
-                <Timer className="h-5 w-5 text-emerald-500" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold tracking-tight sm:text-base">{title}</h3>
-                <p className="text-[11px] text-[hsl(var(--muted-foreground))]">{subtitle}</p>
-              </div>
+    <section className="card min-w-0 p-5 sm:p-7" aria-labelledby="time-studied-heading">
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        <div className="min-w-0 space-y-5">
+          <div className="flex min-w-0 items-center gap-4">
+            <span className="orb tone-sage" aria-hidden="true">
+              <Timer weight="fill" />
+            </span>
+            <div className="min-w-0">
+              <h3 id="time-studied-heading" className="display text-xl text-ink wrap-anywhere">{title}</h3>
+              <p className="mt-1 text-sm text-ink-soft">{subtitle}</p>
             </div>
+          </div>
 
-            {editing ? (
-              <div className="flex flex-wrap items-center gap-2">
+          {editing ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="flex items-center gap-2 text-sm font-semibold text-ink-soft">
                 <input
                   type="number"
                   min={0}
                   value={inputHours}
                   onChange={(e) => setInputHours(e.target.value)}
-                  className="w-14 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1.5 text-center text-sm focus:ring-1 focus:ring-emerald-500"
+                  aria-label="Hours studied"
+                  className="field num w-20 text-center"
                 />
-                <span className="text-xs text-[hsl(var(--muted-foreground))]">h</span>
+                <span aria-hidden="true">h</span>
+              </label>
+              <label className="flex items-center gap-2 text-sm font-semibold text-ink-soft">
                 <input
                   type="number"
                   min={0}
                   max={59}
                   value={inputMins}
                   onChange={(e) => setInputMins(e.target.value)}
-                  className="w-14 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1.5 text-center text-sm focus:ring-1 focus:ring-emerald-500"
+                  aria-label="Minutes studied"
+                  className="field num w-20 text-center"
                 />
-                <span className="text-xs text-[hsl(var(--muted-foreground))]">m</span>
-                <div className="flex gap-1">
-                  <button onClick={handleManualSave} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-700">Save</button>
-                  <button onClick={() => setEditing(false)} className="rounded-lg bg-[hsl(var(--muted))] px-3 py-1.5 text-xs font-medium transition hover:bg-[hsl(var(--accent))]">Cancel</button>
-                </div>
+                <span aria-hidden="true">m</span>
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={handleManualSave} className="btn btn-primary btn-sm">Save</button>
+                <button type="button" onClick={() => setEditing(false)} className="btn btn-outline btn-sm">Cancel</button>
               </div>
-            ) : (
-              <button
-                onClick={() => { setInputHours(String(totalHours)); setInputMins(String(totalMins)); setEditing(true); }}
-                className="group text-left"
-              >
-                <div className="flex items-end gap-2">
-                  <span className="text-3xl font-black tracking-tight text-emerald-500 sm:text-5xl lg:text-6xl">{totalHours}</span>
-                  <span className="pb-2 text-sm font-semibold uppercase tracking-[0.2em] text-[hsl(var(--muted-foreground))]">h</span>
-                  <span className="text-3xl font-black tracking-tight text-emerald-500 sm:text-5xl lg:text-6xl">{totalMins.toString().padStart(2, '0')}</span>
-                  <span className="pb-2 text-sm font-semibold uppercase tracking-[0.2em] text-[hsl(var(--muted-foreground))]">m</span>
-                </div>
-                <span className="mt-1 block text-[10px] text-[hsl(var(--muted-foreground))] opacity-0 transition group-hover:opacity-100">click to edit</span>
-              </button>
-            )}
-          </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => { setInputHours(String(totalHours)); setInputMins(String(totalMins)); setEditing(true); }}
+              className="flex max-w-full flex-wrap items-baseline gap-x-4 gap-y-1 rounded-2xl text-left"
+            >
+              <span className="figure text-5xl text-ink">
+                {totalHours}
+                <span className="ml-1 mr-3 font-sans text-base font-semibold tracking-normal text-ink-soft">h</span>
+                {totalMins.toString().padStart(2, '0')}
+                <span className="ml-1 font-sans text-base font-semibold tracking-normal text-ink-soft">m</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-rose-ink">
+                <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
+                click to edit
+              </span>
+            </button>
+          )}
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--background))]/70 px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Goal</p>
-              <p className="mt-1 text-xl font-bold text-[hsl(var(--foreground))]">{settings.dailyStudyGoalHours || 8}h</p>
+          <dl className="grid gap-3 sm:grid-cols-3">
+            <div className="well min-w-0 px-4 py-3">
+              <dt className="eyebrow">Goal</dt>
+              <dd className="figure mt-1.5 text-2xl text-ink">{settings.dailyStudyGoalHours || 8}h</dd>
             </div>
-            <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--background))]/70 px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Reached</p>
-              <p className="mt-1 text-xl font-bold text-emerald-500">{progressPct}%</p>
+            <div className="well min-w-0 px-4 py-3">
+              <dt className="eyebrow">Reached</dt>
+              <dd className="figure mt-1.5 text-2xl text-ink">{progressPct}%</dd>
             </div>
-            <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--background))]/70 px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Reset</p>
-              <p className="mt-1 text-sm font-semibold text-[hsl(var(--foreground))]">{isToday ? '12:00 AM' : 'Today only'}</p>
+            <div className="well min-w-0 px-4 py-3">
+              <dt className="eyebrow">Reset</dt>
+              <dd className="num mt-1.5 text-base font-semibold text-ink">{isToday ? '12:00 AM' : 'Today only'}</dd>
             </div>
-          </div>
+          </dl>
 
           {goalMinutes > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-medium">
-                <span className="uppercase tracking-wider text-[10px] text-[hsl(var(--muted-foreground))]">Daily Goal Progress</span>
-                <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", progressPct >= 100 ? "bg-emerald-500/10 text-emerald-500" : "bg-indigo-500/10 text-indigo-500")}>{progressPct}%</span>
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <span className="eyebrow">Daily Goal Progress</span>
+                <span className={cn('tag num', progressPct >= 100 ? 'tag-sage' : 'tag-rose')}>{progressPct}%</span>
               </div>
-              <div className="h-3 w-full overflow-hidden rounded-full bg-[hsl(var(--muted))]">
-                <div
-                  className={cn("h-full rounded-full transition-all duration-1000 ease-out", progressPct >= 100 ? "bg-emerald-500" : "bg-gradient-to-r from-indigo-500 to-emerald-500")}
-                  style={{ width: `${progressPct}%` }}
-                />
+              <div
+                className="meter meter-lg"
+                role="progressbar"
+                aria-label="Daily goal progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progressPct}
+              >
+                <div className="meter-fill" style={{ width: `${progressPct}%` }} />
               </div>
             </div>
           )}
         </div>
 
-        <div className="relative flex items-center justify-center rounded-3xl border border-[hsl(var(--border))] bg-white/50 p-4 shadow-inner backdrop-blur dark:bg-[hsl(var(--card))]/50">
+        <div className="flex justify-center">
           <ProgressRing
             value={progressPct}
             size={130}
             strokeWidth={10}
-            color={progressPct >= 100 ? '#22c55e' : '#10b981'}
-            bgColor="hsl(var(--muted))"
             label={`${progressPct}%`}
             sublabel="of daily goal"
           />
@@ -252,87 +258,77 @@ export function TimeStudiedWidget({ date }: { date: string }) {
       </div>
 
       {/* Timer Section */}
-      <div className="w-full mt-6">
-        <div className="relative rounded-3xl border border-indigo-500/30 bg-gradient-to-b from-indigo-500/10 to-indigo-500/5 p-8 flex flex-col items-center shadow-lg backdrop-blur-sm overflow-hidden">
-          {/* Decorative background glow */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-indigo-500/20 rounded-full blur-3xl opacity-50 pointer-events-none" />
-          
-          <div className="relative z-10 flex flex-col items-center w-full">
-            <span className="text-sm font-bold text-indigo-500 uppercase tracking-[0.2em] mb-4 drop-shadow-sm flex items-center gap-2">
-              <Timer className="w-4 h-4" />
-              Main Stopwatch
-            </span>
-            
-            <div className="text-6xl sm:text-7xl md:text-8xl font-black font-mono tracking-tighter mb-8 tabular-nums text-[hsl(var(--foreground))] drop-shadow-md">
-              {formatSecs(mainSeconds)}
-            </div>
-            
-            <div className="flex flex-col sm:flex-row gap-4 w-full justify-center items-center max-w-lg">
-              <button
-                onClick={handleToggleMain}
-                className={cn(
-                  "px-8 py-4 rounded-2xl text-lg font-bold transition-all duration-200 shadow-xl flex-1 w-full sm:w-auto hover:scale-[1.02] active:scale-[0.98]", 
-                  isMainRunning 
-                    ? "bg-amber-500 hover:bg-amber-400 text-amber-950 ring-4 ring-amber-500/20" 
-                    : "bg-indigo-600 hover:bg-indigo-500 text-white ring-4 ring-indigo-600/20"
-                )}
-              >
-                {isMainRunning ? 'Pause Timer' : 'Start Timer'}
-              </button>
-              
-              {mainSeconds > 0 && (
-                <button
-                  onClick={handleMainSave}
-                  className="px-8 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-lg font-bold transition-all duration-200 shadow-xl flex-1 w-full sm:w-auto hover:scale-[1.02] active:scale-[0.98] ring-4 ring-emerald-600/20"
-                >
-                  Save Progress
-                </button>
-              )}
-            </div>
-            
-            <p className="text-xs text-[hsl(var(--muted-foreground))] mt-6 text-center leading-relaxed font-medium">
-              Tracks actual study time. Saves to total when stopped.
-            </p>
-          </div>
+      <div className="well mt-6 flex flex-col items-center px-5 py-7 text-center sm:px-7 sm:py-8">
+        <p className="eyebrow flex items-center gap-2">
+          {isMainRunning ? (
+            <span className="live-dot text-berry" aria-hidden="true" />
+          ) : (
+            <Timer className="h-4 w-4" aria-hidden="true" />
+          )}
+          Main Stopwatch
+        </p>
+
+        <p role="timer" className="figure mt-4 text-5xl text-ink lg:text-hero">
+          {formatSecs(mainSeconds)}
+        </p>
+
+        <div className="mt-6 flex w-full max-w-lg flex-wrap justify-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleToggleMain}
+            className={cn('btn btn-lg flex-auto', isMainRunning ? 'btn-ink' : 'btn-primary')}
+          >
+            {isMainRunning ? 'Pause Timer' : 'Start Timer'}
+          </button>
+
+          {mainSeconds > 0 && (
+            <button type="button" onClick={handleMainSave} className="btn btn-outline btn-lg flex-auto">
+              Save Progress
+            </button>
+          )}
         </div>
+
+        <p className="mt-5 text-sm text-ink-soft">
+          Tracks actual study time. Saves to total when stopped.
+        </p>
       </div>
 
       {/* Individual Sessions List */}
       {sessions.length > 0 && (
-        <div className="pt-4 border-t border-[hsl(var(--border))]">
-          <h4 className="text-xs font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wider mb-3">Today's Sessions</h4>
-          <div className="space-y-2 max-h-[200px] overflow-y-auto pr-2 custom-scrollbar">
+        <div className="mt-6 border-t border-line pt-5">
+          <h4 className="eyebrow mb-1">Today&apos;s Sessions</h4>
+          <ul className="ledger max-h-64 overflow-y-auto pr-1">
             {[...sessions].reverse().map((session) => {
               const isBreak = session.type === 'break';
               return (
-                <div key={session.id} className="group flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-lg bg-[hsl(var(--muted))] text-sm">
-                  <div>
-                    <p className={cn("font-medium", isBreak ? "text-amber-600 dark:text-amber-500" : "")}>{session.title || 'Stopwatch Session'}</p>
-                    <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
+                <li key={session.id} className="ledger-row flex-wrap gap-x-4 gap-y-2">
+                  <div className="min-w-0 flex-1 basis-40">
+                    <p className="text-base font-semibold text-ink wrap-anywhere">{session.title || 'Stopwatch Session'}</p>
+                    <p className="num mt-0.5 text-sm text-ink-soft">
                       {format(new Date(session.startTime), 'h:mm a')} - {format(new Date(session.endTime), 'h:mm a')}
                     </p>
                   </div>
-                  <div className="flex items-center gap-3 mt-2 sm:mt-0">
-                    <div className="flex items-center gap-1.5">
-                      <Clock className={cn("w-3.5 h-3.5", isBreak ? "text-amber-500" : "text-emerald-500")} />
-                      <span className={cn("font-medium", isBreak ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400")}>
-                        {session.durationMinutes} min
-                      </span>
-                    </div>
-                    <button 
+                  <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                    <span className={cn('tag num', isBreak ? 'tag-gold' : 'tag-sage')}>
+                      <Clock aria-hidden="true" />
+                      {session.durationMinutes} min
+                    </span>
+                    <button
+                      type="button"
                       onClick={() => handleDeleteSession(session.id, session.type, session.taskId)}
-                      className="p-1.5 rounded-lg text-[hsl(var(--muted-foreground))] hover:bg-red-500/10 hover:text-red-500 transition"
+                      className="btn btn-ghost btn-icon btn-sm shrink-0 hover:bg-berry-soft hover:text-berry-ink"
                       title="Delete session"
+                      aria-label={`Delete ${session.title || 'Stopwatch Session'}`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </div>
       )}
-    </div>
+    </section>
   );
 }

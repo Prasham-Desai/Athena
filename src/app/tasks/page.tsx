@@ -11,10 +11,11 @@ export default function TasksRedirectPage() {
   }, [router]);
 
   return (
-    <div className="flex items-center justify-center min-h-[50vh]">
-      <div className="text-sm text-[hsl(var(--muted-foreground))] animate-pulse">
+    <div role="status" className="flex min-h-[50vh] items-center justify-center">
+      <p className="flex items-center gap-2.5 text-sm font-semibold text-ink-soft">
+        <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-line-strong border-t-rose" />
         Redirecting to Daily Planner…
-      </div>
+      </p>
     </div>
   );
 }

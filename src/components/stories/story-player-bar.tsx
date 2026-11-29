@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Pause, SkipBack, SkipForward, X } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, Headphones, X } from '@/components/ui/icons';
 import { Story } from '@/types';
 import { useStoriesStore } from '@/store/stories-store';
 
@@ -158,12 +158,13 @@ export function StoryPlayerBar({ playlist, isActive, onClose, startIndex = 0, st
     onClose();
   }, [onClose]);
 
-  // ── Progress click ─────────────────────────────────────────
-  const handleProgressClick = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
+  // ── Seek ───────────────────────────────────────────────────
+  // The progress bar is a range input (0–100), so it can be dragged and
+  // driven from the keyboard; the seek maths is unchanged.
+  const handleSeek = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
       if (!audioRef.current || !duration) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const ratio = Math.max(0, Math.min(1, Number(e.target.value) / 100));
       audioRef.current.currentTime = ratio * duration;
       setCurrentTime(audioRef.current.currentTime);
     },
@@ -171,113 +172,132 @@ export function StoryPlayerBar({ playlist, isActive, onClose, startIndex = 0, st
   );
 
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const seekPercent = Math.max(0, Math.min(100, progressPercent));
 
   // ── Render ─────────────────────────────────────────────────
+  // The audio element lives in a ref on this component, outside the animated
+  // bar, so showing or hiding the bar never remounts playback.
   return (
     <AnimatePresence>
       {isActive && currentStory && currentAudio && (
         <motion.div
-          initial={{ y: 100, opacity: 0 }}
+          role="region"
+          aria-label="Story player"
+          initial={{ y: 32, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 100, opacity: 0 }}
-          transition={{ type: 'spring', damping: 28, stiffness: 350 }}
-          className="fixed bottom-0 left-0 right-0 z-50 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pb-4"
+          exit={{ y: 32, opacity: 0 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className="above-bottom-nav pointer-events-none fixed inset-x-0 z-[var(--z-popover)] flex justify-center px-3 sm:px-6 nav:bottom-6"
         >
-          <div
-            className="mx-auto max-w-2xl rounded-2xl shadow-2xl
-                       bg-[hsl(var(--card)/0.85)] backdrop-blur-xl
-                       border border-indigo-500/30
-                       px-3.5 py-2.5 sm:px-5 sm:py-3.5"
-          >
-            <div
-              className="relative w-full h-1.5 rounded-full bg-[hsl(var(--border))] mb-3 sm:mb-4
-                         cursor-pointer overflow-hidden"
-              onClick={handleProgressClick}
-            >
-              <motion.div
-                className="absolute inset-y-0 left-0 rounded-full
-                           bg-gradient-to-r from-indigo-500 to-purple-500"
-                style={{ width: `${progressPercent}%` }}
-                transition={{ duration: 0.1 }}
+          <div className="popover pointer-events-auto w-full min-w-0 max-w-2xl rounded-3xl px-3.5 py-3 sm:px-5 sm:py-3.5">
+            {/* Progress */}
+            <div className="flex items-center gap-2.5">
+              <span className="num shrink-0 text-xs text-ink-soft">{formatTime(currentTime)}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={0.1}
+                value={seekPercent}
+                onChange={handleSeek}
+                aria-label="Seek"
+                aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
+                className="range min-w-0 flex-1 bg-no-repeat"
+                style={{
+                  backgroundImage: 'linear-gradient(90deg, var(--plum), var(--rose))',
+                  backgroundSize: `${seekPercent}% 100%`,
+                }}
               />
+              <span className="num shrink-0 text-xs text-ink-soft">{formatTime(duration)}</span>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-4">
+            <div className="mt-2 flex items-center gap-2 sm:gap-3">
+              {/* Playing indicator */}
+              <span className="orb orb-sm tone-rose hidden sm:inline-flex" aria-hidden="true">
+                {isPlaying ? (
+                  <span className="flex h-4 items-end gap-0.5">
+                    {[0, 1, 2, 3].map((i) => (
+                      <span
+                        key={i}
+                        className="audio-wave-bar block h-full w-0.5 rounded-full bg-rose"
+                        style={{ animationDelay: `${i * 0.16}s` }}
+                      />
+                    ))}
+                  </span>
+                ) : (
+                  <Headphones weight="fill" />
+                )}
+              </span>
+
               {/* Track info */}
-              <div className="flex-1 min-w-0">
+              <div className="min-w-0 flex-1">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={currentAudio.id}
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.15 }}
+                    transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                    className="min-w-0"
                   >
-                    <p className="text-xs sm:text-base font-semibold text-[hsl(var(--foreground))] truncate">
-                      {currentStory.title} <span className="text-[11px] sm:text-xs font-normal text-[hsl(var(--muted-foreground))]">(Part {currentAudioIndex + 1})</span>
+                    <p className="truncate text-sm font-semibold text-ink sm:text-base">
+                      {currentStory.title}
                     </p>
-                    <p className="text-[10px] sm:text-xs text-[hsl(var(--muted-foreground))] mt-0.5 sm:mt-1">
-                      <span className="tabular-nums">
-                        {formatTime(currentTime)} / {formatTime(duration)}
-                      </span>
-                      <span className="mx-1.5 sm:mx-2">·</span>
-                      <span className="tabular-nums">
-                        Story {currentStoryIndex + 1} / {playlist.length}
-                      </span>
+                    <p className="num mt-0.5 truncate text-xs text-ink-soft">
+                      Part {currentAudioIndex + 1}
+                      <span className="mx-1.5" aria-hidden="true">·</span>
+                      Story {currentStoryIndex + 1} / {playlist.length}
                     </p>
                   </motion.div>
                 </AnimatePresence>
               </div>
 
               {/* Controls */}
-              <div className="flex items-center gap-1 sm:gap-3 shrink-0">
-                {/* Previous */}
+              <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+                {/* Previous (the narrowest phones keep play, next and close) */}
                 <button
+                  type="button"
                   onClick={handlePrev}
                   disabled={currentStoryIndex === 0 && currentAudioIndex === 0}
-                  className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-xl
-                             text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]
-                             disabled:opacity-30 disabled:cursor-not-allowed
-                             transition-colors"
+                  aria-label="Previous part"
+                  className="btn btn-ghost btn-icon btn-sm hidden min-[23.5rem]:inline-flex"
                 >
-                  <SkipBack className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <SkipBack className="h-4 w-4" weight="fill" />
                 </button>
 
                 {/* Play / Pause */}
                 <button
+                  type="button"
                   onClick={togglePlay}
-                  className="flex items-center justify-center w-10 h-10 sm:w-14 sm:h-14
-                             rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white
-                             hover:opacity-90 active:scale-95 transition-all shadow-lg
-                             shadow-indigo-500/30"
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                  className="btn btn-primary btn-icon"
                 >
                   {isPlaying ? (
-                    <Pause className="w-5 h-5 sm:w-6 sm:h-6" fill="currentColor" />
+                    <Pause className="h-5 w-5" weight="fill" />
                   ) : (
-                    <Play className="w-5 h-5 sm:w-6 sm:h-6 ml-0.5" fill="currentColor" />
+                    <Play className="h-5 w-5" weight="fill" />
                   )}
                 </button>
 
                 {/* Next */}
                 <button
+                  type="button"
                   onClick={handleNext}
                   disabled={currentStoryIndex >= playlist.length - 1 && currentAudioIndex >= ((currentStory.audios?.length || 1) - 1)}
-                  className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-xl
-                             text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]
-                             disabled:opacity-30 disabled:cursor-not-allowed
-                             transition-colors"
+                  aria-label="Next part"
+                  className="btn btn-ghost btn-icon btn-sm"
                 >
-                  <SkipForward className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <SkipForward className="h-4 w-4" weight="fill" />
                 </button>
 
                 {/* Close */}
                 <button
+                  type="button"
                   onClick={handleClose}
-                  className="flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-xl ml-1 sm:ml-2
-                             text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]
-                             hover:bg-[hsl(var(--muted))] transition-colors"
+                  aria-label="Close player"
+                  className="btn btn-ghost btn-icon btn-sm"
                 >
-                  <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             </div>

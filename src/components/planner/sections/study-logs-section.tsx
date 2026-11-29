@@ -1,22 +1,19 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   BookOpen,
   Plus,
-  Clock,
   Play,
   Edit2,
   Trash2,
   Calendar,
   ChevronLeft,
   ChevronRight,
-  CheckCircle2,
   Link2,
   Timer,
-  CheckSquare,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import {
   format,
   startOfMonth,
@@ -28,15 +25,16 @@ import {
   subMonths,
   startOfWeek,
   endOfWeek,
-  isToday as isDateToday,
 } from 'date-fns';
 
-import { cn, formatDate, getRelativeDate, PRIORITY_CONFIG } from '@/lib/utils';
+import { cn, PRIORITY_CONFIG } from '@/lib/utils';
 import { formatDurationHuman, calculateMinutesFromRange } from '@/lib/study-analytics';
-import { getSubjectDisplayName } from '@/lib/subject-display';
-import type { StudyBlock, Task, DailyLog } from '@/types';
-import type { ActiveTimerTarget } from '@/store/timer-store';
+import { getSubjectDisplayName, subjectStyle } from '@/lib/subject-display';
+import type { StudyBlock, Task, DailyLog, StudySession } from '@/types';
+import { useTimerStore, type ActiveTimerTarget } from '@/store/timer-store';
 import { Skeleton } from '@/components/ui/loading';
+import { SectionHeading } from '@/components/ui/section-heading';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 
 interface StudyLogsSectionProps {
   studyBlocks: StudyBlock[];
@@ -52,6 +50,19 @@ interface StudyLogsSectionProps {
   onDeleteSession?: (date: string, sessionId: string) => void;
   onStartFocus: (target: ActiveTimerTarget) => void;
 }
+
+const SESSION_TYPE_LABELS: Record<StudySession['type'], string> = {
+  manual: 'Manual',
+  timer: 'Timer',
+  task: 'Task',
+  break: 'Break',
+  'study-block': 'Study block',
+};
+
+const ROW_TRANSITION = { duration: 0.4, ease: [0.22, 1, 0.36, 1] } as const;
+
+/** Calendar and list share one two-column grid; it stacks below tablet width. */
+const BODY_GRID = 'grid gap-6 md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] lg:gap-8';
 
 export function StudyLogsSection({
   studyBlocks,
@@ -164,6 +175,10 @@ export function StudyLogsSection({
     return blockMinutes + sessionMinutes;
   }, [displayedBlocks, standaloneSessions]);
 
+  // Display only: which study block the focus timer is bound to.
+  const activeTarget = useTimerStore((state) => state.activeTarget);
+  const isMainRunning = useTimerStore((state) => state.isMainRunning);
+
   const handleSelectDate = (day: Date) => {
     setSelectedDate(day);
     setViewMode('selected');
@@ -180,90 +195,74 @@ export function StudyLogsSection({
   };
 
   return (
-    <section className="relative rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 sm:p-6 shadow-sm min-w-0">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-[hsl(var(--border))] min-w-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="p-2.5 rounded-2xl bg-indigo-500/10 text-indigo-400 shrink-0">
-            <BookOpen className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-bold text-[hsl(var(--foreground))]">Study Blocks & Logs</h2>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 font-semibold">
-                {isLoading ? 'Loading' : `${studyBlocks.length} ${studyBlocks.length === 1 ? 'record' : 'records'}`}
-              </span>
-            </div>
-            <p className="text-xs text-[hsl(var(--muted-foreground))] truncate">
-              Interactive date selector, verified timer sessions, and study history
-            </p>
-          </div>
-        </div>
+    <section className="card min-w-0 p-5 sm:p-7" aria-labelledby="planner-logs-heading">
+      <SectionHeading
+        id="planner-logs-heading"
+        title={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            Study Blocks &amp; Logs
+            <span className="tag tag-neutral num font-sans tracking-normal">
+              {isLoading ? 'Loading' : `${studyBlocks.length} ${studyBlocks.length === 1 ? 'record' : 'records'}`}
+            </span>
+          </span>
+        }
+        description="Interactive date selector, verified timer sessions, and study history"
+        action={
+          <button type="button" onClick={onOpenLogModal} className="btn btn-outline btn-sm">
+            <Plus className="h-4 w-4" weight="bold" aria-hidden="true" />
+            Log Study Time
+          </button>
+        }
+      />
 
-        {/* Global Action Button */}
-        <button
-          type="button"
-          onClick={onOpenLogModal}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-semibold hover:opacity-95 shadow-md shadow-indigo-500/20 transition shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Log Study Time</span>
-        </button>
-      </div>
-
-      {isLoading && (
-        <div
-          role="status"
-          aria-busy="true"
-          className="absolute inset-x-4 bottom-4 top-24 z-10 grid grid-cols-1 gap-4 rounded-2xl bg-[hsl(var(--card))]/90 p-2 backdrop-blur-sm lg:grid-cols-12"
-        >
+      {isLoading ? (
+        <div role="status" aria-busy="true" className={BODY_GRID}>
           <span className="sr-only">Loading study logs and calendar</span>
-          <Skeleton className="h-72 rounded-2xl lg:col-span-4" />
-          <Skeleton className="h-72 rounded-2xl lg:col-span-8" />
+          <Skeleton className="h-72 rounded-2xl" />
+          <Skeleton className="h-72 rounded-2xl" />
         </div>
-      )}
-
-      {/* Main 30% / 70% Layout Container */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
-        {/* ========================================================================= */}
-        {/* LEFT COLUMN: ~30% Mini Calendar Selector */}
-        {/* ========================================================================= */}
-        <div className="lg:col-span-4 flex flex-col gap-3 min-w-0">
-          <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--background))]/60 p-4 shadow-sm min-w-0">
+      ) : (
+        <div className={cn(BODY_GRID, 'items-start')}>
+          {/* ------------------------------------------------------------------ */}
+          {/* Calendar: pick the date whose logs are listed                        */}
+          {/* ------------------------------------------------------------------ */}
+          <div className="well min-w-0 p-3 sm:p-4">
             {/* Month Navigation */}
-            <div className="flex items-center justify-between mb-3 px-1">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setViewMonth((m) => subMonths(m, 1))}
-                className="p-1.5 rounded-lg text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] transition"
+                className="btn btn-ghost btn-icon btn-sm shrink-0"
                 title="Previous Month"
+                aria-label="Previous month"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-              <h3 className="text-xs sm:text-sm font-bold text-[hsl(var(--foreground))]">
+              <h3 className="display min-w-0 text-center text-lg text-ink" aria-live="polite">
                 {format(viewMonth, 'MMMM yyyy')}
               </h3>
               <button
                 type="button"
                 onClick={() => setViewMonth((m) => addMonths(m, 1))}
-                className="p-1.5 rounded-lg text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] transition"
+                className="btn btn-ghost btn-icon btn-sm shrink-0"
                 title="Next Month"
+                aria-label="Next month"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
             {/* Day of Week Headers */}
-            <div className="grid grid-cols-7 gap-1 mb-1.5 text-center">
+            <div className="mb-1 grid grid-cols-7 gap-1 text-center" aria-hidden="true">
               {dayNames.map((d) => (
-                <div key={d} className="text-[10px] font-semibold uppercase text-[hsl(var(--muted-foreground))] py-0.5">
+                <div key={d} className="py-1 text-xs font-bold text-ink-soft">
                   {d}
                 </div>
               ))}
             </div>
 
             {/* Calendar Days Grid */}
-            <div className="grid grid-cols-7 gap-1 text-center">
+            <div className="grid grid-cols-7 gap-1">
               {calendarDays.map((day) => {
                 const dayStr = format(day, 'yyyy-MM-dd');
                 const inMonth = isSameMonth(day, viewMonth);
@@ -277,368 +276,323 @@ export function StudyLogsSection({
                     key={day.toISOString()}
                     type="button"
                     onClick={() => handleSelectDate(day)}
+                    aria-pressed={isSelected}
+                    aria-current={isTodayDate ? 'date' : undefined}
+                    aria-label={`${format(day, 'EEEE, d MMMM yyyy')}${hasStudy ? ', has study logs' : ''}${hasTasks ? ', has tasks' : ''}`}
                     className={cn(
-                      'relative flex flex-col items-center justify-center py-2 rounded-xl text-xs transition-all min-h-[42px]',
-                      !inMonth && 'opacity-30 hover:opacity-70',
+                      'num flex min-h-11 min-w-0 flex-col items-center justify-center rounded-xl text-sm transition-colors duration-300',
                       isSelected
-                        ? 'bg-gradient-to-br from-indigo-600 to-purple-600 text-white font-bold shadow-md shadow-indigo-500/25'
+                        ? 'bg-ink font-bold text-paper'
                         : isTodayDate
-                        ? 'bg-indigo-500/10 text-indigo-400 font-bold border border-indigo-500/30'
-                        : 'text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]'
+                        ? 'bg-rose-soft font-bold text-rose-ink'
+                        : inMonth
+                        ? 'font-medium text-ink hover:bg-surface-solid'
+                        : 'text-ink-soft hover:bg-surface-solid hover:text-ink',
                     )}
                   >
                     <span className="leading-none">{format(day, 'd')}</span>
 
-                    {/* Activity Indicator Dots */}
-                    <div className="flex items-center gap-1 mt-1 h-1.5">
+                    {/* Activity marks: a filled dot for study logs, a ring for tasks */}
+                    <span className="mt-1 flex h-1.5 items-center gap-1" aria-hidden="true">
                       {hasStudy && (
                         <span
-                          className={cn(
-                            'w-1.5 h-1.5 rounded-full shrink-0',
-                            isSelected ? 'bg-white' : 'bg-indigo-400'
-                          )}
+                          className={cn('h-1.5 w-1.5 shrink-0 rounded-full', isSelected ? 'bg-paper' : 'bg-rose')}
                           title="Study logs on this date"
                         />
                       )}
                       {hasTasks && (
                         <span
                           className={cn(
-                            'w-1.5 h-1.5 rounded-full shrink-0',
-                            isSelected ? 'bg-white' : 'bg-emerald-400'
+                            'h-1.5 w-1.5 shrink-0 rounded-full border-[1.5px]',
+                            isSelected ? 'border-paper' : 'border-sage',
                           )}
                           title="Tasks scheduled on this date"
                         />
                       )}
-                    </div>
+                    </span>
                   </button>
                 );
               })}
             </div>
 
             {/* Calendar Legend & Quick Jump */}
-            <div className="mt-3 pt-3 border-t border-[hsl(var(--border))]/60 flex items-center justify-between text-[11px] text-[hsl(var(--muted-foreground))]">
-              <div className="flex items-center gap-3">
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0" />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-3">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-rose" aria-hidden="true" />
                   <span>Study Logs</span>
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 shrink-0 rounded-full border-2 border-sage" aria-hidden="true" />
                   <span>Tasks</span>
                 </span>
               </div>
 
-              <button
-                type="button"
-                onClick={handleJumpToday}
-                className="font-semibold text-indigo-400 hover:text-indigo-300 transition"
-              >
+              <button type="button" onClick={handleJumpToday} className="btn btn-outline btn-sm shrink-0">
                 Today
               </button>
             </div>
           </div>
-        </div>
 
-        {/* ========================================================================= */}
-        {/* RIGHT COLUMN: ~70% Actual Study Logs */}
-        {/* ========================================================================= */}
-        <div className="lg:col-span-8 flex flex-col gap-3 min-w-0">
-          {/* Controls Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-[hsl(var(--background))]/60 border border-[hsl(var(--border))] min-w-0">
-            <div className="min-w-0">
-              <h3 className="text-xs sm:text-sm font-bold text-[hsl(var(--foreground))] truncate">
-                {viewMode === 'all'
-                  ? 'All Study Records'
-                  : format(selectedDate, 'EEEE, d MMMM yyyy')}
-              </h3>
-              <p className="text-[11px] text-[hsl(var(--muted-foreground))] mt-0.5">
-                {viewMode === 'all'
-                  ? `Showing all historical and active study logs`
-                  : isSameDay(selectedDate, new Date(todayStr + 'T00:00:00'))
-                  ? 'Today’s study activities'
-                  : 'Selected date from calendar'}
-              </p>
+          {/* ------------------------------------------------------------------ */}
+          {/* Records for the chosen date (or every date)                          */}
+          {/* ------------------------------------------------------------------ */}
+          <div className="min-w-0">
+            {/* Controls Bar */}
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+              <div className="min-w-0">
+                <h3 className="display text-xl text-ink wrap-anywhere">
+                  {viewMode === 'all'
+                    ? 'All Study Records'
+                    : format(selectedDate, 'EEEE, d MMMM yyyy')}
+                </h3>
+                <p className="mt-1 text-sm text-ink-soft">
+                  {viewMode === 'all'
+                    ? `Showing all historical and active study logs`
+                    : isSameDay(selectedDate, new Date(todayStr + 'T00:00:00'))
+                    ? 'Today’s study activities'
+                    : 'Selected date from calendar'}
+                </p>
+              </div>
+
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
+                <SegmentedControl
+                  value={viewMode}
+                  onChange={setViewMode}
+                  options={[
+                    { value: 'selected', label: 'Selected Date' },
+                    { value: 'all', label: 'All Dates', count: studyBlocks.length },
+                  ]}
+                  layoutId="planner-logs-view"
+                  ariaLabel="Study logs shown"
+                />
+
+                <span className="tag tag-rose num">Total: {formatDurationHuman(totalRecordedMinutes)}</span>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Quick Toggle Tabs */}
-              <LayoutGroup id="study-logs-view-tabs">
-                <div className="relative flex items-center p-1 rounded-xl bg-[hsl(var(--muted))]/80 text-xs font-medium border border-[hsl(var(--border))]/50">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('selected')}
-                    className={cn(
-                      'relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150',
-                      viewMode === 'selected'
-                        ? 'text-[hsl(var(--foreground))]'
-                        : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-                    )}
-                  >
-                    {viewMode === 'selected' && (
-                      <motion.div
-                        layoutId="study-logs-view-pill"
-                        className="absolute inset-0 bg-[hsl(var(--card))] rounded-lg shadow-sm border border-[hsl(var(--border))]/50"
-                        transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
-                      />
-                    )}
-                    <span className="relative z-10">Selected Date</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('all')}
-                    className={cn(
-                      'relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150',
-                      viewMode === 'all'
-                        ? 'text-[hsl(var(--foreground))]'
-                        : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-                    )}
-                  >
-                    {viewMode === 'all' && (
-                      <motion.div
-                        layoutId="study-logs-view-pill"
-                        className="absolute inset-0 bg-[hsl(var(--card))] rounded-lg shadow-sm border border-[hsl(var(--border))]/50"
-                        transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
-                      />
-                    )}
-                    <span className="relative z-10">All Dates ({studyBlocks.length})</span>
+            {/* Records List */}
+            {displayedBlocks.length === 0 && standaloneSessions.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-12 text-center">
+                <span aria-hidden="true" className="orb orb-lg mb-5 animate-float">
+                  <BookOpen weight="duotone" />
+                </span>
+                <h4 className="display text-2xl text-ink wrap-anywhere">
+                  {viewMode === 'all'
+                    ? 'No study time logged yet'
+                    : `No study logs for ${format(selectedDate, 'MMM d, yyyy')}`}
+                </h4>
+                <p className="mt-2 max-w-sm text-sm text-ink-soft">
+                  {studyBlocks.length > 0 && viewMode === 'selected'
+                    ? `You have ${studyBlocks.length} study ${studyBlocks.length === 1 ? 'log' : 'logs'} on other dates. Click any date with a dot on the calendar or view all.`
+                    : 'Add a retrospective study log if you studied without starting the timer, or focus on a topic now.'}
+                </p>
+
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                  {studyBlocks.length > 0 && viewMode === 'selected' && (
+                    <button type="button" onClick={() => setViewMode('all')} className="btn btn-outline">
+                      <Calendar className="h-4 w-4" aria-hidden="true" />
+                      View All {studyBlocks.length} Logs
+                    </button>
+                  )}
+                  <button type="button" onClick={onOpenLogModal} className="btn btn-primary">
+                    <Plus className="h-4 w-4" weight="bold" aria-hidden="true" />
+                    Log Study Time
                   </button>
                 </div>
-              </LayoutGroup>
-
-              {/* Total Duration Pill */}
-              <div className="text-[11px] font-semibold text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-1 rounded-lg shrink-0">
-                Total: {formatDurationHuman(totalRecordedMinutes)}
               </div>
-            </div>
-          </div>
+            ) : (
+              <ul className="ledger min-w-0">
+                <AnimatePresence initial={false}>
+                  {/* 1. Study Blocks */}
+                  {displayedBlocks.map((block) => {
+                    const subject = subjectMap.get(block.subjectId);
+                    const pCfg = PRIORITY_CONFIG[block.priority || 'medium'] ?? PRIORITY_CONFIG.medium;
+                    const durationMins =
+                      block.durationMinutes ?? calculateMinutesFromRange(block.startTime, block.endTime);
+                    const linkedTask = block.taskId || block.task_id ? taskMap.get((block.taskId || block.task_id)!) : null;
+                    const isActive =
+                      activeTarget?.type === 'study-block' &&
+                      (activeTarget.studyBlockId === block.id || activeTarget.id === block.id);
+                    const durationTag = <span className="tag tag-rose num">{formatDurationHuman(durationMins)}</span>;
 
-          {/* Records List */}
-          {displayedBlocks.length === 0 && standaloneSessions.length === 0 ? (
-            <div className="py-12 text-center flex flex-col items-center justify-center rounded-2xl border border-dashed border-[hsl(var(--border))] bg-[hsl(var(--muted))]/10 p-6 min-w-0">
-              <div className="w-12 h-12 rounded-2xl bg-[hsl(var(--muted))] flex items-center justify-center mb-3 text-[hsl(var(--muted-foreground))]">
-                <BookOpen className="w-6 h-6" />
-              </div>
-              <h4 className="text-sm font-bold text-[hsl(var(--foreground))]">
-                {viewMode === 'all'
-                  ? 'No study time logged yet'
-                  : `No study logs for ${format(selectedDate, 'MMM d, yyyy')}`}
-              </h4>
-              <p className="text-xs text-[hsl(var(--muted-foreground))] max-w-sm mt-1">
-                {studyBlocks.length > 0 && viewMode === 'selected'
-                  ? `You have ${studyBlocks.length} study ${studyBlocks.length === 1 ? 'log' : 'logs'} on other dates. Click any date with a dot on the calendar or view all.`
-                  : 'Add a retrospective study log if you studied without starting the timer, or focus on a topic now.'}
-              </p>
+                    return (
+                      <motion.li
+                        key={block.id}
+                        layout="position"
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.98 }}
+                        transition={ROW_TRANSITION}
+                        // The right padding gives back what the hover slide adds on the left,
+                        // so wrapped titles never re-flow under the pointer.
+                        className="ledger-row ledger-row-hover flex-wrap gap-x-4 gap-y-2.5 pr-3 [&:hover]:pr-1"
+                      >
+                        {/* Time, title and details */}
+                        <div className="flex min-w-0 flex-1 basis-60 items-start gap-3 sm:gap-4">
+                          <div className="num w-12 shrink-0 pt-0.5 text-sm font-bold text-ink">
+                            {block.startTime && block.endTime ? (
+                              <>
+                                <span className="block">{block.startTime}</span>
+                                <span className="sr-only"> to </span>
+                                <span className="block font-medium text-ink-soft">{block.endTime}</span>
+                              </>
+                            ) : (
+                              <span className="font-medium text-ink-soft">
+                                <span aria-hidden="true">—</span>
+                                <span className="sr-only">No time recorded</span>
+                              </span>
+                            )}
+                          </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                {studyBlocks.length > 0 && viewMode === 'selected' && (
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('all')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 border border-indigo-500/25 text-xs font-semibold transition"
-                  >
-                    <Calendar className="w-3.5 h-3.5" />
-                    <span>View All {studyBlocks.length} Logs</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onOpenLogModal}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-semibold hover:opacity-95 shadow-md shadow-indigo-500/20 transition active:scale-95"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Log Study Time</span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-2.5 min-w-0">
-              <AnimatePresence>
-                {/* 1. Study Blocks */}
-                {displayedBlocks.map((block) => {
-                  const subject = subjectMap.get(block.subjectId);
-                  const pCfg = PRIORITY_CONFIG[block.priority || 'medium'];
-                  const durationMins =
-                    block.durationMinutes ?? calculateMinutesFromRange(block.startTime, block.endTime);
-                  const linkedTask = block.taskId || block.task_id ? taskMap.get((block.taskId || block.task_id)!) : null;
+                          <div className="min-w-0 flex-1">
+                            <p className="text-base font-semibold text-ink wrap-anywhere">{block.title}</p>
 
-                  return (
-                    <motion.div
-                      key={block.id}
-                      layout
-                      initial={{ opacity: 0, y: 6 }}
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-soft">
+                              {subject && (
+                                <span className="flex min-w-0 items-center gap-1.5" style={subjectStyle(subject.color)}>
+                                  <span className="h-2 w-2 shrink-0 rounded-full bg-subject" aria-hidden="true" />
+                                  <span className="wrap-anywhere">{getSubjectDisplayName(subject)}</span>
+                                </span>
+                              )}
+
+                              <span className={cn('tag', `tag-${pCfg.tone}`)}>{pCfg.label}</span>
+
+                              {viewMode === 'all' && (
+                                <span className="num flex items-center gap-1.5">
+                                  <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                  {block.date}
+                                </span>
+                              )}
+
+                              {linkedTask && (
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                  <Link2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                  <span className="wrap-anywhere">Task: {linkedTask.title}</span>
+                                </span>
+                              )}
+
+                              {/* On phones the duration sits with the details; from `sm` it moves beside the actions */}
+                              <span className="inline-flex sm:hidden">{durationTag}</span>
+                            </div>
+
+                            {block.notes && (
+                              <p className="mt-1.5 line-clamp-2 text-sm text-ink-soft wrap-anywhere">{block.notes}</p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Duration and actions: drop under the text when the row is narrow */}
+                        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
+                          <span className="mr-1 hidden sm:inline-flex">{durationTag}</span>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onStartFocus({
+                                type: 'study-block',
+                                id: block.id,
+                                studyBlockId: block.id,
+                                title: block.title,
+                                subjectId: block.subjectId,
+                              })
+                            }
+                            title={isActive ? 'The timer is tracking this topic' : 'Start Timer for this topic'}
+                            aria-pressed={isActive}
+                            className={cn('btn btn-sm shrink-0', isActive ? 'btn-ink' : 'btn-outline')}
+                          >
+                            {isActive && isMainRunning ? (
+                              <span className="live-dot text-coral" aria-hidden="true" />
+                            ) : (
+                              <Play className="h-3.5 w-3.5" weight="fill" aria-hidden="true" />
+                            )}
+                            {isActive ? 'Active' : 'Start'}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => onEditBlock(block)}
+                            title="Edit study log"
+                            aria-label={`Edit ${block.title}`}
+                            className="btn btn-ghost btn-icon btn-sm shrink-0"
+                          >
+                            <Edit2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => onDeleteBlock(block.id)}
+                            title="Delete study log"
+                            aria-label={`Delete ${block.title}`}
+                            className="btn btn-ghost btn-icon btn-sm shrink-0 hover:bg-berry-soft hover:text-berry-ink"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </motion.li>
+                    );
+                  })}
+
+                  {/* 2. Standalone Timer/Task Sessions from dailyLogs */}
+                  {standaloneSessions.map((session) => (
+                    <motion.li
+                      key={session.id}
+                      layout="position"
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.98 }}
-                      className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--background))]/70 hover:border-indigo-500/40 transition-all min-w-0"
+                      transition={ROW_TRANSITION}
+                      className="group ledger-row flex-wrap gap-x-4 gap-y-2.5"
                     >
-                      {/* Left: Info */}
-                      <div className="flex items-start gap-3 min-w-0 flex-1">
-                        {/* Subject Color Pill */}
-                        <div
-                          className="w-1.5 h-10 rounded-full shrink-0 mt-0.5"
-                          style={{ backgroundColor: subject?.color || '#6366f1' }}
-                        />
+                      <div className="flex min-w-0 flex-1 basis-40 items-start gap-3 sm:gap-4">
+                        <span className="flex w-12 shrink-0">
+                          <span
+                            className={cn('orb orb-sm', session.type === 'break' ? 'tone-gold' : 'tone-iris')}
+                            aria-hidden="true"
+                          >
+                            <Timer weight="fill" />
+                          </span>
+                        </span>
 
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="text-sm font-semibold text-[hsl(var(--foreground))] break-words leading-tight">
-                              {block.title}
-                            </h4>
-
-                            {subject && (
-                              <span
-                                className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0"
-                                style={{
-                                  backgroundColor: `${subject.color}15`,
-                                  color: subject.color,
-                                }}
-                              >
-                                {getSubjectDisplayName(subject)}
-                              </span>
-                            )}
-
-                            <span
-                              className={cn(
-                                'text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize shrink-0',
-                                pCfg.bg,
-                                pCfg.text
-                              )}
-                            >
-                              {block.priority || 'medium'}
-                            </span>
-
-                            {viewMode === 'all' && (
-                              <span className="text-[10px] font-medium text-[hsl(var(--muted-foreground))] flex items-center gap-1 shrink-0">
-                                <Calendar className="w-3 h-3" />
-                                {block.date}
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Time & Duration Info */}
-                          <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-[hsl(var(--muted-foreground))]">
-                            {block.startTime && block.endTime && (
-                              <span className="flex items-center gap-1 shrink-0">
-                                <Clock className="w-3.5 h-3.5 text-indigo-400" />
-                                <span>
-                                  {block.startTime} – {block.endTime}
-                                </span>
-                              </span>
-                            )}
-
-                            <span className="text-indigo-400 font-semibold shrink-0">
-                              {formatDurationHuman(durationMins)}
-                            </span>
-
-                            {linkedTask && (
-                              <span className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1 truncate max-w-[200px]">
-                                <Link2 className="w-3 h-3 text-emerald-400 shrink-0" />
-                                <span className="truncate">Task: {linkedTask.title}</span>
-                              </span>
-                            )}
-                          </div>
-
-                          {block.notes && (
-                            <p className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))] line-clamp-1 break-words">
-                              {block.notes}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Right: Actions */}
-                      <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[hsl(var(--border))]/50">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onStartFocus({
-                              type: 'study-block',
-                              id: block.id,
-                              studyBlockId: block.id,
-                              title: block.title,
-                              subjectId: block.subjectId,
-                            })
-                          }
-                          title="Start Timer for this topic"
-                          className="inline-flex items-center justify-center gap-1.5 pl-[9px] pr-3 h-7 rounded-xl bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 text-xs font-semibold border border-indigo-500/25 shadow-sm transition active:scale-95 leading-none shrink-0"
-                        >
-                          <Play className="w-3 h-3 fill-current shrink-0" />
-                          <span className="leading-none translate-y-[1px]">Timer</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => onEditBlock(block)}
-                          title="Edit study log"
-                          className="p-1.5 rounded-lg text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] transition"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => onDeleteBlock(block.id)}
-                          title="Delete study log"
-                          className="p-1.5 rounded-lg text-[hsl(var(--muted-foreground))] hover:bg-red-500/10 hover:text-red-400 transition"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-
-                {/* 2. Standalone Timer/Task Sessions from dailyLogs */}
-                {standaloneSessions.map((session) => (
-                  <motion.div
-                    key={session.id}
-                    layout
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.98 }}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border border-[hsl(var(--border))]/70 bg-[hsl(var(--background))]/50 min-w-0"
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400 shrink-0">
-                        <Timer className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="text-xs sm:text-sm font-semibold text-[hsl(var(--foreground))] truncate">
+                          <p className="text-base font-semibold text-ink wrap-anywhere">
                             {session.title || 'Timer Session'}
-                          </h4>
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]">
-                            {session.type || 'timer'}
-                          </span>
-                          {viewMode === 'all' && (
-                            <span className="text-[10px] text-[hsl(var(--muted-foreground))] flex items-center gap-1">
-                              <Calendar className="w-3 h-3" />
-                              {session.date}
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-soft">
+                            <span className="tag tag-neutral">{SESSION_TYPE_LABELS[session.type] ?? 'Timer'}</span>
+                            {viewMode === 'all' && (
+                              <span className="num flex items-center gap-1.5">
+                                <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                {session.date}
+                              </span>
+                            )}
+                            <span>
+                              Duration:{' '}
+                              <span className="num font-semibold text-ink">{session.durationMinutes || 0} mins</span>
                             </span>
-                          )}
+                          </div>
                         </div>
-                        <p className="text-[11px] text-[hsl(var(--muted-foreground))] mt-0.5">
-                          Duration: <span className="font-semibold text-indigo-400">{session.durationMinutes || 0} mins</span>
-                        </p>
                       </div>
-                    </div>
 
-                    {onDeleteSession && (
-                      <button
-                        type="button"
-                        onClick={() => onDeleteSession(session.date || selectedDateStr, session.id)}
-                        title="Delete session"
-                        className="p-1.5 rounded-lg text-[hsl(var(--muted-foreground))] hover:bg-red-500/10 hover:text-red-400 transition self-end sm:self-center shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-            </div>
-          )}
+                      {onDeleteSession && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteSession(session.date || selectedDateStr, session.id)}
+                          title="Delete session"
+                          aria-label={`Delete ${session.title || 'Timer Session'}`}
+                          className="btn btn-ghost btn-icon btn-sm ml-auto shrink-0 hover:bg-berry-soft hover:text-berry-ink"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      )}
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </ul>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

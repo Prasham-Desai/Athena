@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { CheckSquare, X, Repeat as RepeatIcon } from 'lucide-react';
+import { Repeat as RepeatIcon } from '@/components/ui/icons';
 import { format, addDays } from 'date-fns';
-import { cn, getToday } from '@/lib/utils';
+import { getToday } from '@/lib/utils';
+import { Modal } from '@/components/ui/modal';
+import { ChoicePills, CATEGORY_CHOICES, PRIORITY_CHOICES } from '@/components/planner/modals/choice-pills';
 import type { TaskCategory, Priority, Task } from '@/types';
 
 interface AddTaskModalProps {
@@ -102,199 +103,161 @@ export function AddTaskModal({
       }
 
       handleClose();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to add task. Please try again.');
+    } catch (err: unknown) {
+      setErrorMsg((err as { message?: string } | null)?.message || 'Failed to add task. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (!open) return null;
-
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 12 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 12 }}
-          className="w-full max-w-lg flex flex-col max-h-[90vh] rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl overflow-hidden min-w-0"
-        >
-          {/* Sticky Header */}
-          <div className="flex items-center justify-between border-b border-[hsl(var(--border))] px-5 py-4 shrink-0 bg-[hsl(var(--card))]">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
-                <CheckSquare className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-base font-bold text-[hsl(var(--foreground))] truncate">New Task</h3>
-                <p className="text-xs text-[hsl(var(--muted-foreground))] truncate">Create an actionable study goal or checklist item</p>
-              </div>
-            </div>
-            <button
-              onClick={handleClose}
-              className="p-1.5 rounded-lg text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] transition shrink-0"
-              aria-label="Close"
-            >
-              <X className="w-5 h-5" />
-            </button>
+    <Modal
+      open={open}
+      onClose={handleClose}
+      eyebrow="Tasks"
+      title="New Task"
+      description="Create an actionable study goal or checklist item"
+      footer={
+        <>
+          <button type="button" onClick={handleClose} disabled={isSubmitting} className="btn btn-outline">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="add-task-form"
+            disabled={isSubmitting || !title.trim()}
+            className="btn btn-primary"
+          >
+            {isSubmitting ? 'Saving…' : isRepeating ? `Add ${repeatCount} Tasks` : 'Add Task'}
+          </button>
+        </>
+      }
+    >
+      <form id="add-task-form" onSubmit={handleSubmit} className="space-y-5">
+        {errorMsg && (
+          <p role="alert" className="rounded-2xl bg-berry-soft px-4 py-3 text-sm font-semibold text-berry-ink">
+            {errorMsg}
+          </p>
+        )}
+
+        {/* Title */}
+        <div className="min-w-0">
+          <label htmlFor="add-task-title" className="field-label">
+            Task Title <span aria-hidden="true" className="text-berry-ink">*</span>
+          </label>
+          <input
+            id="add-task-title"
+            autoFocus
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Read Roganidana Chapter 3 notes"
+            className="field"
+          />
+        </div>
+
+        {/* Description */}
+        <div className="min-w-0">
+          <label htmlFor="add-task-description" className="field-label">
+            Description <span className="font-medium text-ink-soft">(optional)</span>
+          </label>
+          <textarea
+            id="add-task-description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Key sub-points or reminder notes…"
+            rows={2}
+            className="field"
+          />
+        </div>
+
+        {/* Category */}
+        <div className="min-w-0">
+          <p id="add-task-category-label" className="field-label">Category</p>
+          <ChoicePills
+            value={category}
+            onChange={setCategory}
+            options={CATEGORY_CHOICES}
+            labelledBy="add-task-category-label"
+          />
+        </div>
+
+        {/* Priority */}
+        <div className="min-w-0">
+          <p id="add-task-priority-label" className="field-label">Priority</p>
+          <ChoicePills
+            value={priority}
+            onChange={setPriority}
+            options={PRIORITY_CHOICES}
+            labelledBy="add-task-priority-label"
+          />
+        </div>
+
+        {/* Date & Estimated Minutes */}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="min-w-0">
+            <label htmlFor="add-task-date" className="field-label">
+              Due Date <span aria-hidden="true" className="text-berry-ink">*</span>
+            </label>
+            <input
+              id="add-task-date"
+              type="date"
+              required
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="field num"
+            />
           </div>
 
-          {/* Scrollable Form Body */}
-          <form id="add-task-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-4 min-w-0">
-            {errorMsg && (
-              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-400">
-                {errorMsg}
-              </div>
-            )}
+          <div className="min-w-0">
+            <label htmlFor="add-task-minutes" className="field-label">
+              Est. Minutes <span className="font-medium text-ink-soft">(optional)</span>
+            </label>
+            <input
+              id="add-task-minutes"
+              type="number"
+              min="1"
+              max="1440"
+              value={estimatedMinutes}
+              onChange={(e) => setEstimatedMinutes(e.target.value)}
+              placeholder="e.g. 45"
+              className="field num"
+            />
+          </div>
+        </div>
 
-            {/* Title */}
-            <div className="min-w-0">
-              <label className="text-xs font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wider block mb-1.5">
-                Task Title <span className="text-red-500">*</span>
-              </label>
+        {/* Recurrence Option */}
+        <div className="well min-w-0 p-4">
+          <label className="flex cursor-pointer items-start gap-3 text-sm font-semibold text-ink">
+            <input
+              type="checkbox"
+              checked={isRepeating}
+              onChange={(e) => setIsRepeating(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-rose"
+            />
+            <span className="flex min-w-0 items-start gap-2">
+              <RepeatIcon className="mt-0.5 h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true" />
+              <span>Repeat this task for multiple consecutive days</span>
+            </span>
+          </label>
+
+          {isRepeating && (
+            <div className="mt-3 flex flex-wrap items-center gap-2.5 text-sm text-ink">
+              <label htmlFor="add-task-repeat-count">Repeat for</label>
               <input
-                autoFocus
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Read Roganidana Chapter 3 notes"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]/60 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                id="add-task-repeat-count"
+                type="number"
+                min="2"
+                max="30"
+                value={repeatCount}
+                onChange={(e) => setRepeatCount(e.target.value)}
+                className="field num w-20 text-center font-bold"
               />
+              <span>consecutive days</span>
             </div>
-
-            {/* Description */}
-            <div className="min-w-0">
-              <label className="text-xs font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wider block mb-1.5">
-                Description <span className="text-[10px] lowercase normal-case opacity-70">(optional)</span>
-              </label>
-              <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Key sub-points or reminder notes…"
-                rows={2}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]/60 resize-none focus:outline-none focus:ring-1 focus:ring-emerald-500"
-              />
-            </div>
-
-            {/* Category & Priority */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
-              <div className="min-w-0">
-                <label className="text-xs font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wider block mb-1.5">
-                  Category
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as TaskCategory)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] text-sm text-[hsl(var(--foreground))] capitalize focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                >
-                  <option value="study">Study</option>
-                  <option value="assignment">Assignment</option>
-                  <option value="revision">Revision</option>
-                  <option value="exam-prep">Exam Prep</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-
-              <div className="min-w-0">
-                <label className="text-xs font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wider block mb-1.5">
-                  Priority
-                </label>
-                <select
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value as Priority)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] text-sm text-[hsl(var(--foreground))] capitalize focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                >
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                  <option value="urgent">Urgent</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Date & Estimated Minutes */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
-              <div className="min-w-0">
-                <label className="text-xs font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wider block mb-1.5">
-                  Due Date <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] text-sm text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="min-w-0">
-                <label className="text-xs font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wider block mb-1.5">
-                  Est. Minutes <span className="text-[10px] lowercase normal-case opacity-70">(optional)</span>
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="1440"
-                  value={estimatedMinutes}
-                  onChange={(e) => setEstimatedMinutes(e.target.value)}
-                  placeholder="e.g. 45"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]/60 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-            </div>
-
-            {/* Recurrence Option */}
-            <div className="pt-1 min-w-0">
-              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer text-[hsl(var(--foreground))]">
-                <input
-                  type="checkbox"
-                  checked={isRepeating}
-                  onChange={(e) => setIsRepeating(e.target.checked)}
-                  className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"
-                />
-                <RepeatIcon className="w-3.5 h-3.5 text-[hsl(var(--muted-foreground))]" />
-                <span>Repeat this task for multiple consecutive days</span>
-              </label>
-
-              {isRepeating && (
-                <div className="mt-2 flex items-center gap-2.5 bg-[hsl(var(--muted))]/60 p-3 rounded-xl border border-[hsl(var(--border))] text-xs text-[hsl(var(--foreground))] min-w-0">
-                  <span>Repeat for</span>
-                  <input
-                    type="number"
-                    min="2"
-                    max="30"
-                    value={repeatCount}
-                    onChange={(e) => setRepeatCount(e.target.value)}
-                    className="w-16 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2.5 py-1 text-xs text-center font-bold text-[hsl(var(--foreground))]"
-                  />
-                  <span>consecutive days</span>
-                </div>
-              )}
-            </div>
-          </form>
-
-          {/* Sticky Footer */}
-          <div className="flex items-center justify-end gap-3 border-t border-[hsl(var(--border))] px-5 py-3.5 shrink-0 bg-[hsl(var(--card))]">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={isSubmitting}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] transition"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="add-task-form"
-              disabled={isSubmitting || !title.trim()}
-              className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition shadow-md shadow-emerald-500/20"
-            >
-              {isSubmitting ? 'Saving…' : isRepeating ? `Add ${repeatCount} Tasks` : 'Add Task'}
-            </button>
-          </div>
-        </motion.div>
-      </div>
-    </AnimatePresence>
+          )}
+        </div>
+      </form>
+    </Modal>
   );
 }

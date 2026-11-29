@@ -1,11 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Timer, X, Clock, Plus, Sparkles } from 'lucide-react';
+import { Clock } from '@/components/ui/icons';
 import { getToday } from '@/lib/utils';
 import { formatDurationHuman } from '@/lib/study-analytics';
-import type { Task, StudySession } from '@/types';
+import { Modal } from '@/components/ui/modal';
+import type { Task, StudyBlock, StudySession } from '@/types';
+
+/** A retrospective study log, as passed to `onAddStudyLog`. */
+type ManualStudyLog = Pick<
+  StudyBlock,
+  'title' | 'date' | 'subjectId' | 'startTime' | 'endTime' | 'priority' | 'completed' | 'notes'
+> & { durationMinutes: number };
 
 interface LogStudyTimeModalProps {
   open: boolean;
@@ -15,7 +21,7 @@ interface LogStudyTimeModalProps {
   sessions?: StudySession[];
   onClose: () => void;
   onAddHours?: (data: { durationMinutes: number; date: string; notes?: string }) => Promise<void>;
-  onAddStudyLog?: (log: any) => Promise<void>;
+  onAddStudyLog?: (log: ManualStudyLog) => Promise<void>;
 }
 
 const PRESET_ADDITIONS = [
@@ -120,212 +126,171 @@ export function LogStudyTimeModal({
       );
 
       handleClose();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to save study time. Please try again.');
+    } catch (err: unknown) {
+      setErrorMsg((err as { message?: string } | null)?.message || 'Failed to save study time. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (!open) return null;
-
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 12 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 12 }}
-          className="w-full max-w-md flex flex-col max-h-[90vh] rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl overflow-hidden min-w-0"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-[hsl(var(--border))] px-5 py-4 shrink-0 bg-[hsl(var(--card))]">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-500 shrink-0">
-                <Timer className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-base font-bold text-[hsl(var(--foreground))] truncate">Log Study Time</h3>
-                <p className="text-xs text-[hsl(var(--muted-foreground))] truncate">
-                  Add offline study hours directly to your timer
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={handleClose}
-              className="p-1.5 rounded-xl text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] transition shrink-0"
-              aria-label="Close"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+    <Modal
+      open={open}
+      onClose={handleClose}
+      size="sm"
+      eyebrow="Study time"
+      title="Log Study Time"
+      description="Add offline study hours directly to your timer"
+      footer={
+        <>
+          <button type="button" onClick={handleClose} disabled={isSubmitting} className="btn btn-outline">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="log-custom-study-form"
+            disabled={isSubmitting || totalMinutes <= 0}
+            className="btn btn-primary"
+          >
+            {isSubmitting ? 'Saving…' : 'Add Study Time'}
+          </button>
+        </>
+      }
+    >
+      <form id="log-custom-study-form" onSubmit={handleSubmit} className="space-y-5">
+        {errorMsg && (
+          <p role="alert" className="rounded-2xl bg-berry-soft px-4 py-3 text-sm font-semibold text-berry-ink">
+            {errorMsg}
+          </p>
+        )}
 
-          {/* Form */}
-          <form id="log-custom-study-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-5 space-y-5 min-w-0">
-            {errorMsg && (
-              <div className="p-3 rounded-2xl bg-red-500/10 border border-red-500/20 text-xs text-red-400 font-medium">
-                {errorMsg}
-              </div>
-            )}
+        {/* Hours and Minutes Inputs */}
+        <fieldset className="min-w-0">
+          <legend className="field-label">Study Duration</legend>
 
-            {/* Hours and Minutes Inputs */}
-            <div>
-              <label className="text-xs font-bold text-[hsl(var(--foreground))] uppercase tracking-wider block mb-2">
-                Study Duration
-              </label>
-
-              <div className="grid grid-cols-2 gap-3">
-                {/* Hours */}
-                <div className="relative rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-3 focus-within:border-emerald-500/60 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))] block mb-1">
-                    Hours
-                  </span>
-                  <div className="flex items-baseline gap-1.5">
-                    <input
-                      type="number"
-                      autoFocus
-                      min="0"
-                      max="24"
-                      value={hours === 0 && minutes > 0 ? '' : hours}
-                      placeholder="0"
-                      onChange={(e) => {
-                        const val = parseInt(e.target.value, 10);
-                        setHours(isNaN(val) ? 0 : Math.max(0, Math.min(24, val)));
-                        setErrorMsg('');
-                      }}
-                      className="w-full text-2xl font-black text-[hsl(var(--foreground))] bg-transparent focus:outline-none tabular-nums"
-                    />
-                    <span className="text-xs font-bold text-[hsl(var(--muted-foreground))]">hrs</span>
-                  </div>
-                </div>
-
-                {/* Minutes */}
-                <div className="relative rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-3 focus-within:border-emerald-500/60 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))] block mb-1">
-                    Minutes
-                  </span>
-                  <div className="flex items-baseline gap-1.5">
-                    <input
-                      type="number"
-                      min="0"
-                      max="59"
-                      step="5"
-                      value={minutes === 0 && hours > 0 ? '' : minutes}
-                      placeholder="0"
-                      onChange={(e) => {
-                        const val = parseInt(e.target.value, 10);
-                        setMinutes(isNaN(val) ? 0 : Math.max(0, Math.min(59, val)));
-                        setErrorMsg('');
-                      }}
-                      className="w-full text-2xl font-black text-[hsl(var(--foreground))] bg-transparent focus:outline-none tabular-nums"
-                    />
-                    <span className="text-xs font-bold text-[hsl(var(--muted-foreground))]">mins</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Quick Preset Buttons */}
-              <div className="mt-3">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[11px] font-medium text-[hsl(var(--muted-foreground))]">Quick Add</span>
-                  {totalMinutes > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setHours(0);
-                        setMinutes(0);
-                      }}
-                      className="text-[11px] text-[hsl(var(--muted-foreground))] hover:text-red-400 transition"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {PRESET_ADDITIONS.map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => handleApplyPreset(preset.mins)}
-                      className="px-2.5 py-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] hover:border-emerald-500/40 hover:bg-emerald-500/10 text-xs font-semibold text-[hsl(var(--foreground))] transition active:scale-95"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Live Added Time Display */}
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-              <div className="flex items-center gap-2 min-w-0">
-                <Clock className="w-4 h-4 shrink-0 text-emerald-500" />
-                <span className="text-xs font-semibold text-[hsl(var(--foreground))]">
-                  Adding: <span className="text-emerald-500 font-bold">{formatDurationHuman(totalMinutes)}</span>
-                </span>
-              </div>
-              <span className="text-xs font-mono font-bold text-emerald-500/80">
-                +{totalMinutes} mins
-              </span>
-            </div>
-
-            {/* Study Date */}
-            <div>
-              <label className="text-xs font-bold text-[hsl(var(--foreground))] uppercase tracking-wider block mb-1.5">
-                Study Date
+          <div className="grid grid-cols-2 gap-3">
+            {/* Hours */}
+            <div className="min-w-0">
+              <label htmlFor="log-study-hours" className="eyebrow mb-1.5 block">
+                Hours
               </label>
               <input
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] text-sm text-[hsl(var(--foreground))] focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/60"
+                id="log-study-hours"
+                type="number"
+                autoFocus
+                min="0"
+                max="24"
+                value={hours === 0 && minutes > 0 ? '' : hours}
+                placeholder="0"
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  setHours(isNaN(val) ? 0 : Math.max(0, Math.min(24, val)));
+                  setErrorMsg('');
+                }}
+                className="field num text-2xl font-semibold"
               />
             </div>
 
-            {/* Optional Note */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-[hsl(var(--foreground))] uppercase tracking-wider">
-                  Note / Topic
-                </label>
-                <span className="text-[10px] text-[hsl(var(--muted-foreground))]">optional</span>
-              </div>
+            {/* Minutes */}
+            <div className="min-w-0">
+              <label htmlFor="log-study-minutes" className="eyebrow mb-1.5 block">
+                Minutes
+              </label>
               <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Offline textbook reading, lecture revision…"
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/60"
+                id="log-study-minutes"
+                type="number"
+                min="0"
+                max="59"
+                step="5"
+                value={minutes === 0 && hours > 0 ? '' : minutes}
+                placeholder="0"
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  setMinutes(isNaN(val) ? 0 : Math.max(0, Math.min(59, val)));
+                  setErrorMsg('');
+                }}
+                className="field num text-2xl font-semibold"
               />
             </div>
-
-            <p className="text-[11px] text-[hsl(var(--muted-foreground))] leading-relaxed">
-              No subjects or start/end clock times needed. This directly adds study hours to your daily timer and focus record.
-            </p>
-          </form>
-
-          {/* Footer */}
-          <div className="flex items-center justify-end gap-2.5 border-t border-[hsl(var(--border))] px-5 py-4 shrink-0 bg-[hsl(var(--card))]">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={isSubmitting}
-              className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] transition"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="log-custom-study-form"
-              disabled={isSubmitting || totalMinutes <= 0}
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-bold hover:opacity-95 disabled:opacity-50 transition shadow-lg shadow-emerald-500/20 active:scale-95"
-            >
-              {isSubmitting ? 'Saving…' : 'Add Study Time'}
-            </button>
           </div>
-        </motion.div>
-      </div>
-    </AnimatePresence>
+
+          {/* Quick Preset Buttons */}
+          <div className="mt-4">
+            <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
+              <span className="text-sm font-semibold text-ink-soft">Quick Add</span>
+              {totalMinutes > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHours(0);
+                    setMinutes(0);
+                  }}
+                  className="btn btn-ghost btn-sm"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {PRESET_ADDITIONS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => handleApplyPreset(preset.mins)}
+                  className="btn btn-outline btn-sm num shrink-0"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </fieldset>
+
+        {/* Live Added Time Display */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl bg-sage-soft px-4 py-3 text-sm text-sage-ink">
+          <p className="flex min-w-0 items-center gap-2 font-semibold">
+            <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              Adding: <span className="num font-bold">{formatDurationHuman(totalMinutes)}</span>
+            </span>
+          </p>
+          <span className="num font-bold">+{totalMinutes} mins</span>
+        </div>
+
+        {/* Study Date */}
+        <div className="min-w-0">
+          <label htmlFor="log-study-date" className="field-label">
+            Study Date
+          </label>
+          <input
+            id="log-study-date"
+            type="date"
+            required
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="field num"
+          />
+        </div>
+
+        {/* Optional Note */}
+        <div className="min-w-0">
+          <label htmlFor="log-study-notes" className="field-label">
+            Note / Topic <span className="font-medium text-ink-soft">(optional)</span>
+          </label>
+          <input
+            id="log-study-notes"
+            type="text"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="e.g. Offline textbook reading, lecture revision…"
+            className="field"
+          />
+        </div>
+
+        <p className="text-sm text-ink-soft">
+          No subjects or start/end clock times needed. This directly adds study hours to your daily timer and focus record.
+        </p>
+      </form>
+    </Modal>
   );
 }

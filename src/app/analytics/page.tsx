@@ -2,24 +2,12 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import {
-  Calendar as CalendarIcon,
-  Filter,
-  Download,
-  Clock,
-  BookOpen,
-  RotateCcw,
-  TrendingUp,
-  BarChart3,
-  Sparkles,
-} from 'lucide-react';
+import { Calendar as CalendarIcon, Download } from '@/components/ui/icons';
 import {
   format,
   parseISO,
   subDays,
   differenceInCalendarDays,
-  isAfter,
-  isBefore,
 } from 'date-fns';
 
 import { useSubjectsStore } from '@/store/subjects-store';
@@ -33,6 +21,8 @@ import { cn } from '@/lib/utils';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { PageLoader } from '@/components/ui/loading';
+import { Reveal } from '@/components/ui/reveal';
+import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
 
 import {
   DateRangePreset,
@@ -52,6 +42,19 @@ import { SubjectTimeAllocation } from '@/components/analytics/subject-time-alloc
 import { RevisionAnalytics } from '@/components/analytics/revision-analytics';
 import { DailyActivityChart } from '@/components/analytics/daily-activity-chart';
 import { AnalyticsHistoryTable } from '@/components/analytics/analytics-history-table';
+
+const RANGE_OPTIONS: SegmentOption<DateRangePreset>[] = [
+  { value: 'this-week', label: 'Week' },
+  { value: 'this-month', label: 'Month' },
+  { value: 'this-year', label: 'Year' },
+  { value: 'all-time', label: 'All Time' },
+];
+
+/** On phones the four presets share the full row instead of scrolling. */
+const RANGE_SEGMENT_LAYOUT =
+  'max-sm:flex max-sm:w-full max-sm:[&_.seg-item]:flex-1 max-sm:[&_.seg-item]:px-2';
+
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 export default function AnalyticsPage() {
   const hydrated = useHydration();
@@ -162,8 +165,8 @@ export default function AnalyticsPage() {
 
     logsInRange.forEach((log) => {
       let dayMins = log.studyMinutes || 0;
-      let dayTopics = log.topicsCompleted || 0;
-      let dayRevisions = log.revisionsCompleted || 0;
+      const dayTopics = log.topicsCompleted || 0;
+      const dayRevisions = log.revisionsCompleted || 0;
 
       if (selectedSubjectId !== 'all') {
         const dayBlocks = blocksByDate.get(log.date) || [];
@@ -235,131 +238,131 @@ export default function AnalyticsPage() {
     return <PageLoader label="Loading study analytics" variant="analytics" />;
   }
 
+  // The custom range is in use, or its picker is open
+  const customActive = rangePreset === 'custom' || showCustomPicker;
+
   return (
-    <div className="space-y-6 sm:space-y-8 pb-12">
+    <div className="space-y-6 sm:space-y-8">
       {/* ------------------------------------------------------------------ */}
       {/* Section A: Page Header & Global Controls */}
       {/* ------------------------------------------------------------------ */}
       <PageHeader
         title="Analytics"
-        description="Your progress is inspiring — look how far you've come! 📈"
+        description="Your progress is inspiring — look how far you've come!"
+        art="analytics"
       >
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
-          {/* Subject Filter */}
-          <div className="relative flex-1 sm:flex-initial min-w-[130px]">
-            <Filter className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[hsl(var(--muted-foreground))] pointer-events-none" />
-            <select
-              aria-label="Filter entire analytics by subject"
-              value={selectedSubjectId}
-              onChange={(e) => setSelectedSubjectId(e.target.value)}
-              className="w-full h-9 pl-8 pr-3 text-xs rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))] text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
-            >
-              <option value="all">All Subjects</option>
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {getSubjectDisplayName(s)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Date Range Selector */}
-          <div className="flex items-center rounded-xl bg-[hsl(var(--muted))] p-1 text-xs max-w-full overflow-x-auto">
-            {(
-              [
-                { id: 'this-week', label: 'Week' },
-                { id: 'this-month', label: 'Month' },
-                { id: 'this-year', label: 'Year' },
-                { id: 'all-time', label: 'All Time' },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                onClick={() => {
-                  setRangePreset(item.id);
-                  setShowCustomPicker(false);
-                }}
-                className={cn(
-                  'rounded-lg px-3 py-1.5 font-medium transition-all',
-                  rangePreset === item.id && !showCustomPicker
-                    ? 'bg-[hsl(var(--card))] text-[hsl(var(--foreground))] shadow-xs'
-                    : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-
-            <button
-              onClick={() => setShowCustomPicker(!showCustomPicker)}
-              className={cn(
-                'rounded-lg px-2.5 py-1.5 font-medium transition-all flex items-center gap-1',
-                rangePreset === 'custom' || showCustomPicker
-                  ? 'bg-[hsl(var(--card))] text-[hsl(var(--foreground))] shadow-xs'
-                  : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-              )}
-              title="Custom date range"
-            >
-              <CalendarIcon className="h-3 w-3" />
-              <span className="hidden sm:inline">Custom</span>
-            </button>
-          </div>
-
-          {/* CSV Export Button */}
-          <button
-            onClick={handleExportCSV}
-            className="h-9 px-3 text-xs font-medium rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] hover:bg-[hsl(var(--muted))] text-[hsl(var(--foreground))] flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
-            title="Export all study logs to CSV"
-          >
-            <Download className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">Export</span>
-          </button>
-        </div>
+        {/* CSV Export Button */}
+        <button
+          type="button"
+          onClick={handleExportCSV}
+          className="btn btn-outline btn-sm"
+          title="Export all study logs to CSV"
+        >
+          <Download className="h-4 w-4" aria-hidden="true" />
+          <span>Export CSV</span>
+        </button>
       </PageHeader>
 
-      {/* Custom Date Range Picker Accordion */}
-      {showCustomPicker && (
-        <motion.div
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: 'auto' }}
-          exit={{ opacity: 0, height: 0 }}
-          className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 flex flex-wrap items-center gap-4 text-xs"
-        >
-          <div className="flex items-center gap-2">
-            <span className="text-[hsl(var(--muted-foreground))]">From:</span>
-            <input
-              type="date"
-              value={customStart || startDateStr}
-              onChange={(e) => {
-                setCustomStart(e.target.value);
-                setRangePreset('custom');
-              }}
-              className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2.5 py-1.5 text-xs text-[hsl(var(--foreground))] focus:outline-none"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[hsl(var(--muted-foreground))]">To:</span>
-            <input
-              type="date"
-              value={customEnd || endDateStr}
-              onChange={(e) => {
-                setCustomEnd(e.target.value);
-                setRangePreset('custom');
-              }}
-              className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2.5 py-1.5 text-xs text-[hsl(var(--foreground))] focus:outline-none"
-            />
-          </div>
-          <button
-            onClick={() => {
-              setRangePreset('custom');
+      {/* Filters: date range and subject */}
+      <section aria-label="Analytics filters" className="card animate-rise p-3 [animation-delay:80ms] sm:p-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Date Range Selector */}
+          <SegmentedControl
+            value={showCustomPicker ? 'custom' : rangePreset}
+            onChange={(preset) => {
+              setRangePreset(preset);
               setShowCustomPicker(false);
             }}
-            className="rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-semibold px-3 py-1.5 border border-emerald-500/30 transition-colors"
+            options={RANGE_OPTIONS}
+            layoutId="analytics-range"
+            ariaLabel="Date range"
+            className={RANGE_SEGMENT_LAYOUT}
+          />
+
+          <button
+            type="button"
+            onClick={() => setShowCustomPicker(!showCustomPicker)}
+            aria-pressed={customActive}
+            aria-expanded={showCustomPicker}
+            aria-controls="analytics-custom-range"
+            className={cn('btn btn-sm', customActive ? 'btn-ink' : 'btn-outline')}
+            title="Custom date range"
           >
-            Apply Range
+            <CalendarIcon className="h-4 w-4" aria-hidden="true" />
+            <span>Custom</span>
           </button>
-        </motion.div>
-      )}
+
+          {/* Subject Filter */}
+          <select
+            aria-label="Filter entire analytics by subject"
+            value={selectedSubjectId}
+            onChange={(e) => setSelectedSubjectId(e.target.value)}
+            className="field field-sm min-w-0 flex-1 basis-40 sm:w-auto sm:max-w-64 sm:flex-none sm:basis-auto lg:ml-auto"
+          >
+            <option value="all">All Subjects</option>
+            {subjects.map((s) => (
+              <option key={s.id} value={s.id}>
+                {getSubjectDisplayName(s)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Custom Date Range Picker Accordion */}
+        {showCustomPicker && (
+          <motion.div
+            id="analytics-custom-range"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.45, ease: EASE }}
+            className="overflow-hidden"
+          >
+            <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-line px-1 pb-1 pt-4">
+              <div className="min-w-0 flex-1 basis-40 sm:max-w-52">
+                <label htmlFor="analytics-range-from" className="field-label">
+                  From
+                </label>
+                <input
+                  id="analytics-range-from"
+                  type="date"
+                  value={customStart || startDateStr}
+                  onChange={(e) => {
+                    setCustomStart(e.target.value);
+                    setRangePreset('custom');
+                  }}
+                  className="field field-sm num"
+                />
+              </div>
+              <div className="min-w-0 flex-1 basis-40 sm:max-w-52">
+                <label htmlFor="analytics-range-to" className="field-label">
+                  To
+                </label>
+                <input
+                  id="analytics-range-to"
+                  type="date"
+                  value={customEnd || endDateStr}
+                  onChange={(e) => {
+                    setCustomEnd(e.target.value);
+                    setRangePreset('custom');
+                  }}
+                  className="field field-sm num"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setRangePreset('custom');
+                  setShowCustomPicker(false);
+                }}
+                className="btn btn-primary btn-sm"
+              >
+                Apply Range
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </section>
 
       {/* ------------------------------------------------------------------ */}
       {/* Section B: KPI Summary Cards */}
@@ -378,56 +381,79 @@ export default function AnalyticsPage() {
       {/* ------------------------------------------------------------------ */}
       {/* Section C: GitHub-Style Multi-Year Contribution Heatmap */}
       {/* ------------------------------------------------------------------ */}
-      <ContributionHeatmap
-        dailyLogs={dailyLogs}
-        subjects={subjects}
-        studyBlocks={studyBlocks}
-        dailyGoalHours={settings.dailyStudyGoalHours || 6}
-        onSelectDate={handleSelectDate}
-        selectedDate={selectedDate}
-      />
-
-      {/* ------------------------------------------------------------------ */}
-      {/* Section D & E: Study Trends & Subject Completion */}
-      {/* ------------------------------------------------------------------ */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        <StudyHoursChart
+      <Reveal className="min-w-0">
+        <ContributionHeatmap
           dailyLogs={dailyLogs}
-          startDateStr={startDateStr}
-          endDateStr={endDateStr}
+          subjects={subjects}
+          studyBlocks={studyBlocks}
+          dailyGoalHours={settings.dailyStudyGoalHours || 6}
+          onSelectDate={handleSelectDate}
+          selectedDate={selectedDate}
         />
+      </Reveal>
 
-        <SubjectCompletionChart summaries={subjectSummaries} />
+      {/* ------------------------------------------------------------------ */}
+      {/* Section D: Study Trend & Consistency */}
+      {/* ------------------------------------------------------------------ */}
+      <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-6">
+        <Reveal className="min-w-0 lg:col-span-7">
+          <StudyHoursChart
+            dailyLogs={dailyLogs}
+            startDateStr={startDateStr}
+            endDateStr={endDateStr}
+          />
+        </Reveal>
+
+        <Reveal className="min-w-0 lg:col-span-5" delay={0.08}>
+          <StudyConsistencyCard stats={streakStats} dailyLogs={dailyLogs} />
+        </Reveal>
       </div>
 
       {/* ------------------------------------------------------------------ */}
-      {/* Section F: Additional Study Intelligence */}
+      {/* Section E: Subject Completion & Time Allocation */}
       {/* ------------------------------------------------------------------ */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-        <StudyConsistencyCard stats={streakStats} dailyLogs={dailyLogs} />
-        <SubjectTimeAllocation summaries={subjectSummaries} />
-        <RevisionAnalytics
-          summaries={subjectSummaries}
-          totalRevisionsCount={revisionsDone || streakStats.totalActiveDays}
-        />
+      <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-6">
+        <Reveal className="min-w-0 lg:col-span-7">
+          <SubjectCompletionChart summaries={subjectSummaries} />
+        </Reveal>
+
+        <Reveal className="min-w-0 lg:col-span-5" delay={0.08}>
+          <SubjectTimeAllocation summaries={subjectSummaries} />
+        </Reveal>
       </div>
 
-      {/* Daily Activity Stacked Chart */}
-      <DailyActivityChart
-        dailyLogs={dailyLogs}
-        startDateStr={startDateStr}
-        endDateStr={endDateStr}
-      />
+      {/* ------------------------------------------------------------------ */}
+      {/* Section F: Daily Activity & Revision Intelligence */}
+      {/* ------------------------------------------------------------------ */}
+      <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-6">
+        {/* Daily Activity Stacked Chart */}
+        <Reveal className="min-w-0 lg:col-span-7">
+          <DailyActivityChart
+            dailyLogs={dailyLogs}
+            startDateStr={startDateStr}
+            endDateStr={endDateStr}
+          />
+        </Reveal>
+
+        <Reveal className="min-w-0 lg:col-span-5" delay={0.08}>
+          <RevisionAnalytics
+            summaries={subjectSummaries}
+            totalRevisionsCount={revisionsDone || streakStats.totalActiveDays}
+          />
+        </Reveal>
+      </div>
 
       {/* ------------------------------------------------------------------ */}
       {/* Section G: Detailed Daily History Table */}
       {/* ------------------------------------------------------------------ */}
-      <AnalyticsHistoryTable
-        dailyLogs={dailyLogs}
-        subjects={subjects}
-        studyBlocks={studyBlocks}
-        onSelectDate={handleSelectDate}
-      />
+      <Reveal className="min-w-0">
+        <AnalyticsHistoryTable
+          dailyLogs={dailyLogs}
+          subjects={subjects}
+          studyBlocks={studyBlocks}
+          onSelectDate={handleSelectDate}
+        />
+      </Reveal>
 
       {/* ------------------------------------------------------------------ */}
       {/* Clickable Daily Drill-Down Modal */}

@@ -1,20 +1,30 @@
 'use client';
 
 import { useMemo } from 'react';
-import { motion } from 'framer-motion';
 import {
   BarChart,
   Bar,
+  BarStack,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend,
 } from 'recharts';
-import { Activity } from 'lucide-react';
 import { format, parseISO, eachDayOfInterval } from 'date-fns';
 import type { DailyLog } from '@/types';
+import { CHART_COLORS } from '@/lib/utils';
+import { SectionHeading } from '@/components/ui/section-heading';
+import {
+  AXIS_TICK,
+  BAR_CURSOR,
+  BAR_RADIUS,
+  GRID_PROPS,
+  ChartEmpty,
+  ChartLegend,
+  ChartTooltip,
+  ChartTooltipRow,
+} from '@/components/analytics/analytics-ui';
 
 interface DailyActivityChartProps {
   dailyLogs: DailyLog[];
@@ -22,21 +32,29 @@ interface DailyActivityChartProps {
   endDateStr: string;
 }
 
-function CustomActivityTooltip({ active, payload, label }: any) {
+/** Stack order, bottom to top. */
+const SERIES = [
+  { key: 'Topics', color: CHART_COLORS.plum },
+  { key: 'Tasks', color: CHART_COLORS.rose },
+  { key: 'Revisions', color: CHART_COLORS.gold },
+] as const;
+
+const LEGEND_ITEMS = SERIES.map((s) => ({ label: s.key, color: s.color }));
+
+interface ActivityTooltipProps {
+  active?: boolean;
+  payload?: Array<{ name?: string | number; value?: number | string; color?: string }>;
+  label?: string | number;
+}
+
+function CustomActivityTooltip({ active, payload, label }: ActivityTooltipProps) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]/95 backdrop-blur-md px-3.5 py-2.5 shadow-xl text-xs space-y-1.5 text-[hsl(var(--foreground))]">
-      <div className="font-semibold text-[hsl(var(--foreground))]">{label}</div>
-      {payload.map((p: any, i: number) => (
-        <div key={i} className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
-            <span className="text-[hsl(var(--muted-foreground))]">{p.name}:</span>
-          </div>
-          <span className="font-semibold text-[hsl(var(--foreground))]">{p.value}</span>
-        </div>
+    <ChartTooltip label={label}>
+      {payload.map((p, i) => (
+        <ChartTooltipRow key={i} color={p.color} name={p.name} value={p.value} />
       ))}
-    </div>
+    </ChartTooltip>
   );
 }
 
@@ -74,61 +92,49 @@ export function DailyActivityChart({
   }, [startDateStr, endDateStr, logsMap]);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.2 }}
-      className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-5 shadow-sm"
-    >
-      <div className="flex items-center gap-2 mb-4">
-        <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
-          <Activity className="h-4 w-4" />
-        </div>
-        <div>
-          <h3 className="text-sm font-semibold text-[hsl(var(--foreground))]">
-            Daily Academic Activity
-          </h3>
-          <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
-            Topics completed, tasks finished, and revisions conducted
-          </p>
-        </div>
-      </div>
+    <section className="card h-full p-5 sm:p-7" aria-labelledby="analytics-activity-title">
+      <SectionHeading
+        id="analytics-activity-title"
+        title="Daily Academic Activity"
+        description="Topics completed, tasks finished, and revisions conducted"
+      />
 
-      <div className="h-56 sm:h-64">
+      <ChartLegend items={LEGEND_ITEMS} ariaLabel="Activity types" className="mb-4" />
+
+      <div className="h-64 min-w-0 sm:h-72">
         {chartData.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-xs text-[hsl(var(--muted-foreground))]">
-            No activity records in this interval
-          </div>
+          <ChartEmpty>No activity records in this interval</ChartEmpty>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+            <BarChart data={chartData} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid {...GRID_PROPS} />
               <XAxis
                 dataKey="date"
-                tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
+                tick={AXIS_TICK}
                 axisLine={false}
                 tickLine={false}
-                minTickGap={16}
+                tickMargin={10}
+                minTickGap={24}
+                interval="preserveStartEnd"
               />
               <YAxis
                 allowDecimals={false}
-                tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
+                tick={AXIS_TICK}
                 axisLine={false}
                 tickLine={false}
+                width={36}
               />
-              <Tooltip content={<CustomActivityTooltip />} />
-              <Legend
-                wrapperStyle={{ fontSize: 11, paddingTop: 8 }}
-                iconType="circle"
-                iconSize={7}
-              />
-              <Bar dataKey="Topics" stackId="a" fill="#06b6d4" radius={[0, 0, 0, 0]} maxBarSize={32} />
-              <Bar dataKey="Tasks" stackId="a" fill="#6366f1" radius={[0, 0, 0, 0]} maxBarSize={32} />
-              <Bar dataKey="Revisions" stackId="a" fill="#f59e0b" radius={[4, 4, 0, 0]} maxBarSize={32} />
+              <Tooltip content={<CustomActivityTooltip />} cursor={BAR_CURSOR} />
+              {/* The whole stack shares one rounded top, whichever series ends it. */}
+              <BarStack stackId="a" radius={BAR_RADIUS}>
+                {SERIES.map((s) => (
+                  <Bar key={s.key} dataKey={s.key} fill={s.color} maxBarSize={32} />
+                ))}
+              </BarStack>
             </BarChart>
           </ResponsiveContainer>
         )}
       </div>
-    </motion.div>
+    </section>
   );
 }

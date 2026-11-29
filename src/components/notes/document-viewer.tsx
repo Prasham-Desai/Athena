@@ -1,23 +1,23 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
+import { createPortal } from 'react-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
   ZoomIn,
   ZoomOut,
-  Maximize2,
   ChevronLeft,
   ChevronRight,
-  RotateCcw,
-  RotateCw,
+  Undo,
+  Redo,
   Pen,
   Highlighter,
   Eraser,
   Type,
-  Square,
+  Rectangle,
   Circle,
-  Minus,
+  LineSegment,
   MoveRight,
   Download,
   FileDown,
@@ -30,10 +30,12 @@ import {
   Edit2,
   BookOpen,
   Columns2,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import type { NoteDocument, AnnotationItem, AnnotationPoint, AnnotationToolType } from '@/types';
 import { cn } from '@/lib/utils';
 import { useNotesStore } from '@/store/notes-store';
+import { Modal } from '@/components/ui/modal';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 
 interface DocumentViewerProps {
   note: NoteDocument;
@@ -62,6 +64,79 @@ const HIGHLIGHTER_COLORS = [
 
 const PEN_WIDTHS = [2, 4, 6, 8, 12];
 const HIGHLIGHTER_WIDTHS = [16, 24, 32, 40];
+
+/* ---------------------------------------------------------------------------
+   Presentational pieces of the viewer chrome. They hold no state and add no
+   behaviour: every handler is passed in from DocumentViewer.
+   --------------------------------------------------------------------------- */
+
+/** On touch screens the compact controls grow to 2.75rem, so no target is under 40px. */
+const TOUCH_TARGET = 'pointer-coarse:min-h-11 pointer-coarse:min-w-11';
+
+interface ToolButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  /** Tooltip and accessible name. */
+  label: string;
+  /** Draws the control as the selected choice (solid ink). */
+  active?: boolean;
+}
+
+/** A round toolbar control. */
+function ToolButton({ label, active = false, className, children, ...props }: ToolButtonProps) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      className={cn(
+        'btn btn-icon btn-sm shrink-0',
+        TOUCH_TARGET,
+        active ? 'btn-ink hover:transform-none' : 'btn-ghost',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A colour choice: the dot carries the colour, the ink ring marks the selection. */
+function SwatchButton({
+  name,
+  hex,
+  selected,
+  onSelect,
+}: {
+  name: string;
+  hex: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      title={name}
+      aria-label={name}
+      aria-pressed={selected}
+      className={cn('btn btn-ghost btn-icon btn-sm shrink-0', TOUCH_TARGET)}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'h-5 w-5 rounded-full border border-line-strong transition-transform duration-200',
+          selected && 'scale-110 outline outline-2 outline-offset-2 outline-ink',
+        )}
+        style={{ backgroundColor: hex }}
+      />
+    </button>
+  );
+}
+
+/** Hairline between groups of tools. */
+function ToolDivider() {
+  return <span aria-hidden="true" className="h-6 w-px shrink-0 bg-line" />;
+}
 
 export function DocumentViewer({ note, onClose, onUpdate }: DocumentViewerProps) {
   const isPdf = note.file_type === 'pdf';
@@ -1161,13 +1236,15 @@ export function DocumentViewer({ note, onClose, onUpdate }: DocumentViewerProps)
     (history[currentPage]?.future?.length || 0) > 0 ||
     (effectiveViewMode === 'double' && (history[currentPage + 1]?.future?.length || 0) > 0);
 
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[hsl(var(--background))] text-[hsl(var(--foreground))] overflow-hidden font-sans">
-      {/* ================= TOP TOOLBAR ================= */}
-      <header className="h-16 px-4 bg-[hsl(var(--card))]/95 backdrop-blur-md border-b border-[hsl(var(--border))] flex items-center justify-between z-20 shrink-0 gap-3">
-        {/* Left: Back, Title & Subtitle */}
-        <div className="flex items-center gap-3 min-w-0">
+  const viewer = (
+    <div className="fixed inset-0 z-[var(--z-modal)] flex flex-col overflow-hidden bg-paper pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] font-sans text-ink">
+      {/* ================= TOP BAR & ANNOTATION TOOLS ================= */}
+      <div className="relative z-[var(--z-sticky)] shrink-0 bg-surface-solid pt-[env(safe-area-inset-top)] shadow-sm">
+        {/* Top bar. Phones: a title row, then a status and actions row. */}
+        <header className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-line px-3 py-2 sm:flex-nowrap sm:gap-x-3 sm:px-4">
+          {/* Left: Back, Title & Subtitle */}
           <button
+            type="button"
             onClick={() => {
               // Flush pending save before closing
               if (saveTimeoutRef.current) {
@@ -1176,447 +1253,334 @@ export function DocumentViewer({ note, onClose, onUpdate }: DocumentViewerProps)
               }
               onClose();
             }}
-            className="p-2 rounded-xl bg-indigo-500/15 border border-indigo-500/35 text-indigo-400 hover:bg-indigo-500/25 hover:border-indigo-400 hover:text-indigo-300 transition-all shadow-sm shrink-0 group"
+            className="btn btn-ghost btn-icon shrink-0"
             title="Back to Notes"
+            aria-label="Back to Notes"
           >
-            <ArrowLeft className="w-5 h-5 transition-transform group-hover:-translate-x-0.5" />
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <div className="flex flex-col min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-[hsl(var(--foreground))] truncate max-w-[200px] sm:max-w-xs md:max-w-md">
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            <div className="min-w-0">
+              <h2 className="display truncate text-lg text-ink" title={note.title}>
                 {note.title}
               </h2>
-              <button
-                onClick={() => setIsRenameOpen(true)}
-                className="p-1 rounded text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] transition-colors"
-                title="Edit Title & Subtitle"
-              >
-                <Edit2 className="w-3.5 h-3.5" />
-              </button>
+              {note.subtitle && (
+                <p className="truncate text-sm text-ink-soft">{note.subtitle}</p>
+              )}
             </div>
-            {note.subtitle && (
-              <p className="text-xs text-[hsl(var(--muted-foreground))] truncate max-w-[240px] sm:max-w-sm">
-                {note.subtitle}
-              </p>
-            )}
+            <button
+              type="button"
+              onClick={() => setIsRenameOpen(true)}
+              className={cn('btn btn-ghost btn-icon btn-sm shrink-0', TOUCH_TARGET)}
+              title="Edit Title & Subtitle"
+              aria-label="Edit title and subtitle"
+            >
+              <Edit2 className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
-        </div>
 
-        {/* Center: PDF Page Navigation + View Mode Toggle */}
-        {isPdf && numPages > 0 && (
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Page navigation */}
-            <div className="flex items-center gap-1 bg-[hsl(var(--muted))] px-2 py-1 rounded-xl border border-[hsl(var(--border))]">
-              <button
-                disabled={currentPage <= 1}
-                onClick={() => {
-                  const step = effectiveViewMode === 'double' ? 2 : 1;
-                  setCurrentPage((p) => Math.max(1, p - step));
-                }}
-                className="p-1 rounded text-[hsl(var(--foreground))] hover:opacity-75 disabled:opacity-30 transition-colors"
-                title="Previous Page"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="text-xs font-medium text-[hsl(var(--foreground))] px-1 select-none min-w-[56px] text-center">
-                {effectiveViewMode === 'double' && currentPage < numPages
-                  ? `${currentPage}–${currentPage + 1} / ${numPages}`
-                  : `${currentPage} / ${numPages}`}
-              </span>
-              <button
-                disabled={
-                  effectiveViewMode === 'double'
-                    ? currentPage + 1 >= numPages
-                    : currentPage >= numPages
-                }
-                onClick={() => {
-                  const step = effectiveViewMode === 'double' ? 2 : 1;
-                  setCurrentPage((p) => Math.min(numPages, p + step));
-                }}
-                className="p-1 rounded text-[hsl(var(--foreground))] hover:opacity-75 disabled:opacity-30 transition-colors"
-                title="Next Page"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* View mode toggle (single / two-page) — only for multi-page PDFs */}
-            {numPages > 1 && (
-              <LayoutGroup id="doc-viewer-view-mode-tabs">
-                <div className="relative flex items-center bg-[hsl(var(--muted))] p-0.5 rounded-xl border border-[hsl(var(--border))]">
+          {/* Right: Save Status, Pages, Download & Export */}
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:flex-nowrap sm:gap-3">
+            {/* Autosave status */}
+            <div className="flex min-w-0 items-center gap-1.5">
+              {saveStatus === 'saved' && (
+                <span className="tag tag-sage">
+                  <CheckCheck weight="bold" aria-hidden="true" />
+                  Saved
+                </span>
+              )}
+              {saveStatus === 'saving' && (
+                <span className="tag tag-gold">
+                  <Loader2 className="animate-spin" weight="bold" aria-hidden="true" />
+                  Saving...
+                </span>
+              )}
+              {saveStatus === 'error' && (
+                <>
+                  <span className="tag tag-berry max-sm:sr-only">Not saved</span>
                   <button
-                    onClick={() => setViewMode('single')}
-                    title="Single Page View"
-                    className={cn(
-                      'relative z-10 flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition-colors duration-150',
-                      effectiveViewMode === 'single'
-                        ? 'text-white font-semibold'
-                        : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-                    )}
-                  >
-                    {effectiveViewMode === 'single' && (
-                      <motion.div
-                        layoutId="doc-view-mode-pill"
-                        className="absolute inset-0 bg-indigo-600 rounded-lg shadow-sm"
-                        transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
-                      />
-                    )}
-                    <BookOpen className="relative z-10 w-3.5 h-3.5" />
-                    <span className="relative z-10 hidden md:inline">Single</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setViewMode('double');
-                      // Ensure currentPage is odd so it pairs 1-2, 3-4, 5-6, etc.
-                      setCurrentPage((p) => (p % 2 === 0 ? Math.max(1, p - 1) : p));
-                    }}
-                    title={
-                      !isWideScreen
-                        ? 'Two-page view (automatically falls back on small screens)'
-                        : 'Two Pages Side-by-Side'
+                    type="button"
+                    onClick={() =>
+                      savePageAnnotations(currentPage, pageAnnotations[currentPage] || [])
                     }
-                    className={cn(
-                      'relative z-10 flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition-colors duration-150',
-                      effectiveViewMode === 'double'
-                        ? 'text-white font-semibold'
-                        : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-                    )}
+                    className={cn('btn btn-danger-outline btn-sm', TOUCH_TARGET)}
+                    title="Annotations were not saved. Retry"
                   >
-                    {effectiveViewMode === 'double' && (
-                      <motion.div
-                        layoutId="doc-view-mode-pill"
-                        className="absolute inset-0 bg-indigo-600 rounded-lg shadow-sm"
-                        transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
-                      />
-                    )}
-                    <Columns2 className="relative z-10 w-3.5 h-3.5" />
-                    <span className="relative z-10 hidden md:inline">Two Pages</span>
+                    <AlertCircle className="h-4 w-4" weight="fill" aria-hidden="true" />
+                    Retry
                   </button>
-                </div>
-              </LayoutGroup>
-            )}
-          </div>
-        )}
+                </>
+              )}
+            </div>
 
-        {/* Right: Zoom, Save Status, Download & Export */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Zoom controls */}
-          <div className="hidden sm:flex items-center gap-1 bg-[hsl(var(--muted))] p-1 rounded-xl border border-[hsl(var(--border))]">
-            <button
-              onClick={() => setZoomScale((s) => Math.max(0.5, +(s - 0.15).toFixed(2)))}
-              className="p-1.5 rounded-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--card))] transition-colors"
-              title="Zoom Out"
-            >
-              <ZoomOut className="w-4 h-4" />
-            </button>
-            <span className="text-xs font-mono font-medium text-[hsl(var(--foreground))] w-11 text-center select-none">
-              {Math.round(zoomScale * 100)}%
-            </span>
-            <button
-              onClick={() => setZoomScale((s) => Math.min(2.5, +(s + 0.15).toFixed(2)))}
-              className="p-1.5 rounded-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--card))] transition-colors"
-              title="Zoom In"
-            >
-              <ZoomIn className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setZoomScale(1.0)}
-              className="p-1.5 rounded-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--card))] transition-colors"
-              title="Reset Zoom"
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Autosave Status Pill */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-[hsl(var(--muted))] border border-[hsl(var(--border))]">
-            {saveStatus === 'saved' && (
-              <>
-                <CheckCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span className="text-emerald-600 dark:text-emerald-400 hidden md:inline">Saved</span>
-              </>
-            )}
-            {saveStatus === 'saving' && (
-              <>
-                <Loader2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 animate-spin" />
-                <span className="text-amber-600 dark:text-amber-400 hidden md:inline">Saving...</span>
-              </>
-            )}
-            {saveStatus === 'error' && (
-              <>
-                <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              {/* Pages panel toggle */}
+              {isPdf && numPages > 1 && (
                 <button
-                  onClick={() =>
-                    savePageAnnotations(currentPage, pageAnnotations[currentPage] || [])
-                  }
-                  className="text-rose-600 dark:text-rose-400 hover:underline hidden md:inline"
+                  type="button"
+                  onClick={() => setIsSidebarOpen((v) => !v)}
+                  aria-expanded={isSidebarOpen}
+                  aria-controls="doc-viewer-pages"
+                  className={cn(
+                    'btn btn-icon btn-sm',
+                    TOUCH_TARGET,
+                    isSidebarOpen ? 'btn-ink' : 'btn-outline'
+                  )}
+                  title="Pages"
+                  aria-label="Pages"
                 >
-                  Retry
+                  <Layers
+                    className="h-4 w-4"
+                    weight={isSidebarOpen ? 'fill' : 'regular'}
+                    aria-hidden="true"
+                  />
                 </button>
+              )}
+
+              {/* Download Original File */}
+              <a
+                href={`/api/notes/${note.id}/file?download=true`}
+                download={note.file_name}
+                className={cn('btn btn-outline btn-icon btn-sm', TOUCH_TARGET)}
+                title="Download Original File"
+                aria-label="Download original file"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+              </a>
+
+              {/* Export Annotated Document */}
+              <button
+                type="button"
+                onClick={handleExportAnnotated}
+                disabled={isExporting}
+                className={cn('btn btn-primary btn-sm', TOUCH_TARGET)}
+                title="Export Annotated Page"
+              >
+                {isExporting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <FileDown className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>Export</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Annotation tools. Touch screens scroll this row sideways inside itself;
+            with a mouse it wraps instead, so no tool is ever out of reach. */}
+        <div
+          role="group"
+          aria-label="Annotation tools"
+          className="flex select-none items-stretch border-b border-line"
+        >
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 overflow-x-auto px-3 py-1.5 scrollbar-none pointer-coarse:flex-nowrap sm:px-4">
+            {/* GROUP A: Drawing tools */}
+            <div className="flex shrink-0 items-center gap-0.5">
+              <ToolButton
+                label="Pen"
+                active={activeTool === 'pen'}
+                aria-pressed={activeTool === 'pen'}
+                onClick={() => setActiveTool('pen')}
+              >
+                <Pen
+                  className="h-4 w-4"
+                  weight={activeTool === 'pen' ? 'fill' : 'regular'}
+                  aria-hidden="true"
+                />
+              </ToolButton>
+
+              <ToolButton
+                label="Highlighter"
+                active={activeTool === 'highlighter'}
+                aria-pressed={activeTool === 'highlighter'}
+                onClick={() => setActiveTool('highlighter')}
+              >
+                <Highlighter
+                  className="h-4 w-4"
+                  weight={activeTool === 'highlighter' ? 'fill' : 'regular'}
+                  aria-hidden="true"
+                />
+              </ToolButton>
+
+              <ToolButton
+                label="Eraser"
+                active={activeTool === 'eraser'}
+                aria-pressed={activeTool === 'eraser'}
+                onClick={() => setActiveTool('eraser')}
+              >
+                <Eraser
+                  className="h-4 w-4"
+                  weight={activeTool === 'eraser' ? 'fill' : 'regular'}
+                  aria-hidden="true"
+                />
+              </ToolButton>
+            </div>
+
+            <ToolDivider />
+
+            {/* GROUP B: Shapes & text */}
+            <div className="flex shrink-0 items-center gap-0.5">
+              {[
+                { tool: 'text' as const, Icon: Type, label: 'Text' },
+                { tool: 'rect' as const, Icon: Rectangle, label: 'Rectangle' },
+                { tool: 'circle' as const, Icon: Circle, label: 'Circle' },
+                { tool: 'line' as const, Icon: LineSegment, label: 'Line' },
+                { tool: 'arrow' as const, Icon: MoveRight, label: 'Arrow' },
+              ].map(({ tool, Icon, label }) => (
+                <ToolButton
+                  key={tool}
+                  label={label}
+                  active={activeTool === tool}
+                  aria-pressed={activeTool === tool}
+                  onClick={() => setActiveTool(tool)}
+                >
+                  <Icon
+                    className="h-4 w-4"
+                    weight={activeTool === tool ? 'bold' : 'regular'}
+                    aria-hidden="true"
+                  />
+                </ToolButton>
+              ))}
+            </div>
+
+            <ToolDivider />
+
+            {/* GROUP C: Color palette + thickness — context-sensitive */}
+            {activeTool === 'highlighter' ? (
+              <>
+                <div
+                  role="group"
+                  aria-label="Highlighter colour"
+                  className="flex min-w-0 flex-wrap items-center pointer-coarse:shrink-0 pointer-coarse:flex-nowrap"
+                >
+                  {HIGHLIGHTER_COLORS.map((c) => (
+                    <SwatchButton
+                      key={c.name}
+                      name={c.name}
+                      hex={c.hex}
+                      selected={highlighterColor === c.hex}
+                      onSelect={() => setHighlighterColor(c.hex)}
+                    />
+                  ))}
+                </div>
+                <ToolDivider />
+                <div
+                  role="group"
+                  aria-label="Highlighter width"
+                  className="flex shrink-0 items-center gap-0.5"
+                >
+                  {HIGHLIGHTER_WIDTHS.map((w) => (
+                    <ToolButton
+                      key={w}
+                      label={`Highlighter width ${w}`}
+                      active={highlighterWidth === w}
+                      aria-pressed={highlighterWidth === w}
+                      onClick={() => setHighlighterWidth(w)}
+                      className="num"
+                    >
+                      {w}
+                    </ToolButton>
+                  ))}
+                </div>
               </>
+            ) : activeTool !== 'eraser' ? (
+              <>
+                <div
+                  role="group"
+                  aria-label="Colour"
+                  className="flex min-w-0 flex-wrap items-center pointer-coarse:shrink-0 pointer-coarse:flex-nowrap"
+                >
+                  {PALETTE_COLORS.map((c) => (
+                    <SwatchButton
+                      key={c.name}
+                      name={c.name}
+                      hex={c.hex}
+                      selected={selectedColor === c.hex}
+                      onSelect={() => setSelectedColor(c.hex)}
+                    />
+                  ))}
+                </div>
+                <ToolDivider />
+                <div
+                  role="group"
+                  aria-label="Stroke width"
+                  className="flex shrink-0 items-center gap-0.5"
+                >
+                  {PEN_WIDTHS.map((w) => (
+                    <ToolButton
+                      key={w}
+                      label={`Stroke width ${w}`}
+                      active={penWidth === w}
+                      aria-pressed={penWidth === w}
+                      onClick={() => setPenWidth(w)}
+                      className="num"
+                    >
+                      {w}
+                    </ToolButton>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <span className="shrink-0 whitespace-nowrap px-1 text-sm text-ink-soft">
+                Tap a stroke to erase
+              </span>
             )}
+
+            <ToolDivider />
+
+            {/* GROUP D: Clear the page */}
+            <ToolButton
+              label="Clear Current Page"
+              onClick={handleClearPage}
+              className="text-berry-ink hover:bg-berry-soft hover:text-berry-ink"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </ToolButton>
           </div>
 
-          {/* Download Original File */}
-          <a
-            href={`/api/notes/${note.id}/file?download=true`}
-            download={note.file_name}
-            className="p-2 rounded-xl text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] border border-[hsl(var(--border))] transition-colors"
-            title="Download Original File"
-          >
-            <Download className="w-4 h-4" />
-          </a>
-
-          {/* Export Annotated Document */}
-          <button
-            onClick={handleExportAnnotated}
-            disabled={isExporting}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/20 transition-all disabled:opacity-50"
-            title="Export Annotated Page"
-          >
-            {isExporting ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <FileDown className="w-3.5 h-3.5" />
-            )}
-            <span className="hidden sm:inline">Export</span>
-          </button>
-        </div>
-      </header>
-
-      {/* ================= SECONDARY ANNOTATION TOOLBAR ================= */}
-      <div className="px-3 bg-[hsl(var(--card))] border-b border-[hsl(var(--border))] flex items-center gap-2 overflow-x-auto select-none z-10 shrink-0 min-h-[52px] py-1.5">
-
-        {/* GROUP A: Drawing tools */}
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            onClick={() => setActiveTool('pen')}
-            className={cn(
-              'p-2 rounded-xl flex items-center gap-1 text-xs font-medium transition-all',
-              activeTool === 'pen'
-                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30'
-                : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]'
-            )}
-            title="Pen"
-          >
-            <Pen className="w-3.5 h-3.5" />
-            <span className="hidden md:inline text-[11px]">Pen</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTool('highlighter')}
-            className={cn(
-              'p-2 rounded-xl flex items-center gap-1 text-xs font-medium transition-all',
-              activeTool === 'highlighter'
-                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30'
-                : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]'
-            )}
-            title="Highlighter"
-          >
-            <Highlighter className="w-3.5 h-3.5" />
-            <span className="hidden md:inline text-[11px]">Highlight</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTool('eraser')}
-            className={cn(
-              'p-2 rounded-xl flex items-center gap-1 text-xs font-medium transition-all',
-              activeTool === 'eraser'
-                ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))] border border-[hsl(var(--ring))]'
-                : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]'
-            )}
-            title="Eraser"
-          >
-            <Eraser className="w-3.5 h-3.5" />
-            <span className="hidden md:inline text-[11px]">Erase</span>
-          </button>
-        </div>
-
-        {/* Separator */}
-        <div className="h-6 w-px bg-[hsl(var(--border))] shrink-0" />
-
-        {/* GROUP B: Shapes & text */}
-        <div className="flex items-center gap-1 shrink-0">
-          {[
-            { tool: 'text' as const, icon: <Type className="w-3.5 h-3.5" />, label: 'Text' },
-            { tool: 'rect' as const, icon: <Square className="w-3.5 h-3.5" />, label: 'Rect' },
-            { tool: 'circle' as const, icon: <Circle className="w-3.5 h-3.5" />, label: 'Circle' },
-            { tool: 'line' as const, icon: <Minus className="w-3.5 h-3.5" />, label: 'Line' },
-            { tool: 'arrow' as const, icon: <MoveRight className="w-3.5 h-3.5" />, label: 'Arrow' },
-          ].map(({ tool, icon, label }) => (
-            <button
-              key={tool}
-              onClick={() => setActiveTool(tool)}
-              className={cn(
-                'p-2 rounded-xl transition-all',
-                activeTool === tool
-                  ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30'
-                  : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]'
-              )}
-              title={label}
-            >
-              {icon}
-            </button>
-          ))}
-        </div>
-
-        {/* Separator */}
-        <div className="h-6 w-px bg-[hsl(var(--border))] shrink-0" />
-
-        {/* GROUP C: Color palette + thickness — context-sensitive */}
-        <div className="flex items-center gap-2 shrink-0">
-          {activeTool === 'highlighter' ? (
-            <>
-              {HIGHLIGHTER_COLORS.map((c) => (
-                <button
-                  key={c.name}
-                  onClick={() => setHighlighterColor(c.hex)}
-                  className={cn(
-                    'w-5 h-5 rounded-full transition-transform',
-                    highlighterColor === c.hex
-                      ? 'scale-125 ring-2 ring-indigo-500 ring-offset-1 ring-offset-[hsl(var(--card))]'
-                      : 'hover:scale-110 opacity-80'
-                  )}
-                  style={{ backgroundColor: c.hex }}
-                  title={c.name}
-                />
-              ))}
-              <div className="h-4 w-px bg-[hsl(var(--border))]" />
-              <div className="flex items-center gap-0.5">
-                {HIGHLIGHTER_WIDTHS.map((w) => (
-                  <button
-                    key={w}
-                    onClick={() => setHighlighterWidth(w)}
-                    className={cn(
-                      'px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors',
-                      highlighterWidth === w
-                        ? 'bg-indigo-600 text-white font-bold'
-                        : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-                    )}
-                  >
-                    {w}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : activeTool !== 'eraser' ? (
-            <>
-              {/* Current color swatch */}
-              <div
-                className="w-5 h-5 rounded-full border-2 border-[hsl(var(--border))] shrink-0"
-                style={{ backgroundColor: selectedColor }}
-                title={`Current color: ${selectedColor}`}
-              />
-              {PALETTE_COLORS.map((c) => (
-                <button
-                  key={c.name}
-                  onClick={() => setSelectedColor(c.hex)}
-                  className={cn(
-                    'w-4 h-4 rounded-full border border-[hsl(var(--border))] transition-transform',
-                    selectedColor === c.hex
-                      ? 'scale-125 ring-2 ring-indigo-500 ring-offset-1 ring-offset-[hsl(var(--card))]'
-                      : 'hover:scale-110 opacity-70 hover:opacity-100'
-                  )}
-                  style={{ backgroundColor: c.hex }}
-                  title={c.name}
-                />
-              ))}
-              <div className="h-4 w-px bg-[hsl(var(--border))]" />
-              <div className="flex items-center gap-0.5">
-                {PEN_WIDTHS.map((w) => (
-                  <button
-                    key={w}
-                    onClick={() => setPenWidth(w)}
-                    className={cn(
-                      'px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors',
-                      penWidth === w
-                        ? 'bg-indigo-600 text-white font-bold'
-                        : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-                    )}
-                  >
-                    {w}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <span className="text-[11px] text-[hsl(var(--muted-foreground))] italic">Tap a stroke to erase</span>
-          )}
-        </div>
-
-        {/* Spacer pushes edit actions to the right */}
-        <div className="flex-1 min-w-3" />
-
-        {/* GROUP D: Edit actions */}
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            onClick={handleUndo}
-            disabled={!canUndo}
-            className="p-2 rounded-xl text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] disabled:opacity-25 transition-colors"
-            title="Undo"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={handleRedo}
-            disabled={!canRedo}
-            className="p-2 rounded-xl text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] disabled:opacity-25 transition-colors"
-            title="Redo"
-          >
-            <RotateCw className="w-3.5 h-3.5" />
-          </button>
-
-          <div className="h-5 w-px bg-[hsl(var(--border))] shrink-0" />
-
-          <button
-            onClick={handleClearPage}
-            className="p-2 rounded-xl text-rose-500/80 hover:text-rose-600 hover:bg-rose-500/10 transition-colors"
-            title="Clear Current Page"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-
-          {isPdf && numPages > 1 && (
-            <button
-              onClick={() => setIsSidebarOpen((v) => !v)}
-              className={cn(
-                'p-2 rounded-xl transition-colors',
-                isSidebarOpen
-                  ? 'bg-indigo-600/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30'
-                  : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]'
-              )}
-              title="Page Thumbnails"
-            >
-              <Layers className="w-3.5 h-3.5" />
-            </button>
-          )}
+          {/* Undo / redo stay pinned beside the scrolling tools */}
+          <div className="flex shrink-0 items-center gap-0.5 border-l border-line px-2 sm:px-3">
+            <ToolButton label="Undo" onClick={handleUndo} disabled={!canUndo}>
+              <Undo className="h-4 w-4" aria-hidden="true" />
+            </ToolButton>
+            <ToolButton label="Redo" onClick={handleRedo} disabled={!canRedo}>
+              <Redo className="h-4 w-4" aria-hidden="true" />
+            </ToolButton>
+          </div>
         </div>
       </div>
 
-      {/* ================= MAIN WORKSPACE & SIDE PANEL ================= */}
-      <div className="flex-1 relative flex overflow-hidden bg-slate-200/70 dark:bg-slate-950">
+      {/* ================= MAIN WORKSPACE & PAGES PANEL ================= */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden bg-well">
         {/* Document Canvas Container */}
         <div
           ref={containerRef}
-          className="flex-1 overflow-auto p-4 sm:p-8 relative"
+          className="relative min-w-0 flex-1 overflow-auto overscroll-contain p-3 sm:p-6"
         >
           {isLoadingDoc && (
-            <div className="flex flex-col items-center gap-3 text-slate-400 min-h-full justify-center flex">
-              <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
-              <p className="text-sm font-medium">Loading document...</p>
+            <div
+              role="status"
+              className="flex min-h-full flex-col items-center justify-center gap-3 text-center"
+            >
+              <Loader2 className="h-8 w-8 animate-spin text-rose" aria-hidden="true" />
+              <p className="text-sm font-semibold text-ink-soft">Loading document...</p>
             </div>
           )}
 
           {docLoadError && (
-            <div className="flex items-center justify-center min-h-full">
-              <div className="p-6 max-w-md bg-rose-500/10 border border-rose-500/30 rounded-2xl text-center">
-                <AlertCircle className="w-10 h-10 text-rose-400 mx-auto mb-3" />
-                <h3 className="text-base font-semibold text-rose-200 mb-1">Failed to open document</h3>
-                <p className="text-xs text-rose-300 mb-4">{docLoadError}</p>
+            <div className="flex min-h-full items-center justify-center">
+              <div role="alert" className="card w-full max-w-md p-6 text-center sm:p-8">
+                <span className="orb tone-berry">
+                  <AlertCircle weight="fill" aria-hidden="true" />
+                </span>
+                <h3 className="display mt-4 text-xl text-ink">Failed to open document</h3>
+                <p className="mt-2 text-sm text-ink-soft wrap-anywhere">{docLoadError}</p>
                 <button
+                  type="button"
                   onClick={() => window.location.reload()}
-                  className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-semibold"
+                  className="btn btn-outline mt-5"
                 >
                   Reload Athena
                 </button>
@@ -1624,18 +1588,21 @@ export function DocumentViewer({ note, onClose, onUpdate }: DocumentViewerProps)
             </div>
           )}
 
-          {/* Canvas Wrapper — single page or two-page side by side */}
+          {/* Canvas Wrapper — single page or two-page side by side.
+              Shrink-to-fit with auto margins: centred while it fits, and it
+              starts at the left edge once zoomed wider than the viewport, so
+              every part of the page stays reachable by scrolling. */}
           <div
             className={cn(
-              'flex items-start justify-center gap-4',
+              'mx-auto flex w-max items-start gap-4',
               (isLoadingDoc || docLoadError) && 'hidden'
             )}
             style={{
               cursor: activeTool === 'text' ? 'text' : 'crosshair',
             }}
           >
-            {/* Page 1 (Current Page) */}
-            <div className="relative shadow-2xl rounded-lg overflow-hidden bg-white select-none shrink-0">
+            {/* Page 1 (Current Page). The sheet is white in both themes: it backs the document itself. */}
+            <div className="relative shrink-0 select-none overflow-hidden rounded-sm bg-on-brand shadow-xl">
               <canvas ref={docCanvasRef} className="block pointer-events-none" />
               <canvas
                 ref={drawCanvasRef}
@@ -1649,7 +1616,7 @@ export function DocumentViewer({ note, onClose, onUpdate }: DocumentViewerProps)
 
             {/* Page 2 — rendered in double-page mode when a second page exists */}
             {effectiveViewMode === 'double' && isPdf && currentPage < numPages && (
-              <div className="relative shadow-2xl rounded-lg overflow-hidden bg-white select-none shrink-0 border-l border-slate-300/40">
+              <div className="relative shrink-0 select-none overflow-hidden rounded-sm bg-on-brand shadow-xl">
                 <canvas ref={docCanvas2Ref} className="block pointer-events-none" />
                 <canvas
                   ref={drawCanvas2Ref}
@@ -1664,209 +1631,322 @@ export function DocumentViewer({ note, onClose, onUpdate }: DocumentViewerProps)
           </div>
         </div>
 
-        {/* Collapsible Page Thumbnails Sidebar */}
+        {/* Collapsible Pages Panel: floats over the canvas on phones and tablets, docks beside it on desktop */}
         <AnimatePresence>
           {isSidebarOpen && isPdf && numPages > 1 && (
             <motion.aside
-              initial={{ x: 280, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: 280, opacity: 0 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="w-72 bg-[hsl(var(--card))] border-l border-[hsl(var(--border))] p-4 flex flex-col gap-3 overflow-y-auto z-30 shrink-0"
+              id="doc-viewer-pages"
+              aria-label="Pages"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 16 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="popover absolute inset-y-2 right-2 z-[var(--z-sticky)] flex w-[min(18rem,calc(100%-1rem))] flex-col overflow-hidden lg:static lg:w-72 lg:shrink-0 lg:rounded-none lg:border-y-0 lg:border-r-0 lg:shadow-none"
             >
-              <div className="flex items-center justify-between pb-2 border-b border-[hsl(var(--border))]">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
-                  Pages ({numPages})
-                </span>
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line py-2 pl-4 pr-2">
+                <h3 className="eyebrow">
+                  Pages <span className="num">({numPages})</span>
+                </h3>
                 <button
+                  type="button"
                   onClick={() => setIsSidebarOpen(false)}
-                  className="p-1 rounded text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
+                  className={cn('btn btn-ghost btn-icon btn-sm', TOUCH_TARGET)}
+                  title="Close"
+                  aria-label="Close pages"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-3 gap-2 overflow-y-auto overscroll-contain p-3">
                 {Array.from({ length: numPages }, (_, i) => i + 1).map((p) => {
                   const hasAnnotations = (pageAnnotations[p]?.length || 0) > 0;
+                  const isCurrent =
+                    currentPage === p || (effectiveViewMode === 'double' && currentPage + 1 === p);
                   return (
-                    <button
-                      key={p}
-                      onClick={() => {
-                        if (effectiveViewMode === 'double' && p % 2 === 0) {
-                          setCurrentPage(p - 1);
-                        } else {
-                          setCurrentPage(p);
+                    <li key={p}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (effectiveViewMode === 'double' && p % 2 === 0) {
+                            setCurrentPage(p - 1);
+                          } else {
+                            setCurrentPage(p);
+                          }
+                        }}
+                        aria-current={isCurrent ? 'page' : undefined}
+                        aria-label={
+                          hasAnnotations
+                            ? `Page ${p}, ${pageAnnotations[p].length} annotations`
+                            : `Page ${p}`
                         }
-                      }}
-                      className={cn(
-                        'flex flex-col items-center p-2 rounded-xl border text-center transition-all',
-                        currentPage === p ||
-                          (effectiveViewMode === 'double' && currentPage + 1 === p)
-                          ? 'border-indigo-500 bg-indigo-500/15 shadow-sm ring-1 ring-indigo-500/30'
-                          : 'border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 hover:border-[hsl(var(--ring))]'
-                      )}
-                    >
-                      <div className="w-full h-24 bg-[hsl(var(--muted))] rounded-lg flex items-center justify-center text-[hsl(var(--muted-foreground))] text-xs font-medium mb-1.5 relative overflow-hidden">
-                        Page {p}
-                        {hasAnnotations && (
-                          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-[hsl(var(--card))]" />
+                        className={cn(
+                          'flex min-h-15 w-full flex-col items-center justify-center gap-0.5 rounded-2xl border px-1 py-1.5 text-center transition-colors duration-200',
+                          isCurrent
+                            ? 'border-ink bg-ink text-paper'
+                            : 'border-line bg-surface-solid text-ink hover:border-line-strong hover:bg-well'
                         )}
-                      </div>
-                      <span className="text-xs font-medium text-[hsl(var(--foreground))]">
-                        p. {p}
+                      >
+                        <span className="figure text-xl">{p}</span>
                         {hasAnnotations && (
-                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 ml-1">
-                            ({pageAnnotations[p].length})
+                          <span
+                            className={cn(
+                              'num flex items-center gap-1 text-2xs font-bold',
+                              isCurrent ? 'text-paper' : 'text-sage-ink'
+                            )}
+                          >
+                            <Pen className="h-3 w-3" weight="fill" aria-hidden="true" />
+                            {pageAnnotations[p].length}
                           </span>
                         )}
-                      </span>
-                    </button>
+                      </button>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             </motion.aside>
           )}
         </AnimatePresence>
       </div>
 
-      {/* ================= TEXT NOTE MODAL ================= */}
-      <AnimatePresence>
-        {textModal.isOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-2xl"
+      {/* ================= PAGE NAVIGATION, VIEW MODE & ZOOM ================= */}
+      <footer className="shrink-0 select-none border-t border-line bg-surface-solid pb-safe">
+        <div className="flex flex-wrap items-center justify-center gap-1.5 px-1.5 py-1.5 sm:gap-x-3 sm:px-4">
+          {/* PDF Page Navigation */}
+          {isPdf && numPages > 0 && (
+            <div
+              role="group"
+              aria-label="Page navigation"
+              className="flex shrink-0 items-center gap-0.5 rounded-full bg-well p-0.5 sm:p-1"
             >
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <Type className="w-4 h-4 text-indigo-400" /> Add Text Note
-                </h3>
-                <button
-                  onClick={() => setTextModal((prev) => ({ ...prev, isOpen: false }))}
-                  className="text-slate-400 hover:text-white"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              <ToolButton
+                label="Previous Page"
+                disabled={currentPage <= 1}
+                onClick={() => {
+                  const step = effectiveViewMode === 'double' ? 2 : 1;
+                  setCurrentPage((p) => Math.max(1, p - step));
+                }}
+              >
+                <ChevronLeft className="h-4 w-4" weight="bold" aria-hidden="true" />
+              </ToolButton>
+              <span
+                aria-live="polite"
+                aria-atomic="true"
+                className="num min-w-14 whitespace-nowrap px-1 text-center text-sm font-semibold text-ink"
+              >
+                {effectiveViewMode === 'double' && currentPage < numPages
+                  ? `${currentPage}–${currentPage + 1} / ${numPages}`
+                  : `${currentPage} / ${numPages}`}
+              </span>
+              <ToolButton
+                label="Next Page"
+                disabled={
+                  effectiveViewMode === 'double'
+                    ? currentPage + 1 >= numPages
+                    : currentPage >= numPages
+                }
+                onClick={() => {
+                  const step = effectiveViewMode === 'double' ? 2 : 1;
+                  setCurrentPage((p) => Math.min(numPages, p + step));
+                }}
+              >
+                <ChevronRight className="h-4 w-4" weight="bold" aria-hidden="true" />
+              </ToolButton>
+            </div>
+          )}
 
-              <textarea
-                value={textContent}
-                onChange={(e) => setTextContent(e.target.value)}
-                placeholder="Type your study note here..."
-                autoFocus
-                rows={3}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-3"
-              />
+          {/* View mode toggle (single / two-page) — only for multi-page PDFs, and only
+              from 768px up: below that the viewer always shows a single page. */}
+          {isPdf && numPages > 1 && (
+            <SegmentedControl
+              value={effectiveViewMode}
+              onChange={(mode) => {
+                if (mode === 'single') {
+                  setViewMode('single');
+                } else {
+                  setViewMode('double');
+                  // Ensure currentPage is odd so it pairs 1-2, 3-4, 5-6, etc.
+                  setCurrentPage((p) => (p % 2 === 0 ? Math.max(1, p - 1) : p));
+                }
+              }}
+              options={[
+                { value: 'single', label: 'Single', icon: BookOpen },
+                { value: 'double', label: 'Two Pages', icon: Columns2 },
+              ]}
+              layoutId="doc-viewer-view-mode"
+              ariaLabel="Page layout"
+              className="hidden shrink-0 md:inline-flex"
+            />
+          )}
 
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs text-slate-400">Font Size:</span>
-                <div className="flex items-center gap-1.5">
-                  {[14, 18, 22, 28].map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => setTextSize(s)}
-                      className={cn(
-                        'px-2 py-1 rounded text-xs font-mono font-medium',
-                        textSize === s ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-400'
-                      )}
-                    >
-                      {s}px
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  onClick={() => setTextModal((prev) => ({ ...prev, isOpen: false }))}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-medium text-slate-400 hover:text-white"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleAddText}
-                  className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white"
-                >
-                  Place Text
-                </button>
-              </div>
-            </motion.div>
+          {/* Zoom controls: the percentage doubles as the reset button */}
+          <div
+            role="group"
+            aria-label="Zoom"
+            className="flex shrink-0 items-center gap-0.5 rounded-full bg-well p-0.5 sm:p-1"
+          >
+            <ToolButton
+              label="Zoom Out"
+              onClick={() => setZoomScale((s) => Math.max(0.5, +(s - 0.15).toFixed(2)))}
+            >
+              <ZoomOut className="h-4 w-4" aria-hidden="true" />
+            </ToolButton>
+            <button
+              type="button"
+              onClick={() => setZoomScale(1.0)}
+              className={cn('btn btn-ghost btn-sm num min-w-12 px-1.5 text-sm text-ink', TOUCH_TARGET)}
+              title="Reset Zoom"
+              aria-label={`Zoom ${Math.round(zoomScale * 100)}%. Reset Zoom`}
+            >
+              {Math.round(zoomScale * 100)}%
+            </button>
+            <ToolButton
+              label="Zoom In"
+              onClick={() => setZoomScale((s) => Math.min(2.5, +(s + 0.15).toFixed(2)))}
+            >
+              <ZoomIn className="h-4 w-4" aria-hidden="true" />
+            </ToolButton>
           </div>
-        )}
-      </AnimatePresence>
+        </div>
+      </footer>
+
+      {/* ================= TEXT NOTE MODAL ================= */}
+      {/* Both dialogs below keep their original dismissal rules (their buttons only):
+          the viewer's own Escape shortcut listens on the window, so a dialog that
+          closed on Escape would take the viewer down with it. */}
+      <Modal
+        open={textModal.isOpen}
+        onClose={() => setTextModal((prev) => ({ ...prev, isOpen: false }))}
+        dismissible={false}
+        size="sm"
+        eyebrow={isPdf ? `Page ${textModal.page}` : undefined}
+        title="Add Text Note"
+        footer={
+          // One row even on phones. This dialog opens on pointer-down, so the same
+          // tap's click lands on whatever slides in under the finger; side by side,
+          // the actions sit over the page bar instead of over the canvas.
+          <div className="flex w-full gap-2.5 sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setTextModal((prev) => ({ ...prev, isOpen: false }))}
+              className="btn btn-outline flex-1 sm:flex-none"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleAddText}
+              className="btn btn-primary flex-1 sm:flex-none"
+            >
+              Place Text
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-5">
+          <div>
+            <label htmlFor="doc-viewer-text-note" className="field-label">
+              Note
+            </label>
+            <textarea
+              id="doc-viewer-text-note"
+              value={textContent}
+              onChange={(e) => setTextContent(e.target.value)}
+              placeholder="Type your study note here..."
+              autoFocus
+              rows={3}
+              className="field"
+            />
+          </div>
+
+          <div
+            role="group"
+            aria-labelledby="doc-viewer-text-size"
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+          >
+            <span id="doc-viewer-text-size" className="field-label mb-0">
+              Font Size
+            </span>
+            <div className="seg">
+              {[14, 18, 22, 28].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setTextSize(s)}
+                  aria-pressed={textSize === s}
+                  className="seg-item seg-item-static num pointer-coarse:min-h-11"
+                >
+                  {s}px
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Modal>
 
       {/* ================= EDIT TITLE & SUBTITLE MODAL ================= */}
-      <AnimatePresence>
-        {isRenameOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl"
+      <Modal
+        open={isRenameOpen}
+        onClose={() => setIsRenameOpen(false)}
+        dismissible={false}
+        size="sm"
+        title="Edit Document Details"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsRenameOpen(false)}
+              className="btn btn-outline"
             >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-semibold text-white">Edit Document Details</h3>
-                <button
-                  onClick={() => setIsRenameOpen(false)}
-                  className="text-slate-400 hover:text-white"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveRename} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                    Document Title *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={renameTitle}
-                    onChange={(e) => setRenameTitle(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                    Subtitle / Topic Description
-                  </label>
-                  <input
-                    type="text"
-                    value={renameSubtitle}
-                    onChange={(e) => setRenameSubtitle(e.target.value)}
-                    placeholder="e.g. Chapter 4 Clinical Notes & Flowcharts"
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsRenameOpen(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isRenaming || !renameTitle.trim()}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50 flex items-center gap-2"
-                  >
-                    {isRenaming && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    Save Changes
-                  </button>
-                </div>
-              </form>
-            </motion.div>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="doc-viewer-rename-form"
+              disabled={isRenaming || !renameTitle.trim()}
+              className="btn btn-primary"
+            >
+              {isRenaming && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              Save Changes
+            </button>
+          </>
+        }
+      >
+        <form id="doc-viewer-rename-form" onSubmit={handleSaveRename} className="space-y-4">
+          <div>
+            <label htmlFor="doc-viewer-rename-title" className="field-label">
+              Document Title *
+            </label>
+            <input
+              id="doc-viewer-rename-title"
+              type="text"
+              required
+              value={renameTitle}
+              onChange={(e) => setRenameTitle(e.target.value)}
+              className="field"
+            />
           </div>
-        )}
-      </AnimatePresence>
+
+          <div>
+            <label htmlFor="doc-viewer-rename-subtitle" className="field-label">
+              Subtitle / Topic Description
+            </label>
+            <input
+              id="doc-viewer-rename-subtitle"
+              type="text"
+              value={renameSubtitle}
+              onChange={(e) => setRenameSubtitle(e.target.value)}
+              placeholder="e.g. Chapter 4 Clinical Notes & Flowcharts"
+              className="field"
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
+
+  // The app shell's <main> is its own stacking context, so a fixed layer rendered
+  // inside it would sit underneath the sticky header and the dock. Rendering on
+  // <body> keeps the viewer above the whole shell.
+  return typeof document === 'undefined' ? viewer : createPortal(viewer, document.body);
 }

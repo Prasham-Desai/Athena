@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
-import { motion, LayoutGroup } from 'framer-motion';
-import { Moon, Plus } from 'lucide-react';
+import { Moon, Plus, Sparkles } from '@/components/ui/icons';
 import { PageHeader } from '@/components/shared/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useStoriesStore } from '@/store/stories-store';
 import { StoryCard } from '@/components/stories/story-card';
 import { StoryModal } from '@/components/stories/story-modal';
@@ -11,34 +11,18 @@ import { StoryPlayerBar } from '@/components/stories/story-player-bar';
 import { Story } from '@/types';
 import { useHydration } from '@/hooks/use-hydration';
 import { CardGridLoader, PageLoader } from '@/components/ui/loading';
-import type { Variants } from 'framer-motion';
-
-const containerVariants: Variants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.08 },
-  },
-};
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 20 },
-  show: {
-    opacity: 1,
-    y: 0,
-    transition: { type: "spring", bounce: 0.3 },
-  },
-};
+import { UnderlineTabs } from '@/components/ui/segmented-control';
+import { Reveal } from '@/components/ui/reveal';
 
 export default function StoriesPage() {
   const hydrated = useHydration();
   const { stories, fetchStories, loadingStories } = useStoriesStore();
-  
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStory, setEditingStory] = useState<Story | null>(null);
-  
+
   const [activeTab, setActiveTab] = useState<'story' | 'imagination'>('story');
-  
+
   const [playerActive, setPlayerActive] = useState(false);
   const [playingIndex, setPlayingIndex] = useState(0);
   const [playingAudioIndex, setPlayingAudioIndex] = useState(0);
@@ -75,15 +59,18 @@ export default function StoriesPage() {
 
   if (!hydrated) return <PageLoader label="Loading stories" variant="cards" />;
 
+  // Counts for the tab labels, using the same rule as the list (untyped entries are stories).
+  const hasStories = stories.length > 0;
+  const imaginationCount = stories.filter(s => s.type === 'imagination').length;
+  const storyCount = stories.filter(s => s.type === 'story' || !s.type).length;
+
   return (
-    <motion.div
-      variants={containerVariants}
-      initial="hidden"
-      animate="show"
-      className="space-y-6 sm:space-y-8 pb-32"
-    >
-      <motion.div variants={itemVariants}>
+    <>
+      {/* Cards reveal once and are keyed by story id, so a recorder running
+          inside one is never remounted; the player bar sits outside any animation. */}
+      <div className="space-y-6 sm:space-y-8">
         <PageHeader
+          art="stories"
           title={activeTab === 'story' ? "Sleep Stories" : "Imaginations"}
           description={
             activeTab === 'story'
@@ -91,120 +78,69 @@ export default function StoriesPage() {
               : "Let your mind wander with creative visualizations and guided imaginations."
           }
         >
-          <button
-            onClick={openNewModal}
-            className="flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-xl text-sm font-semibold shadow-md shadow-indigo-500/20 hover:shadow-lg hover:-translate-y-0.5 transition-all w-full sm:w-auto shrink-0"
-          >
-            <Plus className="w-4 h-4" />
+          <button type="button" onClick={openNewModal} className="btn btn-primary">
+            <Plus className="h-4 w-4" weight="bold" aria-hidden="true" />
             {activeTab === 'story' ? 'Add Story' : 'Add Imagination'}
           </button>
         </PageHeader>
-      </motion.div>
 
-      {/* Tabs */}
-      <motion.div variants={itemVariants} className="flex justify-center">
-        <LayoutGroup id="stories-tabs">
-          <div className="relative inline-flex p-1 bg-[hsl(var(--muted))] rounded-xl border border-[hsl(var(--border))]/50">
-            <button
-              type="button"
-              onClick={() => setActiveTab('story')}
-              className={`relative z-10 px-6 py-2 rounded-lg text-sm font-medium transition-all duration-150 active:scale-95 cursor-pointer ${
-                activeTab === 'story'
-                  ? 'text-[hsl(var(--foreground))]'
-                  : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-              }`}
-            >
-              {activeTab === 'story' && (
-                <motion.div
-                  layoutId="stories-active-tab-pill"
-                  className="absolute inset-0 bg-[hsl(var(--background))] rounded-lg shadow-sm gpu-smooth"
-                  style={{ willChange: 'transform' }}
-                  transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
-                />
-              )}
-              <span className="relative z-10">Stories</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('imagination')}
-              className={`relative z-10 px-6 py-2 rounded-lg text-sm font-medium transition-all duration-150 active:scale-95 cursor-pointer ${
-                activeTab === 'imagination'
-                  ? 'text-[hsl(var(--foreground))]'
-                  : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-              }`}
-            >
-              {activeTab === 'imagination' && (
-                <motion.div
-                  layoutId="stories-active-tab-pill"
-                  className="absolute inset-0 bg-[hsl(var(--background))] rounded-lg shadow-sm gpu-smooth"
-                  style={{ willChange: 'transform' }}
-                  transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.8 }}
-                />
-              )}
-              <span className="relative z-10">Imaginations</span>
-            </button>
-          </div>
-        </LayoutGroup>
-      </motion.div>
+        {/* Tabs */}
+        <UnderlineTabs
+          value={activeTab}
+          onChange={setActiveTab}
+          layoutId="stories-active-tab"
+          ariaLabel="Story type"
+          options={[
+            { value: 'story', label: 'Stories', icon: Moon, count: hasStories ? storyCount : undefined },
+            { value: 'imagination', label: 'Imaginations', icon: Sparkles, count: hasStories ? imaginationCount : undefined },
+          ]}
+        />
 
-      {/* Stats/Info Card */}
-      <motion.div variants={itemVariants}>
-        <div className="relative overflow-hidden rounded-2xl border border-indigo-500/20 bg-gradient-to-r from-indigo-500/5 via-purple-500/5 to-pink-500/5 p-5">
-          <div className="absolute top-0 right-0 w-32 h-32 rounded-full bg-indigo-500/10 blur-3xl" />
-          <div className="relative flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-indigo-500/10 flex items-center justify-center shrink-0">
-              <Moon className="w-6 h-6 text-indigo-500" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-[hsl(var(--foreground))]">Rest Your Mind</h3>
-              <p className="text-sm text-[hsl(var(--muted-foreground))] mt-0.5">
+        {/* Stories Grid */}
+        {loadingStories && stories.length === 0 ? (
+          <CardGridLoader cards={3} className="lg:grid-cols-2 xl:grid-cols-3" />
+        ) : displayedStories.length === 0 ? (
+          <EmptyState
+            icon={Moon}
+            title={activeTab === 'story' ? 'No stories yet' : 'No imaginations yet'}
+            description={
+              activeTab === 'story'
+                ? 'Create your first sleep story by recording your own voice or uploading an audio file.'
+                : 'Create your first imagination exercise to help you relax and visualize.'
+            }
+            actionLabel={activeTab === 'story' ? 'Create Story' : 'Create Imagination'}
+            onAction={openNewModal}
+          />
+        ) : (
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {displayedStories.map((story, index) => (
+              <Reveal as="li" key={story.id} delay={Math.min(index, 5) * 0.08} className="min-w-0">
+                <StoryCard
+                  story={story}
+                  onEdit={handleEdit}
+                  onPlay={handlePlay}
+                  isActive={playerActive && playlist[playingIndex]?.id === story.id}
+                />
+              </Reveal>
+            ))}
+          </ul>
+        )}
+
+        {/* Stats/Info Card: a closing note under the shelf */}
+        <Reveal>
+          <aside className="card group flex items-start gap-4 p-5 sm:p-7" aria-labelledby="stories-rest-heading">
+            <span className="orb tone-iris" aria-hidden="true">
+              <Moon weight="fill" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="stories-rest-heading" className="display text-xl text-ink">Rest Your Mind</h2>
+              <p className="mt-1.5 max-w-3xl text-sm text-ink-soft">
                 Listening to stories can help lower your heart rate and prepare your brain for deep, restorative sleep after a long study session.
               </p>
             </div>
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Stories Grid */}
-      {loadingStories && stories.length === 0 ? (
-        <CardGridLoader cards={3} className="sm:grid-cols-2 lg:grid-cols-3" />
-      ) : displayedStories.length === 0 ? (
-        <motion.div variants={itemVariants} className="flex flex-col items-center justify-center text-center py-20">
-          <div className="w-16 h-16 rounded-2xl bg-[hsl(var(--muted))] flex items-center justify-center mb-4">
-            <Moon className="w-8 h-8 text-[hsl(var(--muted-foreground))]" />
-          </div>
-          <h3 className="text-lg font-semibold">
-            {activeTab === 'story' ? 'No stories yet' : 'No imaginations yet'}
-          </h3>
-          <p className="text-sm text-[hsl(var(--muted-foreground))] mt-1 max-w-sm">
-            {activeTab === 'story'
-              ? 'Create your first sleep story by recording your own voice or uploading an audio file.'
-              : 'Create your first imagination exercise to help you relax and visualize.'}
-          </p>
-          <button
-            onClick={openNewModal}
-            className="mt-6 px-5 py-2.5 bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
-          >
-            {activeTab === 'story' ? 'Create Story' : 'Create Imagination'}
-          </button>
-        </motion.div>
-      ) : (
-        <motion.div
-          variants={containerVariants}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
-        >
-          {displayedStories.map((story) => (
-            <motion.div key={story.id} variants={itemVariants}>
-              <StoryCard
-                story={story}
-                onEdit={handleEdit}
-                onPlay={handlePlay}
-                isActive={playerActive && playlist[playingIndex]?.id === story.id}
-              />
-            </motion.div>
-          ))}
-        </motion.div>
-      )}
+          </aside>
+        </Reveal>
+      </div>
 
       {/* Modals & Player */}
       <StoryModal
@@ -221,6 +157,6 @@ export default function StoriesPage() {
         startIndex={playingIndex}
         startAudioIndex={playingAudioIndex}
       />
-    </motion.div>
+    </>
   );
 }

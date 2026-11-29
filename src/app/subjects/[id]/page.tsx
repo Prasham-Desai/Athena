@@ -7,50 +7,42 @@ import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import {
   ArrowLeft,
   Plus,
+  Minus,
   Trash2,
   ChevronDown,
   Check,
-  CheckCircle2,
-  Circle,
   Pencil,
-  Search,
   RotateCcw,
+  Search,
   BookOpen,
-  Calculator,
-  Atom,
-  Globe,
-  Code,
-  Palette,
-  Music,
-  FlaskConical,
-  Scale,
-  Languages,
-  Brain,
-  Lightbulb,
-  GraduationCap,
-  Microscope,
-  Compass,
-  PenTool,
   Headphones,
-  SlidersHorizontal,
-  ArrowDownWideNarrow,
-  type LucideIcon,
   FileText,
-} from 'lucide-react';
+  Hourglass,
+  Layers,
+  Target,
+} from '@/components/ui/icons';
 import { useSubjectsStore } from '@/store/subjects-store';
 import { useResolvedSubject } from '@/hooks/use-resolved-subject';
-import { getSubjectDisplayName, getSubjectEnglishTitle } from '@/lib/subject-display';
+import { getSubjectDisplayName, getSubjectEnglishTitle, subjectStyle } from '@/lib/subject-display';
 import { subjectNotesHref } from '@/lib/routes';
 import { useActivityStore } from '@/store/activity-store';
 import { useAudioStore } from '@/store/audio-store';
 import { useHydration } from '@/hooks/use-hydration';
-import { ProgressRing } from '@/components/shared/progress-ring';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { EmptyState } from '@/components/shared/empty-state';
+import { SubjectSeal } from '@/components/shared/subject-glyph';
+import { SubjectBanner } from '@/components/brand/subject-art';
 import { PageLoader } from '@/components/ui/loading';
+import { Reveal } from '@/components/ui/reveal';
+import { UnderlineTabs } from '@/components/ui/segmented-control';
 import { AudioRecorder, AudioNotesList } from '@/components/shared/audio-recorder';
 import { AudioAutoplayBar } from '@/components/shared/audio-autoplay-bar';
 import { ConfirmModal } from '@/components/shared/confirm-modal';
-import { cn, STATUS_CONFIG, getToday } from '@/lib/utils';
+import { cn, STATUS_CONFIG, getToday, type Tone } from '@/lib/utils';
 import type { TopicStatus, Topic, Chapter } from '@/types';
+
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 // ---------------------------------------------------------------------------
 // Notes parser – extracts sub-sub-topics and metadata from topic.notes
@@ -89,19 +81,6 @@ function parseTopicNotes(notes: string | undefined | null): ParsedNotes {
   return { subSubTopics, metadata };
 }
 
-// ---------------------------------------------------------------------------
-// Icon map
-// ---------------------------------------------------------------------------
-const ICON_MAP: Record<string, LucideIcon> = {
-  BookOpen, Calculator, Atom, Globe, Code, Palette,
-  Music, FlaskConical, Scale, Languages, Brain, Lightbulb,
-  GraduationCap, Microscope, Compass, PenTool,
-};
-
-function getIcon(name: string): LucideIcon {
-  return ICON_MAP[name] ?? BookOpen;
-}
-
 type RevisionFilter = 'all' | 'scheduled' | 'due' | 'not-scheduled';
 
 function matchesTopicFilters(topic: Topic, chapterName: string, query: string, statusFilter: TopicStatus | 'all', importanceFilter: string, revisionFilter: RevisionFilter, today: string) {
@@ -114,6 +93,20 @@ function matchesTopicFilters(topic: Topic, chapterName: string, query: string, s
   const revisionMatches = revisionFilter === 'all' || (revisionFilter === 'scheduled' && hasRevisionSchedule) || (revisionFilter === 'due' && revisionDue) || (revisionFilter === 'not-scheduled' && !hasRevisionSchedule);
   return Boolean(searchMatches && statusMatches && importanceMatches && revisionMatches);
 }
+
+// ---------------------------------------------------------------------------
+// Shared control styles
+// ---------------------------------------------------------------------------
+
+/** A status pill that opens a menu: a tag, sized as a control. */
+const PILL_TRIGGER = 'tag min-h-9 max-w-full gap-1.5 pl-3.5 pr-2.5 text-xs transition-[filter] duration-300 hover:brightness-95 pointer-coarse:min-h-[2.6rem]';
+
+/**
+ * Menus hang from their trigger on wide screens. On phones the trigger's
+ * wrapper is not positioned, so the menu aligns to the start of the controls
+ * row instead and can never run off the side of the screen.
+ */
+const MENU_PANEL = 'popover absolute left-0 top-full z-[var(--z-popover)] mt-1.5 w-max min-w-44 max-w-[calc(100vw-3rem)] p-1.5';
 
 // ---------------------------------------------------------------------------
 // Inline Editable Text
@@ -162,8 +155,9 @@ function InlineEdit({ value, onSave, className, inputClassName }: InlineEditProp
             setEditing(false);
           }
         }}
+        aria-label="Rename"
         className={cn(
-          'bg-transparent border-b-2 border-[hsl(var(--ring))] outline-none text-sm px-0 py-0.5',
+          'block rounded-none border-b-2 border-rose bg-transparent px-0 py-0.5 text-ink outline-none',
           inputClassName
         )}
       />
@@ -172,11 +166,16 @@ function InlineEdit({ value, onSave, className, inputClassName }: InlineEditProp
 
   return (
     <button
+      type="button"
       onClick={(e) => { e.stopPropagation(); setDraft(value); setEditing(true); }}
-      className={cn('group/edit inline-flex items-start gap-1.5 text-left', className)}
+      title="Rename"
+      className={cn('group/edit inline-flex max-w-full items-start gap-1.5 text-left', className)}
     >
-      <span className={cn('break-words leading-snug', inputClassName?.includes('w-full') && 'w-full')}>{value}</span>
-      <Pencil className="w-3 h-3 text-[hsl(var(--muted-foreground))] opacity-0 group-hover/edit:opacity-100 transition-opacity shrink-0 mt-0.5" />
+      <span className="min-w-0 wrap-anywhere">{value}</span>
+      <Pencil
+        className="mt-1 h-3.5 w-3.5 shrink-0 text-ink-soft opacity-0 transition-opacity duration-300 group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100"
+        aria-hidden="true"
+      />
     </button>
   );
 }
@@ -198,34 +197,43 @@ function StatusSelect({ status, onChange }: StatusSelectProps) {
     const handler = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('pointerdown', handler);
-    return () => document.removeEventListener('pointerdown', handler);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', handler);
+      document.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="min-w-0 md:relative">
       <button
         type="button"
         onClick={() => setOpen(!open)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={cn(
-          'inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
-          config.bg, config.text
-        )}
+        className={cn(PILL_TRIGGER, `tag-${config.tone}`)}
       >
         {config.label}
-        <ChevronDown className="w-3 h-3" />
+        <ChevronDown
+          className={cn('transition-transform duration-300 ease-out', open && 'rotate-180')}
+          weight="bold"
+          aria-hidden="true"
+        />
       </button>
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -4 }}
+            initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25, ease: EASE }}
             role="menu"
             aria-label="Topic status"
-            className="absolute left-0 top-full mt-1 z-20 min-w-[140px] rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-xl overflow-hidden"
+            className={MENU_PANEL}
           >
             {(Object.keys(STATUS_CONFIG) as TopicStatus[]).map((s) => {
               const c = STATUS_CONFIG[s];
@@ -236,17 +244,11 @@ function StatusSelect({ status, onChange }: StatusSelectProps) {
                   onClick={() => { onChange(s); setOpen(false); }}
                   role="menuitemradio"
                   aria-checked={s === status}
-                  className={cn(
-                    'w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-[hsl(var(--muted))] transition-colors',
-                    s === status && 'bg-[hsl(var(--muted))]'
-                  )}
+                  className={cn('menu-item', `tone-${c.tone}`, s === status && 'bg-well')}
                 >
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: c.color }}
-                  />
-                  {c.label}
-                  {s === status && <Check className="w-3 h-3 ml-auto" />}
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-tone" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">{c.label}</span>
+                  {s === status && <Check className="h-3.5 w-3.5 shrink-0" weight="bold" aria-hidden="true" />}
                 </button>
               );
             })}
@@ -260,52 +262,61 @@ function StatusSelect({ status, onChange }: StatusSelectProps) {
 // ---------------------------------------------------------------------------
 // Importance Select dropdown
 // ---------------------------------------------------------------------------
-const IMPORTANCE_OPTIONS = [
-  { value: 'Must Know', label: 'Must Know', bg: 'bg-red-500/10', text: 'text-red-500', color: 'rgb(239, 68, 68)' },
-  { value: 'Required to Know', label: 'Required to Know', bg: 'bg-orange-500/10', text: 'text-orange-500', color: 'rgb(249, 115, 22)' },
-  { value: 'Desirable to Know', label: 'Desirable to Know', bg: 'bg-amber-500/10', text: 'text-amber-500', color: 'rgb(245, 158, 11)' },
-  { value: 'Nice to Know', label: 'Nice to Know', bg: 'bg-violet-500/10', text: 'text-violet-500', color: 'rgb(139, 92, 246)' },
-  { value: 'Not Specified', label: 'Not Specified', bg: 'bg-blue-500/10', text: 'text-blue-500', color: 'rgb(59, 130, 246)' },
+const IMPORTANCE_OPTIONS: { value: string; label: string; tone: Tone }[] = [
+  { value: 'Must Know', label: 'Must Know', tone: 'berry' },
+  { value: 'Required to Know', label: 'Required to Know', tone: 'gold' },
+  { value: 'Desirable to Know', label: 'Desirable to Know', tone: 'iris' },
+  { value: 'Nice to Know', label: 'Nice to Know', tone: 'sage' },
+  { value: 'Not Specified', label: 'Not Specified', tone: 'neutral' },
 ];
 
 function ImportanceSelect({ importance, onChange }: { importance?: string | null; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  
+
   const current = IMPORTANCE_OPTIONS.find(o => o.value === importance) || IMPORTANCE_OPTIONS[4];
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('pointerdown', handler);
-    return () => document.removeEventListener('pointerdown', handler);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', handler);
+      document.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   return (
-    <div ref={ref} className="relative inline-block">
+    <div ref={ref} className="min-w-0 md:relative">
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); setOpen(!open); }}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={cn(
-          'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold transition-all hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
-          current.bg, current.text
-        )}
+        className={cn(PILL_TRIGGER, `tag-${current.tone}`)}
       >
         {current.label}
-        <ChevronDown className="w-2.5 h-2.5" />
+        <ChevronDown
+          className={cn('transition-transform duration-300 ease-out', open && 'rotate-180')}
+          weight="bold"
+          aria-hidden="true"
+        />
       </button>
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -4 }}
+            initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25, ease: EASE }}
             role="menu"
             aria-label="Topic importance"
-            className="absolute left-0 top-full mt-1 z-20 min-w-[150px] rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-xl overflow-hidden"
+            className={MENU_PANEL}
           >
             {IMPORTANCE_OPTIONS.map((opt) => (
               <button
@@ -314,14 +325,11 @@ function ImportanceSelect({ importance, onChange }: { importance?: string | null
                 onClick={(e) => { e.stopPropagation(); onChange(opt.value); setOpen(false); }}
                 role="menuitemradio"
                 aria-checked={opt.value === current.value}
-                className={cn(
-                  'w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-[hsl(var(--muted))] transition-colors',
-                  opt.value === current.value && 'bg-[hsl(var(--muted))]'
-                )}
+                className={cn('menu-item', `tone-${opt.tone}`, opt.value === current.value && 'bg-well')}
               >
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: opt.color }} />
-                {opt.label}
-                {opt.value === current.value && <Check className="w-3 h-3 ml-auto" />}
+                <span className="h-2 w-2 shrink-0 rounded-full bg-tone" aria-hidden="true" />
+                <span className="min-w-0 flex-1">{opt.label}</span>
+                {opt.value === current.value && <Check className="h-3.5 w-3.5 shrink-0" weight="bold" aria-hidden="true" />}
               </button>
             ))}
           </motion.div>
@@ -430,215 +438,194 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true,
   const parsedNotes = parseTopicNotes(topic.notes);
 
   return (
-    <motion.div
+    <motion.li
       layout="position"
       initial={{ opacity: 0, x: -10 }}
       animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 10, height: 0, marginBottom: 0 }}
-      className={cn(
-        'group rounded-xl border px-3 sm:px-4 py-2.5 sm:py-3 hover:shadow-sm transition-all',
-        !isVisible && 'hidden',
-        isCompleted
-          ? 'bg-emerald-500/5 border-emerald-500/20'
-          : 'bg-[hsl(var(--background))] border-[hsl(var(--border))]'
-      )}
+      exit={{ opacity: 0, x: 10, height: 0, paddingTop: 0, paddingBottom: 0, overflow: 'hidden' }}
+      transition={{ duration: 0.4, ease: EASE }}
+      className={cn('min-w-0 py-4 first:border-t first:border-line', !isVisible && 'hidden')}
     >
-      <div className="flex flex-col gap-2.5">
-        {/* Row 1: Checkbox + Topic Name (Full Width) */}
-        <div className="flex items-start gap-3 w-full min-w-0">
-          {/* Completion checkbox */}
+      {/* Row 1: completion check + topic name (full width) */}
+      <div className="flex min-w-0 items-start gap-3">
+        <button
+          type="button"
+          onClick={handleToggleComplete}
+          className="check mt-0.5"
+          data-checked={isCompleted}
+          aria-label={isCompleted ? `Unmark ${topic.name} as complete` : `Mark ${topic.name} as complete`}
+          aria-pressed={isCompleted}
+          title={isCompleted ? 'Unmark completed' : 'Mark as completed'}
+        >
+          <Check weight="bold" aria-hidden="true" />
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <InlineEdit
+            value={topic.name}
+            onSave={(v) => updateTopic(subjectId, chapterId, topic.id, { name: v })}
+            className={cn('text-base font-semibold', isCompleted ? 'text-ink-soft' : 'text-ink')}
+            inputClassName="w-full text-base font-semibold"
+          />
+        </div>
+      </div>
+
+      {/* Row 2: status, importance, revision and audio controls; delete sits last */}
+      <div className="relative mt-3 flex min-w-0 flex-wrap items-center gap-2 sm:ml-10">
+        {/* Status selector */}
+        <StatusSelect status={topic.status} onChange={handleStatusChange} />
+        {/* Importance */}
+        <ImportanceSelect
+          importance={topic.importance}
+          onChange={(v) => updateTopic(subjectId, chapterId, topic.id, { importance: v })}
+        />
+        {/* Revision count */}
+        {topic.revisionCount > 0 && (
+          <span className="tag tag-gold num shrink-0" title="Times revised">
+            ×{topic.revisionCount}
+            <span className="sr-only"> revisions</span>
+          </span>
+        )}
+
+        {/* Revise button */}
+        {isCompleted && (
           <button
             type="button"
-            onClick={handleToggleComplete}
-            className="shrink-0 transition-transform hover:scale-110 mt-0.5"
-            aria-label={isCompleted ? `Unmark ${topic.name} as complete` : `Mark ${topic.name} as complete`}
-            aria-pressed={isCompleted}
-            title={isCompleted ? 'Unmark completed' : 'Mark as completed'}
+            onClick={handleRevise}
+            aria-label={`Record a revision for ${topic.name}`}
+            className="btn btn-ghost btn-icon btn-sm shrink-0 text-gold-ink hover:bg-gold-soft hover:text-gold-ink"
+            title="Mark as revised"
           >
-            {isCompleted ? (
-              <motion.div
-                initial={{ scale: 0.5 }}
-                animate={{ scale: 1 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 15 }}
-              >
-                <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-              </motion.div>
-            ) : (
-              <Circle className="w-5 h-5 text-[hsl(var(--muted-foreground))] hover:text-emerald-500 transition-colors" />
-            )}
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
           </button>
+        )}
 
-          {/* Name taking up full available space */}
-          <div className="flex-1 min-w-0">
-            <InlineEdit
-              value={topic.name}
-              onSave={(v) => updateTopic(subjectId, chapterId, topic.id, { name: v })}
-              className={cn('text-sm font-medium w-full break-words leading-snug', isCompleted && 'text-[hsl(var(--muted-foreground))]')}
-              inputClassName="w-full text-sm font-medium"
-            />
-          </div>
-        </div>
+        <AudioRecorder
+          topicId={topic.id}
+          topicName={topic.name}
+          compact={true}
+          hideList={true}
+          showList={showAudioList}
+          onToggleList={(next) => setShowAudioList(typeof next === 'boolean' ? next : !showAudioList)}
+          onPlayGlobal={onPlayGlobal ? (audioId?: string) => onPlayGlobal(topic.id, audioId) : undefined}
+        />
 
-        {/* Row 2: Action Buttons Row with paddings in between lines and buttons, delete button on the rightmost */}
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 pt-1.5 sm:pt-2 sm:pl-8">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-            <AudioRecorder
+        {/* Audio Indicator / Toggle */}
+        {hasAudio && (
+          <button
+            type="button"
+            onClick={() => setShowAudioList(!showAudioList)}
+            aria-pressed={showAudioList}
+            className={cn(
+              'btn btn-ghost btn-icon btn-sm shrink-0 text-rose-ink',
+              showAudioList && 'bg-rose-soft hover:bg-rose-soft hover:text-rose-ink'
+            )}
+            title={showAudioList ? "Hide audio notes" : `View audio notes (${audioNotes.length})`}
+            aria-label={showAudioList ? "Hide audio notes" : `View audio notes (${audioNotes.length})`}
+          >
+            <Headphones className="h-4 w-4" weight={showAudioList ? 'fill' : 'regular'} aria-hidden="true" />
+          </button>
+        )}
+
+        {/* Delete button (rightmost) */}
+        <button
+          type="button"
+          onClick={handleDelete}
+          aria-label={`Delete topic ${topic.name}`}
+          className="btn btn-ghost btn-icon btn-sm ml-auto shrink-0 hover:bg-berry-soft hover:text-berry-ink"
+          title="Delete topic"
+        >
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Audio Notes Tray (expanded full-width underneath topic header) */}
+      <AnimatePresence>
+        {showAudioList && hasAudio && (
+          <div className="min-w-0 sm:ml-10">
+            <AudioNotesList
+              key={`audio-notes-tray-${topic.id}`}
               topicId={topic.id}
               topicName={topic.name}
-              compact={true}
-              hideList={true}
-              showList={showAudioList}
-              onToggleList={(next) => setShowAudioList(typeof next === 'boolean' ? next : !showAudioList)}
               onPlayGlobal={onPlayGlobal ? (audioId?: string) => onPlayGlobal(topic.id, audioId) : undefined}
+              onClose={() => setShowAudioList(false)}
             />
-            {/* Importance */}
-            <ImportanceSelect
-              importance={topic.importance}
-              onChange={(v) => updateTopic(subjectId, chapterId, topic.id, { importance: v })}
-            />
-            {/* Revision count */}
-            {topic.revisionCount > 0 && (
-              <span className="text-[11px] font-medium text-violet-400 bg-violet-500/10 px-2 py-0.5 rounded-full shrink-0">
-                ×{topic.revisionCount}
-              </span>
-            )}
-            {/* Status selector */}
-            <StatusSelect status={topic.status} onChange={handleStatusChange} />
-
-            {/* Revise button */}
-            {isCompleted && (
-              <button
-                type="button"
-                onClick={handleRevise}
-                aria-label={`Record a revision for ${topic.name}`}
-                className="p-1.5 rounded-lg text-violet-500 hover:bg-violet-500/10 transition-colors shrink-0"
-                title="Mark as revised"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-            )}
-
-            {/* Audio Indicator / Toggle */}
-            {hasAudio && (
-              <button
-                type="button"
-                onClick={() => setShowAudioList(!showAudioList)}
-                className={cn(
-                  "p-1.5 rounded-lg transition-colors shrink-0 flex items-center justify-center cursor-pointer",
-                  showAudioList
-                    ? "text-indigo-600 bg-indigo-500/20 ring-1 ring-indigo-500/30"
-                    : "text-indigo-500 bg-indigo-500/10 hover:bg-indigo-500/20"
-                )}
-                title={showAudioList ? "Hide audio notes" : `View audio notes (${audioNotes.length})`}
-                aria-label={showAudioList ? "Hide audio notes" : `View audio notes (${audioNotes.length})`}
-              >
-                <Headphones className="w-3.5 h-3.5" />
-              </button>
-            )}
           </div>
+        )}
+      </AnimatePresence>
 
-          {/* Delete button (rightmost) */}
-          <div className="flex items-center gap-1 shrink-0 ml-auto">
-            <button
-              type="button"
-              onClick={handleDelete}
-              aria-label={`Delete topic ${topic.name}`}
-              className="p-1.5 rounded-lg hover:bg-red-500/10 text-[hsl(var(--muted-foreground))] hover:text-red-500 transition-all shrink-0"
-              title="Delete topic"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
+      {/* Subtopics (Checkpoints) */}
+      {topic.subtopics && topic.subtopics.length > 0 && (
+        <div className="mt-4 min-w-0 border-l-2 border-line pl-4 sm:ml-10">
+          <p className="eyebrow mb-2.5">Topics</p>
+          <ul className="space-y-2.5">
+            {topic.subtopics.map((sub) => {
+              const isSubCompleted = sub.status === 'completed';
+              const subImportance = IMPORTANCE_OPTIONS.find((option) => option.value === sub.importance) || IMPORTANCE_OPTIONS[4];
+              return (
+                <li key={sub.id} className="flex min-w-0 items-start gap-2.5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      useSubjectsStore.getState().setSubtopicStatus(
+                        subjectId,
+                        chapterId,
+                        topic.id,
+                        sub.id,
+                        isSubCompleted ? 'not-started' : 'completed'
+                      );
+                    }}
+                    className="check mt-0.5 h-5 w-5"
+                    data-checked={isSubCompleted}
+                    aria-pressed={isSubCompleted}
+                    aria-label={isSubCompleted ? `Unmark ${sub.name} as complete` : `Mark ${sub.name} as complete`}
+                  >
+                    <Check className="h-3 w-3" weight="bold" aria-hidden="true" />
+                  </button>
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className={cn(
+                      "min-w-0 grow basis-40 text-sm wrap-anywhere",
+                      isSubCompleted ? "text-ink-soft line-through decoration-line-strong" : "text-ink"
+                    )}>
+                      {sub.name}
+                    </span>
+                    <span className={cn('tag shrink-0', `tag-${subImportance.tone}`)}>{subImportance.label}</span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {/* Sub-sub-topics from notes */}
+      {parsedNotes.subSubTopics.length > 0 && (
+        <div className="min-w-0 sm:ml-10">
+          <div className="sub-subtopic-section">
+            {parsedNotes.subSubTopics.map((item, idx) => (
+              <div key={idx} className="sub-subtopic-item">
+                <span className="sub-subtopic-marker" />
+                <span className="sub-subtopic-name">{item}</span>
+              </div>
+            ))}
           </div>
         </div>
+      )}
 
-        {/* Audio Notes Tray (expanded full-width underneath topic header) */}
-        <AnimatePresence>
-          {showAudioList && hasAudio && (
-            <div className="sm:pl-8">
-              <AudioNotesList
-                key={`audio-notes-tray-${topic.id}`}
-                topicId={topic.id}
-                topicName={topic.name}
-                onPlayGlobal={onPlayGlobal ? (audioId?: string) => onPlayGlobal(topic.id, audioId) : undefined}
-                onClose={() => setShowAudioList(false)}
-              />
-            </div>
-          )}
-        </AnimatePresence>
-
-        {/* Subtopics (Checkpoints) */}
-        {topic.subtopics && topic.subtopics.length > 0 && (
-          <div className="sm:pl-8">
-            <div className="mt-1 pl-4 ml-2 pb-2 border-l-2 border-[hsl(var(--border))]/50">
-              <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">Topics</p>
-              <ul className="space-y-2">
-                {topic.subtopics.map((sub: any) => {
-                  const isSubCompleted = sub.status === 'completed';
-                  const subImportance = IMPORTANCE_OPTIONS.find((option) => option.value === sub.importance) || IMPORTANCE_OPTIONS[4];
-                  return (
-                    <li key={sub.id} className="flex items-start gap-2.5 group/sub">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          useSubjectsStore.getState().setSubtopicStatus(
-                            subjectId,
-                            chapterId,
-                            topic.id,
-                            sub.id,
-                            isSubCompleted ? 'not-started' : 'completed'
-                          );
-                        }}
-                        className="shrink-0 mt-0.5 transition-transform hover:scale-110"
-                      >
-                        {isSubCompleted ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                        ) : (
-                          <Circle className="w-4 h-4 text-[hsl(var(--muted-foreground))] hover:text-emerald-500 transition-colors" />
-                        )}
-                      </button>
-                      <span className={cn(
-                        "text-sm break-words leading-snug flex-1 min-w-0 mt-0.5",
-                        isSubCompleted ? "text-[hsl(var(--muted-foreground))] line-through" : "text-[hsl(var(--foreground))]"
-                      )}>
-                        {sub.name}
-                      </span>
-                      <span className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-semibold', subImportance.bg, subImportance.text)}>{subImportance.label}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+      {/* Metadata from notes (Expected Marks, Weightage, etc.) */}
+      {parsedNotes.metadata.length > 0 && (
+        <div className="min-w-0 sm:ml-10">
+          <div className="topic-metadata">
+            {parsedNotes.metadata.map((meta, idx) => (
+              <span key={idx} className="topic-meta-tag">
+                <span className="topic-meta-key">{meta.key}:</span>
+                <span className="topic-meta-value">{meta.value}</span>
+              </span>
+            ))}
           </div>
-        )}
-
-        {/* Sub-sub-topics from notes */}
-        {parsedNotes.subSubTopics.length > 0 && (
-          <div className="sm:pl-8">
-            <div className="sub-subtopic-section">
-              {parsedNotes.subSubTopics.map((item, idx) => (
-                <div key={idx} className="sub-subtopic-item">
-                  <span className="sub-subtopic-marker" />
-                  <span className="sub-subtopic-name">{item}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Metadata from notes (Expected Marks, Weightage, etc.) */}
-        {parsedNotes.metadata.length > 0 && (
-          <div className="sm:pl-8">
-            <div className="topic-metadata">
-              {parsedNotes.metadata.map((meta, idx) => (
-                <span key={idx} className="topic-meta-tag">
-                  <span className="topic-meta-key">{meta.key}:</span>
-                  <span className="topic-meta-value">{meta.value}</span>
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <ConfirmModal
         isOpen={confirmDelete}
@@ -648,7 +635,7 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true,
         message={`Are you sure you want to delete "${topic.name}"? This action cannot be undone.`}
         confirmText="Delete"
       />
-    </motion.div>
+    </motion.li>
   );
 }
 
@@ -659,6 +646,10 @@ interface ChapterAccordionProps {
   chapter: Chapter;
   subjectId: string;
   subjectColor: string;
+  /** The chapter's place in its paper, shown on the badge. */
+  number: number;
+  /** Position in the list as rendered, used to stagger the entrance. */
+  revealIndex?: number;
   defaultOpen?: boolean;
   searchQuery?: string;
   statusFilter?: TopicStatus | 'all';
@@ -669,7 +660,7 @@ interface ChapterAccordionProps {
   onPlayAll?: (playlist: any[], startIndex?: number) => void;
 }
 
-function ChapterAccordion({ chapter, subjectId, subjectColor, defaultOpen = false, searchQuery = '', statusFilter = 'all', importanceFilter = 'all', revisionFilter = 'all', hasTopicFilters = false, isVisible = true, onPlayAll }: ChapterAccordionProps) {
+function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealIndex = 0, defaultOpen = false, searchQuery = '', statusFilter = 'all', importanceFilter = 'all', revisionFilter = 'all', hasTopicFilters = false, isVisible = true, onPlayAll }: ChapterAccordionProps) {
   const [open, setOpen] = useState(defaultOpen);
   const isOpen = open;
   const [newTopicName, setNewTopicName] = useState('');
@@ -700,7 +691,7 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, defaultOpen = fals
 
   const playlist = useMemo(() => {
     if (!chapter.topics) return [];
-    
+
     const list: any[] = [];
     chapter.topics.forEach((t: Topic) => {
       const notes = audioNotes[t.id];
@@ -730,7 +721,7 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, defaultOpen = fals
 
   const [showTagPicker, setShowTagPicker] = useState(false);
   const tagRef = useRef<HTMLDivElement>(null);
-  
+
   const [showMarksPicker, setShowMarksPicker] = useState(false);
   const marksRef = useRef<HTMLDivElement>(null);
   const [draftMarks, setDraftMarks] = useState('');
@@ -744,8 +735,18 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, defaultOpen = fals
       if (tagRef.current && !tagRef.current.contains(e.target as Node)) setShowTagPicker(false);
       if (marksRef.current && !marksRef.current.contains(e.target as Node)) setShowMarksPicker(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowTagPicker(false);
+        setShowMarksPicker(false);
+      }
+    };
     document.addEventListener('pointerdown', handler);
-    return () => document.removeEventListener('pointerdown', handler);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', handler);
+      document.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   const chapterStats = useMemo(() => {
@@ -782,7 +783,7 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, defaultOpen = fals
         count: chapter.topics.length,
       });
       window.dispatchEvent(
-        new CustomEvent('add-toast', { detail: { message: `All ${chapter.topics.length} topics in "${chapter.name}" completed! 🎉`, type: 'success' } })
+        new CustomEvent('add-toast', { detail: { message: `All ${chapter.topics.length} topics in "${chapter.name}" completed!`, type: 'success' } })
       );
     }
   };
@@ -809,145 +810,191 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, defaultOpen = fals
     );
   };
 
+  const isPartlyDone = !chapterStats.allDone && chapterStats.done > 0;
+
   return (
     <motion.div
       layout="position"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10, height: 0 }}
-      className={cn('rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]', !isVisible && 'hidden')}
+      viewport={{ once: true, margin: '0px 0px -6% 0px' }}
+      transition={{
+        duration: 0.7,
+        delay: Math.min(revealIndex, 5) * 0.06,
+        ease: EASE,
+        layout: { duration: 0.4, ease: EASE },
+      }}
+      className={cn('min-w-0', !isVisible && 'hidden')}
     >
-      {/* Chapter header */}
-      <div className={cn('group flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4', chapterStats.allDone && 'bg-emerald-500/5')}>
-        <button type="button" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen} aria-controls={`chapter-content-${chapter.id}`} aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${chapter.name}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">
-          <motion.span animate={{ rotate: isOpen ? 180 : 0 }} transition={{ type: 'spring', stiffness: 300, damping: 20 }} className="flex"><ChevronDown className="h-4 w-4" /></motion.span>
-        </button>
+      <div style={subjectStyle(subjectColor)} className="card min-w-0">
+        {/* Chapter header */}
+        <div className="group/chapter flex min-w-0 flex-wrap items-center gap-x-3 gap-y-3 p-4 sm:p-5 md:flex-nowrap md:gap-x-4">
+          <span
+            aria-hidden="true"
+            className="num flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full bg-subject-soft text-xs font-bold text-subject-ink transition-transform duration-500 ease-out group-hover/chapter:-rotate-6 group-hover/chapter:scale-110"
+          >
+            {String(number).padStart(2, '0')}
+          </span>
 
-        {/* Chapter completion checkbox */}
-        <button
-          type="button"
-          onClick={handleToggleChapter}
-          className="shrink-0 transition-transform hover:scale-110"
-          aria-label={chapterStats.allDone ? `Unmark all topics in ${chapter.name}` : `Complete all topics in ${chapter.name}`}
-          title={chapterStats.allDone ? 'Uncheck all topics' : 'Mark all topics as completed'}
-        >
-          {chapterStats.allDone ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-          ) : chapterStats.done > 0 ? (
-            <div className="relative w-5 h-5">
-              <Circle className="w-5 h-5 text-emerald-500/40" />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className="text-[8px] font-bold text-emerald-500">{chapterStats.done}</span>
-              </div>
-            </div>
-          ) : (
-            <Circle className="w-5 h-5 text-[hsl(var(--muted-foreground))] hover:text-emerald-500 transition-colors" />
-          )}
-        </button>
-
-        <div className="flex-1 min-w-0 text-left">
-          <div className="flex items-center gap-2 w-full">
+          <div className="min-w-0 flex-1 text-left">
             <InlineEdit
               value={chapter.name}
               onSave={(v) => updateChapter(subjectId, chapter.id, { name: v })}
-              className="text-sm font-semibold w-full"
-              inputClassName="w-full"
+              className="display text-lg text-ink"
+              inputClassName="display w-full text-lg"
             />
+            <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-soft">
+              <span>
+                <span className="num">{chapterStats.done}/{chapterStats.total}</span> topics
+              </span>
+              {chapterStats.allDone && <span className="tag tag-sage">Complete</span>}
+            </p>
           </div>
-          <p className="mt-0.5 text-[11px] text-[hsl(var(--muted-foreground))]">
-            {chapterStats.done}/{chapterStats.total} topics · {chapterStats.percent}%
-          </p>
-        </div>
-        {/* Mini progress bar */}
-        <div className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-[hsl(var(--muted))] sm:block" aria-label={`${chapterStats.percent}% complete`}>
-          <div
-            className="h-full rounded-full transition-all duration-500"
-            style={{ width: `${chapterStats.percent}%`, backgroundColor: subjectColor }}
-          />
-        </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          {/* Play All Audio */}
-          {playlist.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onPlayAll?.(playlist)}
-              className="rounded-lg p-2 text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
-              aria-label={`Play all ${playlist.length} audio notes in ${chapter.name}`}
-              title={`Play all ${playlist.length} audio notes in this chapter`}
-            >
-              <Headphones className="w-3.5 h-3.5" />
-            </button>
-          )}
-
-          {/* Delete */}
           <button
             type="button"
-            onClick={handleDeleteChapter}
-            aria-label={`Delete ${chapter.name}`}
-            className="rounded-lg p-2 text-[hsl(var(--muted-foreground))] transition-all hover:bg-red-500/10 hover:text-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+            onClick={() => setOpen(!isOpen)}
+            aria-expanded={isOpen}
+            aria-controls={`chapter-content-${chapter.id}`}
+            aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${chapter.name}`}
+            className="btn btn-ghost btn-icon btn-sm shrink-0 self-start md:order-last md:self-center"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <motion.span
+              animate={{ rotate: isOpen ? 180 : 0 }}
+              transition={{ duration: 0.4, ease: EASE }}
+              className="flex"
+            >
+              <ChevronDown className="h-4 w-4" weight="bold" aria-hidden="true" />
+            </motion.span>
           </button>
-        </div>
-      </div>
 
-      {/* Content */}
-      <AnimatePresence initial={false}>
-        {isOpen && (
-          <motion.div
-            id={`chapter-content-${chapter.id}`}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-            className="overflow-hidden"
-          >
-            <div className="px-3 sm:px-5 pb-4 sm:pb-5 pt-3 pl-3 sm:pl-11 space-y-2">
-              {/* Topic list */}
-              <AnimatePresence mode="popLayout">
-                {chapter.topics.map((topic) => (
-                  <TopicRow
-                    key={topic.id}
-                    topic={topic}
-                    subjectId={subjectId}
-                    chapterId={chapter.id}
-                    subjectColor={subjectColor}
-                    isVisible={displayedTopics.some((displayed) => displayed.id === topic.id)}
-                    onPlayGlobal={handlePlayGlobal}
-                  />
-                ))}
-              </AnimatePresence>
+          {/* Progress and chapter actions: their own line on phones */}
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-3 md:w-auto md:shrink-0 md:flex-nowrap">
+            <div className="flex min-w-0 grow basis-32 items-center gap-3 md:w-44 md:flex-none">
+              <div
+                className="meter min-w-10 flex-1"
+                role="progressbar"
+                aria-label={`${chapterStats.percent}% complete`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={chapterStats.percent}
+              >
+                <div className="meter-fill meter-fill-subject animate-grow" style={{ width: `${chapterStats.percent}%` }} />
+              </div>
+              <span className="figure w-12 shrink-0 text-right text-lg text-ink">
+                {chapterStats.percent}
+                <span className="ml-px text-xs text-ink-soft">%</span>
+              </span>
+            </div>
 
+            <div className="flex shrink-0 items-center gap-1">
+              {/* Chapter completion checkbox */}
+              <button
+                type="button"
+                onClick={handleToggleChapter}
+                className={cn('check mx-1.5', isPartlyDone && 'border-sage text-sage')}
+                data-checked={chapterStats.allDone}
+                aria-label={chapterStats.allDone ? `Unmark all topics in ${chapter.name}` : `Complete all topics in ${chapter.name}`}
+                title={chapterStats.allDone ? 'Uncheck all topics' : 'Mark all topics as completed'}
+              >
+                {isPartlyDone ? (
+                  <Minus weight="bold" aria-hidden="true" />
+                ) : (
+                  <Check weight="bold" aria-hidden="true" />
+                )}
+              </button>
 
-              {displayedTopics.length === 0 && !searchQuery && !hasTopicFilters && (
-                <p className="text-xs text-[hsl(var(--muted-foreground))] text-center py-4">
-                  No topics yet. Add one below.
-                </p>
+              {/* Play All Audio */}
+              {playlist.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onPlayAll?.(playlist)}
+                  className="btn btn-ghost btn-icon btn-sm text-rose-ink"
+                  aria-label={`Play all ${playlist.length} audio notes in ${chapter.name}`}
+                  title={`Play all ${playlist.length} audio notes in this chapter`}
+                >
+                  <Headphones className="h-4 w-4" aria-hidden="true" />
+                </button>
               )}
 
-              {/* Add topic form */}
-              <form onSubmit={handleAddTopic} className="flex items-center gap-2 pt-2">
-                <input
-                  type="text"
-                  value={newTopicName}
-                  onChange={(e) => setNewTopicName(e.target.value)}
-                  placeholder="Add a topic…"
-                  className="flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--ring))] transition"
-                />
-                <button
-                  type="submit"
-                  disabled={!newTopicName.trim()}
-                  className="p-2 rounded-xl text-white transition disabled:opacity-40"
-                  style={{ backgroundColor: subjectColor }}
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </form>
+              {/* Delete */}
+              <button
+                type="button"
+                onClick={handleDeleteChapter}
+                aria-label={`Delete ${chapter.name}`}
+                title="Delete chapter"
+                className="btn btn-ghost btn-icon btn-sm hover:bg-berry-soft hover:text-berry-ink"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </div>
+
+        {/* Content */}
+        <AnimatePresence initial={false}>
+          {isOpen && (
+            <motion.div
+              id={`chapter-content-${chapter.id}`}
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }}
+              exit={{ height: 0, opacity: 0, overflow: 'hidden' }}
+              transition={{ duration: 0.45, ease: EASE }}
+              className="overflow-hidden"
+            >
+              <div className="px-4 pb-5 sm:px-5">
+                {/* From tablet width the topics hang from a rule under the chapter number */}
+                <div className="min-w-0 md:ml-4 md:border-l-2 md:border-line md:pl-6">
+                  {/* Topic list */}
+                  <ul className="ledger">
+                    <AnimatePresence mode="popLayout">
+                      {chapter.topics.map((topic) => (
+                        <TopicRow
+                          key={topic.id}
+                          topic={topic}
+                          subjectId={subjectId}
+                          chapterId={chapter.id}
+                          subjectColor={subjectColor}
+                          isVisible={displayedTopics.some((displayed) => displayed.id === topic.id)}
+                          onPlayGlobal={handlePlayGlobal}
+                        />
+                      ))}
+                    </AnimatePresence>
+                  </ul>
+
+                  {displayedTopics.length === 0 && !searchQuery && !hasTopicFilters && (
+                    <p className="border-t border-line py-5 text-center text-sm text-ink-soft">
+                      No topics yet. Add one below.
+                    </p>
+                  )}
+
+                  {/* Add topic form */}
+                  <form onSubmit={handleAddTopic} className="flex min-w-0 items-center gap-2.5 border-t border-line pt-4">
+                    <input
+                      type="text"
+                      value={newTopicName}
+                      onChange={(e) => setNewTopicName(e.target.value)}
+                      placeholder="Add a topic…"
+                      aria-label={`Add a topic to ${chapter.name}`}
+                      className="field min-w-0 flex-1"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!newTopicName.trim()}
+                      aria-label="Add topic"
+                      title="Add topic"
+                      className="btn btn-outline btn-icon shrink-0"
+                    >
+                      <Plus className="h-4 w-4" weight="bold" aria-hidden="true" />
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       <ConfirmModal
         isOpen={confirmDelete}
@@ -978,7 +1025,7 @@ export default function SubjectDetailPage() {
   const [importanceFilter, setImportanceFilter] = useState('all');
   const [revisionFilter, setRevisionFilter] = useState<RevisionFilter>('all');
   const [chapterSort, setChapterSort] = useState<'custom' | 'name' | 'progress'>('custom');
-  
+
   const [activePlaylist, setActivePlaylist] = useState<any[]>([]);
   const [autoplayActive, setAutoplayActive] = useState(false);
   const [autoplayStartIndex, setAutoplayStartIndex] = useState(0);
@@ -1058,141 +1105,204 @@ export default function SubjectDetailPage() {
   // ---------- Not Found ----------
   if (!subject) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-center">
-        <h2 className="text-xl font-semibold mb-2">Subject not found</h2>
-        <p className="text-sm text-[hsl(var(--muted-foreground))] mb-6">
+      <div className="card mx-auto flex max-w-xl animate-rise flex-col items-center px-6 py-14 text-center sm:py-16">
+        <span className="orb orb-lg" aria-hidden="true">
+          <BookOpen weight="duotone" />
+        </span>
+        <h1 className="display mt-5 text-2xl text-ink">Subject not found</h1>
+        <p className="mt-2 text-sm text-ink-soft">
           This subject may have been deleted.
         </p>
-        <Link
-          href="/subjects"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-500/15 border border-indigo-500/35 text-indigo-400 hover:bg-indigo-500/25 hover:border-indigo-400 hover:text-indigo-300 transition-all shadow-sm group"
-        >
-          <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+        <Link href="/subjects" className="btn btn-outline mt-6">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Back to Subjects</span>
-
         </Link>
       </div>
     );
   }
 
-  const Icon = getIcon(subject.icon);
   const subjectYearId = subject.academicYearId || subject.academic_year_id;
+  const englishTitle = getSubjectEnglishTitle(subject);
+
+  // Chapters keep the number of their place in the paper, however the list is sorted.
+  const chapterNumbers = new Map<string, number>();
+  for (const chapter of subject.chapters) {
+    if ((chapter.paper || 'Paper 1') === currentPaper) chapterNumbers.set(chapter.id, chapterNumbers.size + 1);
+  }
+
+  const statCards = [
+    {
+      title: 'Syllabus complete',
+      value: `${overallStats.percent}%`,
+      subtitle: `${overallStats.done} of ${overallStats.total} topics`,
+      icon: Target,
+      tone: 'rose' as Tone,
+    },
+    {
+      title: 'Chapters',
+      value: overallStats.chapters,
+      subtitle: availablePapers.length > 1 ? `across ${availablePapers.length} papers` : undefined,
+      icon: Layers,
+      tone: 'iris' as Tone,
+    },
+    {
+      title: 'Topics revised',
+      value: overallStats.revised,
+      subtitle: undefined,
+      icon: RotateCcw,
+      tone: 'gold' as Tone,
+    },
+    {
+      title: 'Revisions due',
+      value: overallStats.dueRevisions,
+      subtitle: `${overallStats.revisions} logged`,
+      icon: Hourglass,
+      tone: (overallStats.dueRevisions > 0 ? 'berry' : 'sage') as Tone,
+    },
+  ];
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <section className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <Link
-              href="/subjects"
-              aria-label="Back to subjects"
-              className="inline-flex h-9 items-center gap-1.5 px-3 rounded-xl bg-indigo-500/15 border border-indigo-500/35 text-indigo-400 hover:bg-indigo-500/25 hover:border-indigo-400 hover:text-indigo-300 font-semibold text-xs sm:text-sm transition-all shadow-sm hover:shadow-indigo-500/10 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
-            >
-              <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
-              <span>Back</span>
-            </Link>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `${subject.color}20`, color: subject.color }}><Icon className="h-5 w-5" /></div>
-            <div className="min-w-0">
-              <h1 className="break-words text-xl font-semibold tracking-tight sm:text-2xl [overflow-wrap:anywhere]">{getSubjectDisplayName(subject)}</h1>
-              {getSubjectEnglishTitle(subject) && <p className="mt-0.5 text-sm text-[hsl(var(--muted-foreground))] [overflow-wrap:anywhere]">{getSubjectEnglishTitle(subject)}</p>}
-              <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{overallStats.chapters} chapters · {overallStats.total} topics across this subject</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-            <Link href={subjectNotesHref(subject.id, subjectYearId)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-[hsl(var(--border))] px-3 text-xs font-medium text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"><FileText className="h-3.5 w-3.5" />Subject notes</Link>
-            <div className="flex items-center gap-3 rounded-lg bg-[hsl(var(--background))] px-3 py-2">
-              <div className="text-right"><p className="text-lg font-semibold tabular-nums">{overallStats.percent}%</p><p className="text-[10px] text-[hsl(var(--muted-foreground))]">complete</p></div>
-              <ProgressRing value={overallStats.percent} size={42} strokeWidth={4} color={subject.color} />
-            </div>
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[hsl(var(--border))] pt-3 sm:grid-cols-4">
-          <div><p className="text-sm font-semibold tabular-nums">{overallStats.done}<span className="font-normal text-[hsl(var(--muted-foreground))]">/{overallStats.total}</span></p><p className="text-[10px] text-[hsl(var(--muted-foreground))]">Topics complete</p></div>
-          <div><p className="text-sm font-semibold tabular-nums">{overallStats.chapters}</p><p className="text-[10px] text-[hsl(var(--muted-foreground))]">Chapters</p></div>
-          <div><p className="text-sm font-semibold tabular-nums">{overallStats.revised}</p><p className="text-[10px] text-[hsl(var(--muted-foreground))]">Topics revised</p></div>
-          <div><p className="text-sm font-semibold tabular-nums">{overallStats.dueRevisions}<span className="ml-1 text-[10px] font-normal text-[hsl(var(--muted-foreground))]">due</span></p><p className="text-[10px] text-[hsl(var(--muted-foreground))]">Revision queue · {overallStats.revisions} logged</p></div>
-        </div>
-      </section>
+    <div className="space-y-6 sm:space-y-8">
+      <PageHeader
+        back={{ href: '/subjects', label: 'Back to Subjects' }}
+        artSlot={<SubjectBanner name={subject.name} color={subject.color} />}
+        title={
+          <span className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+            <SubjectSeal icon={subject.icon} color={subject.color} name={subject.name} size="lg" />
+            <span className="min-w-0">{getSubjectDisplayName(subject)}</span>
+          </span>
+        }
+        description={
+          <>
+            {englishTitle && (
+              <span className="display-italic block text-xl text-ink sm:text-2xl">{englishTitle}</span>
+            )}
+            <span className={cn('block text-base', englishTitle && 'mt-2')}>
+              <span className="num">{overallStats.chapters}</span> chapters · <span className="num">{overallStats.total}</span> topics across this subject
+            </span>
+          </>
+        }
+      >
+        <Link href={subjectNotesHref(subject.id, subjectYearId)} className="btn btn-outline">
+          <FileText className="h-4 w-4" aria-hidden="true" />
+          Subject notes
+        </Link>
+      </PageHeader>
+
+      {/* Subject at a glance */}
+      <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+        {statCards.map((card, index) => (
+          <Reveal key={card.title} delay={index * 0.08} className="min-w-0">
+            <StatCard
+              title={card.title}
+              value={card.value}
+              subtitle={card.subtitle}
+              icon={card.icon}
+              tone={card.tone}
+              className="h-full max-sm:flex-col max-sm:items-stretch max-sm:gap-3"
+            />
+          </Reveal>
+        ))}
+      </div>
 
       {/* Paper Tabs */}
       {availablePapers.length > 1 && (
         <LayoutGroup id="subject-paper-tabs">
-          <div className="w-full overflow-x-auto pb-1">
-            <div role="group" aria-label="Subject papers" className="inline-flex max-w-full items-center gap-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-1 shrink-0">
-              {availablePapers.map((paper) => (
-                <button
-                  key={paper}
-                  onClick={() => setActivePaper(paper)}
-                  type="button"
-                  aria-pressed={currentPaper === paper}
-                  className={cn(
-                    'relative whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] shrink-0 cursor-pointer',
-                    currentPaper === paper
-                      ? 'text-white'
-                      : 'text-[hsl(var(--muted-foreground))] hover:text-foreground hover:bg-[hsl(var(--accent))]'
-                  )}
-                >
-                  {currentPaper === paper && (
-                    <motion.div
-                      layoutId="paperTab"
-                      className="absolute inset-0 rounded-xl gpu-smooth"
-                      style={{ backgroundColor: subject.color, willChange: "transform" }}
-                      initial={false}
-                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    />
-                  )}
-                  <span className="relative z-10">{paper}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <UnderlineTabs
+            value={currentPaper}
+            onChange={setActivePaper}
+            options={availablePapers.map((paper) => ({ value: paper, label: paper }))}
+            layoutId="paperTab"
+            ariaLabel="Subject papers"
+          />
         </LayoutGroup>
       )}
 
-      <section className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 sm:p-4" aria-label="Chapter and topic tools">
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.5fr)_repeat(4,minmax(130px,1fr))]">
-          <label className="relative block sm:col-span-2 xl:col-span-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[hsl(var(--muted-foreground))]" />
+      {/* Search, filters and sort for the chapters below */}
+      <Reveal as="section" aria-label="Chapter and topic tools" delay={0.08} className="card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="search min-w-0 grow basis-full md:basis-64">
+            <Search aria-hidden="true" />
             <span className="sr-only">Search chapters and topics</span>
-            <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={`Search ${currentPaper} chapters and topics`} className="h-10 w-full rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder={`Search ${currentPaper} chapters and topics`}
+              className="field"
+            />
           </label>
-          <label className="flex items-center gap-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3"><SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))]" /><span className="sr-only">Filter topic status</span><select aria-label="Filter topic status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as TopicStatus | 'all')} className="h-10 min-w-0 flex-1 bg-transparent text-xs outline-none"><option value="all">All statuses</option>{(Object.keys(STATUS_CONFIG) as TopicStatus[]).map((status) => <option key={status} value={status}>{STATUS_CONFIG[status].label}</option>)}</select></label>
-          <label className="flex items-center gap-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3"><span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" /><span className="sr-only">Filter topic importance</span><select aria-label="Filter topic importance" value={importanceFilter} onChange={(event) => setImportanceFilter(event.target.value)} className="h-10 min-w-0 flex-1 bg-transparent text-xs outline-none"><option value="all">All importance</option><option>Must Know</option><option>Required to Know</option><option>Desirable to Know</option><option>Nice to Know</option><option value="not-specified">Not Specified</option></select></label>
-          <label className="flex items-center gap-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3"><RotateCcw className="h-3.5 w-3.5 shrink-0 text-purple-300" /><span className="sr-only">Filter revision state</span><select aria-label="Filter revision state" value={revisionFilter} onChange={(event) => setRevisionFilter(event.target.value as RevisionFilter)} className="h-10 min-w-0 flex-1 bg-transparent text-xs outline-none"><option value="all">All revisions</option><option value="due">Due now</option><option value="scheduled">Scheduled</option><option value="not-scheduled">No schedule</option></select></label>
-          <label className="flex items-center gap-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3"><ArrowDownWideNarrow className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))]" /><span className="sr-only">Sort chapters</span><select aria-label="Sort chapters" value={chapterSort} onChange={(event) => setChapterSort(event.target.value as typeof chapterSort)} className="h-10 min-w-0 flex-1 bg-transparent text-xs outline-none"><option value="custom">Original order</option><option value="name">Name A–Z</option><option value="progress">Completion</option></select></label>
+          <select
+            aria-label="Filter topic status"
+            title="Filter topic status"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value as TopicStatus | 'all')}
+            className="field field-sm w-auto min-w-0 max-w-full grow md:grow-0"
+          >
+            <option value="all">All statuses</option>
+            {(Object.keys(STATUS_CONFIG) as TopicStatus[]).map((status) => <option key={status} value={status}>{STATUS_CONFIG[status].label}</option>)}
+          </select>
+          <select
+            aria-label="Filter topic importance"
+            title="Filter topic importance"
+            value={importanceFilter}
+            onChange={(event) => setImportanceFilter(event.target.value)}
+            className="field field-sm w-auto min-w-0 max-w-full grow md:grow-0"
+          >
+            <option value="all">All importance</option>
+            <option>Must Know</option>
+            <option>Required to Know</option>
+            <option>Desirable to Know</option>
+            <option>Nice to Know</option>
+            <option value="not-specified">Not Specified</option>
+          </select>
+          <select
+            aria-label="Filter revision state"
+            title="Filter revision state"
+            value={revisionFilter}
+            onChange={(event) => setRevisionFilter(event.target.value as RevisionFilter)}
+            className="field field-sm w-auto min-w-0 max-w-full grow md:grow-0"
+          >
+            <option value="all">All revisions</option>
+            <option value="due">Due now</option>
+            <option value="scheduled">Scheduled</option>
+            <option value="not-scheduled">No schedule</option>
+          </select>
+          <select
+            aria-label="Sort chapters"
+            title="Sort chapters"
+            value={chapterSort}
+            onChange={(event) => setChapterSort(event.target.value as typeof chapterSort)}
+            className="field field-sm w-auto min-w-0 max-w-full grow md:grow-0"
+          >
+            <option value="custom">Original order</option>
+            <option value="name">Name A–Z</option>
+            <option value="progress">Completion</option>
+          </select>
         </div>
-        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-t border-[hsl(var(--border))] pt-3 text-xs text-[hsl(var(--muted-foreground))]">
-          <span>{filteredChapters.length} chapters in {currentPaper}</span>
-          <span>{stats.done}/{stats.total} topics complete in {currentPaper} ({stats.percent}%)</span>
+        <div className="mt-4 flex flex-col justify-between gap-x-6 gap-y-1 border-t border-line pt-4 text-sm text-ink-soft sm:flex-row sm:items-center">
+          <span><span className="num">{filteredChapters.length}</span> chapters in {currentPaper}</span>
+          <span><span className="num">{stats.done}/{stats.total}</span> topics complete in {currentPaper} (<span className="num">{stats.percent}%</span>)</span>
         </div>
-      </section>
+      </Reveal>
 
       {/* Chapters list */}
-      <div className="space-y-2">
+      <div>
         <AnimatePresence mode="wait">
           <motion.div
             key={currentPaper}
-            initial={{ opacity: 0, y: 6 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-            className="space-y-2 gpu-smooth"
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.3, ease: EASE }}
+            className="flex flex-col gap-4"
           >
           {filteredChapters.length === 0 || (hasActiveFilters && matchingChapterIds.size === 0) ? (
-            <motion.div
-              key="empty"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="text-center py-12"
-            >
-              <div className="w-14 h-14 rounded-2xl bg-[hsl(var(--muted))] flex items-center justify-center mx-auto mb-3">
-                <BookOpen className="w-7 h-7 text-[hsl(var(--muted-foreground))]" />
-              </div>
-              <h3 className="font-semibold mb-1">{searchQuery || hasTopicFilters ? 'No matching chapters or topics' : `No chapters yet in ${currentPaper}`}</h3>
-              <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                {searchQuery || hasTopicFilters ? 'Try adjusting the search or clearing one of the filters.' : 'Add your first chapter to start organising topics.'}
-              </p>
-            </motion.div>
+            <EmptyState
+              icon={BookOpen}
+              title={searchQuery || hasTopicFilters ? 'No matching chapters or topics' : `No chapters yet in ${currentPaper}`}
+              description={searchQuery || hasTopicFilters ? 'Try adjusting the search or clearing one of the filters.' : 'Add your first chapter to start organising topics.'}
+            />
           ) : (
             filteredChapters.map((ch, idx) => (
               <ChapterAccordion
@@ -1200,6 +1310,8 @@ export default function SubjectDetailPage() {
                 chapter={ch}
                 subjectId={subject.id}
                 subjectColor={subject.color}
+                number={chapterNumbers.get(ch.id) ?? idx + 1}
+                revealIndex={idx}
                 defaultOpen={idx === 0 && (!hasActiveFilters || matchingChapterIds.has(ch.id))}
                 searchQuery={searchQuery}
                 statusFilter={statusFilter}
@@ -1214,6 +1326,9 @@ export default function SubjectDetailPage() {
           </motion.div>
         </AnimatePresence>
       </div>
+
+      {/* Keeps the last chapter clear of the player while it is open */}
+      {autoplayActive && <div aria-hidden="true" className="h-24 sm:h-16" />}
 
       <AudioAutoplayBar
         playlist={activePlaylist}

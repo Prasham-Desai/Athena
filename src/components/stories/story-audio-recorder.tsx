@@ -1,8 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Mic, Square, Loader2 } from 'lucide-react';
+import { Mic, Stop, Check, Loader2 } from '@/components/ui/icons';
 import { useStoriesStore } from '@/store/stories-store';
 
 interface StoryAudioRecorderProps {
@@ -13,6 +12,9 @@ interface StoryAudioRecorderProps {
 
 const MAX_DURATION = 300; // 5 minutes in seconds
 const CHECKPOINT_INTERVAL = 20; // seconds
+
+/** Resting heights (percent) of the bars in the live waveform. */
+const WAVE_BARS = [45, 80, 60, 100, 70, 40, 90, 55, 75, 35, 85, 50];
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -208,115 +210,110 @@ export function StoryAudioRecorder({ storyId, compact = true, onSuccess }: Story
   // ── Render ─────────────────────────────────────────────────
   const progressPercent = (elapsed / MAX_DURATION) * 100;
 
+  // No presence or entrance wrapper around these states: the recorder must
+  // never be remounted while the microphone is live.
   return (
-    <div className={`flex items-center ${compact ? 'mt-1' : 'mt-2'}`}>
-      <AnimatePresence mode="wait">
-        {/* ── Loading ──────────────────────────────────────── */}
-        {isLoading && (
-          <motion.div
-            key="loading"
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            className="flex items-center gap-1.5 text-[hsl(var(--muted-foreground))]"
-          >
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            <span className="text-[0.65rem]">Saving…</span>
-          </motion.div>
-        )}
+    <div className={compact ? 'mt-1' : 'mt-2'}>
+      {/* ── Loading ──────────────────────────────────────── */}
+      {isLoading && (
+        <p role="status" className="flex items-center gap-2 text-sm text-ink-soft">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+          Saving…
+        </p>
+      )}
 
-        {/* ── Idle: Mic button ─────────────────────────────── */}
-        {!isLoading && !isRecording && (
-          <motion.button
-            key="idle"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.8 }}
-            transition={{ duration: 0.15 }}
+      {/* ── Idle: Mic button ─────────────────────────────── */}
+      {!isLoading && !isRecording && (
+        <div className="well flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+          <p className="min-w-0 flex-1 basis-40 text-sm text-ink-soft">
+            Up to <span className="num font-semibold text-ink">{formatTime(MAX_DURATION)}</span> per recording.
+            Audio is saved every <span className="num">{CHECKPOINT_INTERVAL}</span> seconds as you go.
+          </p>
+          <button
+            type="button"
             onClick={startRecording}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[hsl(var(--primary))/0.1] text-[hsl(var(--primary))] hover:bg-[hsl(var(--primary))/0.15] border border-[hsl(var(--primary))/0.2] transition-colors duration-150 w-fit"
+            className="btn btn-danger-outline btn-sm shrink-0"
             title="Record Story Audio"
           >
-            <Mic className="w-4 h-4" />
-            <span className="text-xs sm:text-sm font-medium">
-              Record Audio
-            </span>
-          </motion.button>
-        )}
+            <Mic className="h-4 w-4" weight="fill" aria-hidden="true" />
+            Record Audio
+          </button>
+        </div>
+      )}
 
-        {/* ── Recording ────────────────────────────────────── */}
-        {!isLoading && isRecording && (
-          <motion.div
-            key="recording"
-            initial={{ opacity: 0, x: -8 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -8 }}
-            transition={{ duration: 0.2 }}
-            className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg
-                       bg-red-500/10 border border-red-500/20"
-          >
-            {/* Pulsing mic */}
-            <motion.div
-              animate={{ scale: [1, 1.2, 1] }}
-              transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
-            >
-              <Mic className="w-3.5 h-3.5 text-red-500" />
-            </motion.div>
-
-            {/* Waveform bars */}
-            <div className="flex items-center gap-[2px] h-4">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <motion.div
-                  key={i}
-                  className="w-[2px] rounded-full bg-red-500"
-                  animate={{
-                    height: ['4px', '14px', '6px', '12px', '4px'],
-                  }}
-                  transition={{
-                    duration: 0.8,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                    delay: i * 0.12,
-                  }}
-                />
-              ))}
-            </div>
-
-            {/* Time display: elapsed / max */}
-            <span className="text-xs sm:text-sm font-medium text-red-500 tabular-nums min-w-[5rem]">
-              {formatTime(elapsed)} / {formatTime(MAX_DURATION)}
-            </span>
-
-            {/* Mini progress bar */}
-            <div className="w-16 h-1.5 rounded-full bg-red-500/20 overflow-hidden">
-              <motion.div
-                className="h-full rounded-full bg-red-500"
-                style={{ width: `${Math.min(progressPercent, 100)}%` }}
-                transition={{ duration: 0.3 }}
-              />
+      {/* ── Recording ────────────────────────────────────── */}
+      {!isLoading && isRecording && (
+        <div className="card-jewel rounded-2xl p-4" role="group" aria-label="Recording in progress">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              {/* Pulsing mic */}
+              <span
+                className="record-pulse flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15"
+                aria-hidden="true"
+              >
+                <Mic className="h-4 w-4" weight="fill" />
+              </span>
+              <p className="eyebrow flex min-w-0 items-center gap-2 text-white/80">
+                <span className="live-dot text-white" aria-hidden="true" />
+                Recording
+              </p>
             </div>
 
             {/* Checkpoint indicator */}
             {checkpointCount > 0 && (
-              <span className="text-[9px] font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded" title={`${checkpointCount} checkpoint(s) saved`}>
-                ✓{checkpointCount}
+              <span className="tag num bg-white/15 text-white" title={`${checkpointCount} checkpoint(s) saved`}>
+                <Check weight="bold" aria-hidden="true" />
+                {checkpointCount} saved
               </span>
             )}
+          </div>
 
-            {/* Stop button */}
-            <button
-              onClick={stopAndSave}
-              className="flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-md ml-1
-                         bg-red-500 text-white hover:bg-red-600 transition-colors shadow-sm"
-              title="End recording & save"
-            >
-              <Square className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="currentColor" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+            {/* Time display: elapsed / max */}
+            <p className="num min-w-0 text-sm text-white/80">
+              <span className="figure text-3xl text-white">{formatTime(elapsed)}</span>
+              <span className="ml-1.5">/ {formatTime(MAX_DURATION)}</span>
+            </p>
+
+            {/* Waveform bars */}
+            <div className="flex h-8 shrink-0 items-end gap-1" aria-hidden="true">
+              {WAVE_BARS.map((height, i) => (
+                <span
+                  key={i}
+                  className="audio-wave-bar block w-1 rounded-full bg-white/80"
+                  style={{ height: `${height}%`, animationDelay: `${i * 0.09}s` }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Progress towards the recording limit */}
+          <div
+            role="progressbar"
+            aria-label="Recording time used"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(Math.min(progressPercent, 100))}
+            className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/20"
+          >
+            <div
+              className="h-full rounded-full bg-white transition-[width] duration-300 ease-out"
+              style={{ width: `${Math.min(progressPercent, 100)}%` }}
+            />
+          </div>
+
+          {/* Stop button */}
+          <button
+            type="button"
+            onClick={stopAndSave}
+            className="btn btn-white btn-block mt-4"
+            title="End recording & save"
+          >
+            <Stop className="h-4 w-4" weight="fill" aria-hidden="true" />
+            Stop &amp; save
+          </button>
+        </div>
+      )}
     </div>
   );
 }

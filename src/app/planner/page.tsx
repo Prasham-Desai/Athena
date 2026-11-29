@@ -3,6 +3,7 @@
 import { useState, useMemo, useCallback, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import confetti from 'canvas-confetti';
+import { format } from 'date-fns';
 
 import { usePlannerStore } from '@/store/planner-store';
 import { useSubjectsStore } from '@/store/subjects-store';
@@ -12,6 +13,7 @@ import { useTimerStore, type ActiveTimerTarget } from '@/store/timer-store';
 import { useHydration } from '@/hooks/use-hydration';
 import { useToday } from '@/hooks/use-today';
 import { calculateDayStudyMetrics } from '@/lib/study-analytics';
+import { STATUS_CONFIG } from '@/lib/utils';
 
 import { FocusTimerCard } from '@/components/planner/timer/focus-timer-card';
 import { StudyLogsSection } from '@/components/planner/sections/study-logs-section';
@@ -24,7 +26,10 @@ import { EditTaskModal } from '@/components/planner/modals/edit-task-modal';
 import { EditStudyLogModal } from '@/components/planner/modals/edit-study-log-modal';
 import { TimerConflictModal } from '@/components/planner/modals/timer-conflict-modal';
 import { ConfirmModal } from '@/components/shared/confirm-modal';
+import { PageHeader } from '@/components/shared/page-header';
 import { PageLoader } from '@/components/ui/loading';
+import { Reveal } from '@/components/ui/reveal';
+import { Plus, Clock } from '@/components/ui/icons';
 
 import type { Task, StudyBlock } from '@/types';
 
@@ -110,10 +115,10 @@ function DayflowContent() {
         await addActivity({
           type: 'task-completed',
           description: `Completed "${task.title}"`,
-          color: '#22c55e',
+          color: STATUS_CONFIG.completed.color,
         });
         window.dispatchEvent(
-          new CustomEvent('toast', { detail: { message: `Completed "${task.title}"! 🎉`, type: 'success' } })
+          new CustomEvent('toast', { detail: { message: `Completed "${task.title}"!`, type: 'success' } })
         );
       } else {
         window.dispatchEvent(
@@ -209,29 +214,12 @@ function DayflowContent() {
     return <PageLoader label="Loading your planner" />;
   }
 
-  return (
-    <div className="space-y-6 pb-12 max-w-7xl mx-auto">
-      {/* Dashboard Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[hsl(var(--foreground))]">
-            Daily Planner
-          </h1>
-          <p className="text-xs sm:text-sm text-[hsl(var(--muted-foreground))] mt-0.5">
-            Single-page focus timer, study logs, daily metrics, and task management
-          </p>
-        </div>
-      </div>
+  const todayDate = new Date(`${today}T00:00:00`);
 
-      {/* 1. FOCUS TIMER (Prominently displayed near top) */}
-      <FocusTimerCard
-        date={today}
-        todayActualMinutes={metrics.actualStudyMinutes}
-        isLoading={dailyLogsLoading}
-        onOpenAddHours={() => setShowLogModal(true)}
-      />
-
-      {/* 2. STUDY BLOCKS / STUDY LOGS SECTION */}
+  // STUDY BLOCKS / STUDY LOGS SECTION. It closes the page, except when the visit
+  // asks for a date (`?date=`): then that day's logs open the page instead.
+  const studyLogs = (
+    <Reveal key="study-logs" delay={0.08} className="min-w-0">
       <StudyLogsSection
         studyBlocks={studyBlocks}
         tasks={tasks}
@@ -251,32 +239,73 @@ function DayflowContent() {
         }}
         onStartFocus={handleStartFocus}
       />
+    </Reveal>
+  );
 
-      {/* 3. DAILY SUMMARY CARDS */}
-      <DailySummarySection
-        isLoading={tasksLoading || dailyLogsLoading || studyBlocksLoading}
-        completedTasksCount={metrics.completedTasksCount}
-        totalTasksTodayCount={metrics.totalTasksTodayCount}
-        pendingTasksCount={metrics.pendingTasksCount}
-        studyLogsCount={metrics.studyLogsCount}
-        manualLogMinutes={metrics.rawManualMinutes}
-        actualStudyMinutes={metrics.actualStudyMinutes}
-        overlappingMinutes={metrics.overlappingMinutes}
-      />
+  return (
+    <div className="space-y-6 sm:space-y-8">
+      <PageHeader
+        art="planner"
+        eyebrow={<time dateTime={today}>{format(todayDate, 'EEEE')} · {format(todayDate, 'd MMMM')}</time>}
+        title="Daily Planner"
+        description="Single-page focus timer, study logs, daily metrics, and task management"
+      >
+        <button type="button" onClick={() => setShowAddTaskModal(true)} className="btn btn-primary">
+          <Plus className="h-4 w-4" weight="bold" aria-hidden="true" />
+          Add Task
+        </button>
+        <button type="button" onClick={() => setShowLogModal(true)} className="btn btn-outline">
+          <Clock className="h-4 w-4" aria-hidden="true" />
+          Log Study Time
+        </button>
+      </PageHeader>
 
-      {/* 4. TASKS SECTION */}
-      <div id="tasks">
-        <TasksSection
-          tasks={tasks}
-          isLoading={tasksLoading}
-          todayStr={today}
-          onOpenAddTaskModal={() => setShowAddTaskModal(true)}
-          onToggleTask={handleToggleTask}
-          onEditTask={(task) => setEditingTask(task)}
-          onDeleteTask={(id) => setConfirmDelete({ type: 'task', id })}
-          onStartFocus={handleStartFocus}
-        />
+      {initialDateStr ? studyLogs : null}
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* TASKS SECTION (the `#tasks` anchor used by /planner#tasks) */}
+        <Reveal id="tasks" className="min-w-0 lg:col-span-7">
+          <TasksSection
+            tasks={tasks}
+            isLoading={tasksLoading}
+            todayStr={today}
+            subjects={subjects}
+            studyBlocks={studyBlocks}
+            onOpenAddTaskModal={() => setShowAddTaskModal(true)}
+            onToggleTask={handleToggleTask}
+            onEditTask={(task) => setEditingTask(task)}
+            onDeleteTask={(id) => setConfirmDelete({ type: 'task', id })}
+            onStartFocus={handleStartFocus}
+          />
+        </Reveal>
+
+        {/* Timer and summary: first on phones, side by side on tablets, the right column on desktop */}
+        <div className="order-first grid min-w-0 content-start gap-6 md:grid-cols-2 lg:order-none lg:col-span-5 lg:grid-cols-1">
+          {/* FOCUS TIMER (never wrapped in a reveal: it is live) */}
+          <FocusTimerCard
+            date={today}
+            todayActualMinutes={metrics.actualStudyMinutes}
+            isLoading={dailyLogsLoading}
+            onOpenAddHours={() => setShowLogModal(true)}
+          />
+
+          {/* DAILY SUMMARY */}
+          <Reveal delay={0.08} className="min-w-0">
+            <DailySummarySection
+              isLoading={tasksLoading || dailyLogsLoading || studyBlocksLoading}
+              completedTasksCount={metrics.completedTasksCount}
+              totalTasksTodayCount={metrics.totalTasksTodayCount}
+              pendingTasksCount={metrics.pendingTasksCount}
+              studyLogsCount={metrics.studyLogsCount}
+              manualLogMinutes={metrics.rawManualMinutes}
+              actualStudyMinutes={metrics.actualStudyMinutes}
+              overlappingMinutes={metrics.overlappingMinutes}
+            />
+          </Reveal>
+        </div>
       </div>
+
+      {initialDateStr ? null : studyLogs}
 
       {/* Modal: Add Task */}
       <AddTaskModal
@@ -355,17 +384,7 @@ function DayflowContent() {
 
 export default function PlannerPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="space-y-6 animate-pulse max-w-7xl mx-auto">
-          <div className="h-12 w-64 rounded-2xl bg-[hsl(var(--muted))]" />
-          <div className="h-64 w-full rounded-3xl bg-[hsl(var(--muted))]" />
-          <div className="h-48 w-full rounded-3xl bg-[hsl(var(--muted))]" />
-          <div className="h-28 w-full rounded-2xl bg-[hsl(var(--muted))]" />
-          <div className="h-64 w-full rounded-3xl bg-[hsl(var(--muted))]" />
-        </div>
-      }
-    >
+    <Suspense fallback={<PageLoader label="Loading your planner" />}>
       <DayflowContent />
     </Suspense>
   );

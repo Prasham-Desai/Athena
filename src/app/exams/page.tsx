@@ -1,25 +1,73 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, GraduationCap, Calendar, Trash2, CheckCircle2, Clock, BookOpen, AlertCircle, Edit2 } from 'lucide-react';
+import {
+  Plus,
+  Calendar,
+  Trash2,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Edit2,
+  Check,
+  Hourglass,
+  Exam as ExamIcon,
+} from '@/components/ui/icons';
 import { format } from 'date-fns';
 
 import { useExamsStore } from '@/store/exams-store';
 import { useSubjectsStore } from '@/store/subjects-store';
 import { PageHeader } from '@/components/shared/page-header';
-import { getRelativeDate, cn } from '@/lib/utils';
-import type { ExamType, ExamSubject } from '@/types';
+import { EmptyState } from '@/components/shared/empty-state';
+import { SubjectSeal } from '@/components/shared/subject-glyph';
+import { Modal } from '@/components/ui/modal';
+import { Reveal } from '@/components/ui/reveal';
+import { SectionHeading } from '@/components/ui/section-heading';
+import { cn, getToday } from '@/lib/utils';
+import type { Exam, ExamType, ExamSubject } from '@/types';
 import { SectionLoader } from '@/components/ui/loading';
 import { getSubjectDisplayName } from '@/lib/subject-display';
+
+const DAY_MS = 1000 * 60 * 60 * 24;
+
+/** Whole days from today to a YYYY-MM-DD date; negative once the date has passed. */
+function daysUntil(date: string): number {
+  return Math.round((new Date(date).getTime() - new Date(getToday()).getTime()) / DAY_MS);
+}
+
+function countdownLabel(days: number): string {
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  if (days === -1) return 'Yesterday';
+  return days > 0 ? `In ${days} days` : `${Math.abs(days)} days ago`;
+}
+
+/** The exam's day on a quiet tile: month over a serif day number. */
+function DateTile({ date, muted = false }: { date: string; muted?: boolean }) {
+  if (!date) {
+    return (
+      <div aria-hidden="true" className="flex h-18 w-18 shrink-0 items-center justify-center rounded-2xl bg-well text-ink-soft">
+        <Calendar className="h-6 w-6" weight="duotone" />
+      </div>
+    );
+  }
+
+  const day = new Date(date);
+  return (
+    <div aria-hidden="true" className="flex h-18 w-18 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-well text-center">
+      <span className={cn('eyebrow', !muted && 'text-gold-ink')}>{format(day, 'MMM')}</span>
+      <span className={cn('figure text-3xl', muted ? 'text-ink-soft' : 'text-ink')}>{format(day, 'd')}</span>
+    </div>
+  );
+}
 
 export default function ExamsPage() {
   const { exams, fetchExams, addExam, updateExam, deleteExam, isLoading } = useExamsStore();
   const subjects = useSubjectsStore((s) => s.subjects);
-  
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingExamId, setEditingExamId] = useState<string | null>(null);
-  
+
   const [title, setTitle] = useState('');
   const [type, setType] = useState<ExamType>('test');
   const [date, setDate] = useState('');
@@ -67,13 +115,13 @@ export default function ExamsPage() {
   };
 
   const handleSubjectDateChange = (id: string, newDate: string) => {
-    setSelectedSubjects(prev => 
+    setSelectedSubjects(prev =>
       prev.map(s => s.id === id ? { ...s, date: newDate } : s)
     );
   };
 
   const handleSubjectDescriptionChange = (id: string, newDesc: string) => {
-    setSelectedSubjects(prev => 
+    setSelectedSubjects(prev =>
       prev.map(s => s.id === id ? { ...s, description: newDesc } : s)
     );
   };
@@ -118,348 +166,384 @@ export default function ExamsPage() {
   const upcomingExams = useMemo(() => exams.filter(e => !e.completed).sort((a, b) => a.date > b.date ? 1 : -1), [exams]);
   const pastExams = useMemo(() => exams.filter(e => e.completed).sort((a, b) => a.date < b.date ? 1 : -1), [exams]);
 
-  const renderTable = (examList: typeof exams, isPast: boolean) => (
-    <div className="grid grid-cols-1 gap-6">
-      {examList.length === 0 ? (
-        <div className="p-8 text-center bg-[hsl(var(--card))] rounded-2xl border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]">
-          No {isPast ? 'past' : 'upcoming'} exams found.
-        </div>
-      ) : (
-        examList.map((exam) => (
-          <div key={exam.id} className="group flex flex-col bg-[hsl(var(--card))] rounded-2xl border border-[hsl(var(--border))] shadow-sm overflow-hidden transition-all hover:border-indigo-500/30 hover:shadow-md">
-            {/* Header Row */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:px-6 bg-[hsl(var(--muted))]/10 border-b border-[hsl(var(--border))]">
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center gap-3">
-                  {isPast ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
-                  ) : (
-                    <Clock className="w-5 h-5 text-indigo-500 shrink-0" />
-                  )}
-                  <h3 className="text-xl font-bold text-[hsl(var(--foreground))]">{exam.title}</h3>
-                  <span className={cn(
-                    "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest",
-                    exam.type === 'exam' 
-                      ? "bg-purple-500/10 text-purple-600 dark:text-purple-400" 
-                      : "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                  )}>
-                    {exam.type}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-[hsl(var(--muted-foreground))] sm:pl-8">
-                  <Calendar className="w-4 h-4" />
-                  <span className="font-medium">{exam.date ? format(new Date(exam.date), 'MMMM d, yyyy') : 'No date set'}</span>
-                  {!isPast && exam.date && (
-                    <>
-                      <span>•</span>
-                      <span className="text-indigo-600 dark:text-indigo-400 font-medium">{getRelativeDate(exam.date)}</span>
-                    </>
-                  )}
-                </div>
-              </div>
-              
-              <div className="flex items-center gap-2 self-end sm:self-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                <button
-                  onClick={() => openModal(exam.id)}
-                  className="p-2 text-[hsl(var(--muted-foreground))] hover:text-indigo-500 hover:bg-indigo-500/10 rounded-xl transition-colors bg-[hsl(var(--background))]"
-                  title="Edit Exam"
-                >
-                  <Edit2 className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => deleteExam(exam.id)}
-                  className="p-2 text-[hsl(var(--muted-foreground))] hover:text-red-500 hover:bg-red-500/10 rounded-xl transition-colors bg-[hsl(var(--background))]"
-                  title="Delete Exam"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+  // The nearest dated exam still ahead is the page's jewel; the rest follow as cards.
+  const featuredExam = upcomingExams.find((exam) => exam.date && daysUntil(exam.date) >= 0);
+  const featuredDays = featuredExam ? daysUntil(featuredExam.date) : 0;
+  const otherUpcoming = featuredExam ? upcomingExams.filter((exam) => exam.id !== featuredExam.id) : upcomingExams;
 
-            {/* Details Area */}
-            <div className="flex flex-col gap-6 p-5 sm:px-6">
-              <div className="space-y-3">
-                <h4 className="text-sm font-semibold text-[hsl(var(--muted-foreground))] flex items-center gap-2 uppercase tracking-wider">
-                  <BookOpen className="w-4 h-4" />
-                  Syllabus Subjects
-                </h4>
-                {(!exam.subjects || exam.subjects.length === 0) ? (
-                  <p className="text-sm italic text-[hsl(var(--muted-foreground))]">No subjects selected</p>
-                ) : (
-                  <>
-                    {/* Mobile Cards for small screens */}
-                    <div className="sm:hidden space-y-2.5">
-                      {exam.subjects.map(s => {
-                        const subjectData = subjects.find(sub => sub.id === s.id);
-                        if (!subjectData) return null;
-                        return (
-                          <div key={s.id} className="p-3 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span 
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold"
-                                style={{ 
-                                  backgroundColor: subjectData.details?.secondaryGlow || `${subjectData.color}15`, 
-                                  borderColor: `${subjectData.color}30`,
-                                  color: subjectData.details?.textAccent || subjectData.color,
-                                }}
-                              >
-                                {getSubjectDisplayName(subjectData)}
-                              </span>
-                              <span className="text-xs font-medium text-[hsl(var(--foreground))]">
-                                {s.date ? format(new Date(s.date), 'MMM d, yyyy') : <span className="text-[hsl(var(--muted-foreground))] italic text-[11px]">Tentative</span>}
-                              </span>
-                            </div>
-                            {s.description && (
-                              <p className="text-xs text-[hsl(var(--muted-foreground))] whitespace-pre-wrap pl-1">
-                                {s.description}
-                              </p>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Tablet and Desktop Table */}
-                    <div className="hidden sm:block overflow-x-auto rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
-                      <table className="w-full min-w-[480px] text-left text-sm">
-                        <thead className="bg-[hsl(var(--muted))]/30">
-                          <tr>
-                            <th className="px-4 py-3 font-semibold text-[hsl(var(--muted-foreground))] w-48">Subject</th>
-                            <th className="px-4 py-3 font-semibold text-[hsl(var(--muted-foreground))] w-32">Date</th>
-                            <th className="px-4 py-3 font-semibold text-[hsl(var(--muted-foreground))]">Description</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[hsl(var(--border))]/50">
-                          {exam.subjects.map(s => {
-                            const subjectData = subjects.find(sub => sub.id === s.id);
-                            if (!subjectData) return null;
-                            return (
-                              <tr key={s.id} className="hover:bg-[hsl(var(--muted))]/10 transition-colors">
-                                <td className="px-4 py-3 align-top">
-                                  <div 
-                                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold"
-                                    style={{ 
-                                      backgroundColor: subjectData.details?.secondaryGlow || `${subjectData.color}15`, 
-                                      borderColor: `${subjectData.color}30`,
-                                      color: subjectData.details?.textAccent || subjectData.color,
-                                    }}
-                                  >
-                                    <span>{getSubjectDisplayName(subjectData)}</span>
-                                  </div>
-                                </td>
-                                <td className="px-4 py-3 align-top font-medium text-[hsl(var(--foreground))]">
-                                  {s.date ? format(new Date(s.date), 'MMM d, yyyy') : <span className="text-[hsl(var(--muted-foreground))] italic">Tentative</span>}
-                                </td>
-                                <td className="px-4 py-3 align-top text-[hsl(var(--foreground))] whitespace-pre-wrap">
-                                  {s.description || <span className="italic opacity-50 text-[hsl(var(--muted-foreground))]">No description provided</span>}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </>
+  const renderSubjects = (exam: Exam) =>
+    !exam.subjects || exam.subjects.length === 0 ? (
+      <p className="py-3 text-sm text-ink-soft">No subjects selected</p>
+    ) : (
+      <ul className="ledger">
+        {exam.subjects.map((s) => {
+          const subjectData = subjects.find((sub) => sub.id === s.id);
+          if (!subjectData) return null;
+          return (
+            <li key={s.id} className="ledger-row group items-start">
+              <SubjectSeal icon={subjectData.icon} color={subjectData.color} name={subjectData.name} size="sm" />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+                  <p className="min-w-0 text-base font-semibold text-ink wrap-anywhere">
+                    {getSubjectDisplayName(subjectData)}
+                  </p>
+                  <p className="num shrink-0 text-sm text-ink-soft">
+                    {s.date ? format(new Date(s.date), 'MMM d, yyyy') : <span className="italic">Tentative</span>}
+                  </p>
+                </div>
+                {s.description && (
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-ink-soft wrap-anywhere">{s.description}</p>
                 )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    );
+
+  const renderExamCard = (exam: Exam, isPast: boolean) => {
+    const days = !isPast && exam.date ? daysUntil(exam.date) : null;
+    const titleId = `exam-${exam.id}-title`;
+
+    return (
+      <article aria-labelledby={titleId} className="card p-5 sm:p-7">
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-3 sm:gap-x-5">
+          <DateTile date={exam.date} muted={isPast} />
+
+          <div className="order-3 w-full min-w-0 sm:order-2 sm:w-auto sm:flex-1">
+            <h3 id={titleId} className={cn('display text-xl wrap-anywhere', isPast ? 'text-ink-soft' : 'text-ink')}>
+              {exam.title}
+            </h3>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <span className={cn('tag capitalize', exam.type === 'exam' ? 'tag-rose' : 'tag-iris')}>{exam.type}</span>
+              {isPast ? (
+                <span className="tag tag-sage">
+                  <CheckCircle2 weight="fill" aria-hidden="true" />
+                  Completed
+                </span>
+              ) : days !== null ? (
+                <span className={cn('tag', days <= 7 ? 'tag-berry' : 'tag-gold')}>
+                  <Clock weight="fill" aria-hidden="true" />
+                  {countdownLabel(days)}
+                </span>
+              ) : null}
             </div>
+            <p className="mt-2.5 flex items-center gap-2 text-sm text-ink-soft">
+              <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="num min-w-0">{exam.date ? format(new Date(exam.date), 'MMMM d, yyyy') : 'No date set'}</span>
+            </p>
+          </div>
+
+          <div className="order-2 ml-auto flex shrink-0 items-center gap-1 sm:order-3">
+            <button
+              type="button"
+              onClick={() => openModal(exam.id)}
+              className="btn btn-ghost btn-icon btn-sm"
+              title="Edit Exam"
+              aria-label={`Edit ${exam.title}`}
+            >
+              <Edit2 className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => deleteExam(exam.id)}
+              className="btn btn-ghost btn-icon btn-sm hover:text-berry-ink"
+              title="Delete Exam"
+              aria-label={`Delete ${exam.title}`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
           </div>
         </div>
-      ))
-    )}
-  </div>
-);
+
+        <div className="mt-5 border-t border-line pt-4">
+          <h4 className="eyebrow">Syllabus Subjects</h4>
+          {renderSubjects(exam)}
+        </div>
+      </article>
+    );
+  };
 
   return (
-    <div className="space-y-8 pb-12 animate-in fade-in slide-in-from-bottom-4 duration-500 ease-out">
-      <PageHeader 
-        title="Exams & Tests" 
-        description="Manage your upcoming university exams and unit tests" 
+    <div className="space-y-6 sm:space-y-8">
+      <PageHeader
+        title="Exams & Tests"
+        description="Manage your upcoming university exams and unit tests"
+        art="exams"
       >
-        <button
-          onClick={() => openModal()}
-          className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-all shadow-sm hover:shadow-indigo-500/25 active:scale-95 shrink-0"
-        >
-          <Plus className="w-4 h-4" />
+        <button type="button" onClick={() => openModal()} className="btn btn-primary">
+          <Plus className="h-4 w-4" weight="bold" />
           Add Exam
         </button>
       </PageHeader>
 
       {isLoading && exams.length === 0 ? (
-        <SectionLoader rows={4} />
+        <div className="card p-5 sm:p-7">
+          <SectionLoader rows={4} />
+        </div>
       ) : (
-        <div className="space-y-10">
-          <section>
-            <h2 className="text-xl font-bold mb-6 flex items-center gap-2 text-[hsl(var(--foreground))]">
-              <GraduationCap className="w-6 h-6 text-indigo-500" />
-              Upcoming
-            </h2>
-            {renderTable(upcomingExams, false)}
+        <div className="space-y-10 sm:space-y-12">
+          <section aria-labelledby="upcoming-exams-heading">
+            <Reveal>
+              <SectionHeading id="upcoming-exams-heading" title="Upcoming" />
+            </Reveal>
+
+            {upcomingExams.length === 0 ? (
+              <EmptyState
+                icon={ExamIcon}
+                title="No upcoming exams found"
+                description="Schedule a university exam or a unit test to keep its date and syllabus in view."
+                actionLabel="Add Exam"
+                onAction={() => openModal()}
+              />
+            ) : (
+              <div className="space-y-4 sm:space-y-5">
+                {featuredExam && (
+                  <Reveal delay={0.08}>
+                    <article
+                      aria-labelledby={`exam-${featuredExam.id}-title`}
+                      className="grid gap-4 sm:gap-5 lg:grid-cols-12"
+                    >
+                      {/* The countdown */}
+                      <div className="card-jewel flex min-w-0 flex-col p-6 sm:p-8 lg:col-span-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <p className="eyebrow flex items-center gap-2 text-white/80">
+                            <Hourglass className="h-4 w-4 shrink-0" weight="fill" aria-hidden="true" />
+                            Next up
+                          </p>
+                          <span className="tag bg-white/15 capitalize text-white">{featuredExam.type}</span>
+                        </div>
+
+                        <p className="mt-7 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                          {featuredDays > 1 ? (
+                            <>
+                              <span className="figure text-5xl text-white lg:text-hero">{featuredDays}</span>
+                              <span className="text-lg font-semibold text-white/80">days to go</span>
+                            </>
+                          ) : (
+                            <span className="figure text-5xl text-white wrap-anywhere lg:text-hero">
+                              {featuredDays === 0 ? 'Today' : 'Tomorrow'}
+                            </span>
+                          )}
+                        </p>
+
+                        <h3
+                          id={`exam-${featuredExam.id}-title`}
+                          className="display mt-5 text-2xl text-white wrap-anywhere sm:text-3xl"
+                        >
+                          {featuredExam.title}
+                        </h3>
+                        <p className="mt-2.5 flex items-center gap-2 text-base text-white/80">
+                          <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span className="num min-w-0">{format(new Date(featuredExam.date), 'EEEE, MMMM d, yyyy')}</span>
+                        </p>
+
+                        <div className="mt-auto flex flex-wrap gap-2.5 pt-8">
+                          <button
+                            type="button"
+                            onClick={() => openModal(featuredExam.id)}
+                            className="btn btn-white"
+                            title="Edit Exam"
+                            aria-label={`Edit ${featuredExam.title}`}
+                          >
+                            <Edit2 className="h-4 w-4" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteExam(featuredExam.id)}
+                            className="btn btn-glass"
+                            title="Delete Exam"
+                            aria-label={`Delete ${featuredExam.title}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Its papers */}
+                      <div className="card min-w-0 p-5 sm:p-7 lg:col-span-7">
+                        <h4 className="display text-xl text-ink">Syllabus Subjects</h4>
+                        <div className="mt-2">{renderSubjects(featuredExam)}</div>
+                      </div>
+                    </article>
+                  </Reveal>
+                )}
+
+                {otherUpcoming.map((exam, index) => (
+                  <Reveal key={exam.id} delay={Math.min(index + (featuredExam ? 2 : 1), 6) * 0.08}>
+                    {renderExamCard(exam, false)}
+                  </Reveal>
+                ))}
+              </div>
+            )}
           </section>
 
-          <section>
-            <h2 className="text-xl font-bold mb-6 flex items-center gap-2 text-[hsl(var(--foreground))]">
-              <CheckCircle2 className="w-6 h-6 text-emerald-500" />
-              Completed
-            </h2>
-            {renderTable(pastExams, true)}
+          <section aria-labelledby="completed-exams-heading">
+            <Reveal>
+              <SectionHeading id="completed-exams-heading" title="Completed" />
+            </Reveal>
+
+            {pastExams.length === 0 ? (
+              <Reveal delay={0.08}>
+                <p className="rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-8 text-center text-sm text-ink-soft">
+                  No past exams found.
+                </p>
+              </Reveal>
+            ) : (
+              <div className="space-y-4 sm:space-y-5">
+                {pastExams.map((exam, index) => (
+                  <Reveal key={exam.id} delay={Math.min(index + 1, 6) * 0.08}>
+                    {renderExamCard(exam, true)}
+                  </Reveal>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       )}
 
       {/* Add/Edit Exam Modal */}
-      <AnimatePresence>
-        {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-              onClick={closeModal}
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl bg-[hsl(var(--card))] rounded-3xl shadow-2xl border border-[hsl(var(--border))] overflow-hidden flex flex-col max-h-[90vh]"
+      <Modal
+        open={isModalOpen}
+        onClose={closeModal}
+        title={editingExamId ? 'Edit Exam' : 'Schedule Exam'}
+        size="lg"
+        footer={
+          <>
+            <button type="button" onClick={closeModal} className="btn btn-outline">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="exam-form"
+              disabled={isSubmitting || !title.trim() || selectedSubjects.length === 0}
+              className="btn btn-primary"
             >
-              <div className="p-6 border-b border-[hsl(var(--border))] flex items-center justify-between">
-                <h2 className="text-xl font-bold">{editingExamId ? 'Edit Exam' : 'Schedule Exam'}</h2>
-              </div>
-              
-              <div className="p-6 overflow-y-auto custom-scrollbar">
-                <form id="exam-form" onSubmit={handleSave} className="space-y-6">
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold">Title</label>
-                    <input
-                      type="text"
-                      required
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      placeholder="e.g. Unit Test 1, Final University Exam"
-                      className="w-full px-4 py-3 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all hover:border-[hsl(var(--border-hover))]"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-semibold">Type</label>
-                      <select
-                        value={type}
-                        onChange={(e) => setType(e.target.value as ExamType)}
-                        className="w-full px-4 py-3 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all cursor-pointer"
-                      >
-                        <option value="exam">Exam</option>
-                        <option value="test">Test</option>
-                      </select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-semibold">Tentative Start Date <span className="text-xs font-normal text-[hsl(var(--muted-foreground))]">(Optional)</span></label>
-                      <input
-                        type="date"
-                        value={date}
-                        onChange={(e) => setDate(e.target.value)}
-                        className="w-full px-4 py-3 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all cursor-pointer"
-                      />
-                    </div>
-                  </div>
-
-
-
-                  <div className="space-y-3 pt-4 border-t border-[hsl(var(--border))]">
-                    <div className="flex items-center justify-between">
-                      <label className="text-sm font-semibold">Syllabus Subjects</label>
-                      <button
-                        type="button"
-                        onClick={handleSelectAll}
-                        className="text-xs text-indigo-500 hover:text-indigo-600 font-bold tracking-wide uppercase px-2 py-1 rounded hover:bg-indigo-500/10 transition-colors"
-                      >
-                        {selectedSubjects.length === subjects.length ? 'Deselect All' : 'Select All'}
-                      </button>
-                    </div>
-                    
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {subjects.map(subject => {
-                        const selectedState = selectedSubjects.find(s => s.id === subject.id);
-                        const isSelected = !!selectedState;
-                        
-                        return (
-                          <div
-                            key={subject.id}
-                            className={cn(
-                              "flex flex-col gap-2 p-3 rounded-xl border transition-all cursor-pointer",
-                              isSelected 
-                                ? "border-indigo-500 bg-indigo-500/5 shadow-sm"
-                                : "border-[hsl(var(--border))] hover:bg-[hsl(var(--muted))]/50 hover:border-indigo-500/30"
-                            )}
-                          >
-                            <div 
-                              onClick={() => handleToggleSubject(subject.id)}
-                              className="flex items-center gap-3 flex-1"
-                            >
-                              <div className={cn(
-                                "w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors",
-                                isSelected ? "border-indigo-500 bg-indigo-500" : "border-[hsl(var(--muted-foreground))]"
-                              )}>
-                                {isSelected && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
-                              </div>
-                              <span className={cn("text-sm font-semibold truncate", isSelected ? "text-[hsl(var(--foreground))]" : "text-[hsl(var(--muted-foreground))]")}>
-                                {getSubjectDisplayName(subject)}
-                              </span>
-                            </div>
-
-                            {isSelected && (
-                              <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-[hsl(var(--border))]/50">
-                                <input
-                                  type="date"
-                                  value={selectedState.date || ''}
-                                  onChange={(e) => handleSubjectDateChange(subject.id, e.target.value)}
-                                  className="w-full px-3 py-1.5 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
-                                  placeholder="Tentative date"
-                                  title="Specific exam date for this subject"
-                                />
-                                <textarea
-                                  value={selectedState.description || ''}
-                                  onChange={(e) => handleSubjectDescriptionChange(subject.id, e.target.value)}
-                                  placeholder="Description for this subject (optional)..."
-                                  className="w-full px-3 py-1.5 bg-[hsl(var(--background))] border border-[hsl(var(--border))] rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/50 min-h-[60px] resize-y"
-                                />
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-                    {selectedSubjects.length === 0 && (
-                      <p className="text-xs text-red-500 flex items-center gap-1.5 mt-2 bg-red-500/10 px-3 py-2 rounded-lg font-medium">
-                        <AlertCircle className="w-4 h-4" /> Please select at least one subject.
-                      </p>
-                    )}
-                  </div>
-                </form>
-              </div>
-
-              <div className="p-6 border-t border-[hsl(var(--border))] flex justify-end gap-3 bg-[hsl(var(--muted))]/30 mt-auto">
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  className="px-5 py-2.5 text-sm font-bold hover:bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] rounded-xl transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  form="exam-form"
-                  disabled={isSubmitting || !title.trim() || selectedSubjects.length === 0}
-                  className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:hover:bg-indigo-600 text-white rounded-xl text-sm font-bold transition-all shadow-sm hover:shadow-indigo-500/25 active:scale-95"
-                >
-                  {isSubmitting ? 'Saving...' : (editingExamId ? 'Update Exam' : 'Save Exam')}
-                </button>
-              </div>
-            </motion.div>
+              {isSubmitting ? 'Saving...' : (editingExamId ? 'Update Exam' : 'Save Exam')}
+            </button>
+          </>
+        }
+      >
+        <form id="exam-form" onSubmit={handleSave} className="space-y-5">
+          <div>
+            <label htmlFor="exam-title" className="field-label">Title</label>
+            <input
+              id="exam-title"
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Unit Test 1, Final University Exam"
+              className="field"
+            />
           </div>
-        )}
-      </AnimatePresence>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="min-w-0">
+              <label htmlFor="exam-type" className="field-label">Type</label>
+              <select
+                id="exam-type"
+                value={type}
+                onChange={(e) => setType(e.target.value as ExamType)}
+                className="field"
+              >
+                <option value="exam">Exam</option>
+                <option value="test">Test</option>
+              </select>
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="exam-date" className="field-label">
+                Tentative Start Date <span className="font-normal text-ink-soft">(Optional)</span>
+              </label>
+              <input
+                id="exam-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="field"
+              />
+            </div>
+          </div>
+
+          <div role="group" aria-labelledby="exam-subjects-label" className="space-y-3 border-t border-line pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p id="exam-subjects-label" className="field-label mb-0">Syllabus Subjects</p>
+              <button type="button" onClick={handleSelectAll} className="btn btn-ghost btn-sm">
+                {selectedSubjects.length === subjects.length ? 'Deselect All' : 'Select All'}
+              </button>
+            </div>
+
+            <ul className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
+              {subjects.map((subject) => {
+                const selectedState = selectedSubjects.find(s => s.id === subject.id);
+                const isSelected = !!selectedState;
+                const subjectName = getSubjectDisplayName(subject);
+
+                return (
+                  <li
+                    key={subject.id}
+                    className={cn(
+                      'min-w-0 rounded-2xl transition-colors duration-300',
+                      isSelected ? 'bg-well' : 'hover:bg-well',
+                    )}
+                  >
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={isSelected}
+                      onClick={() => handleToggleSubject(subject.id)}
+                      className="group flex w-full items-center gap-3 rounded-2xl p-3 text-left"
+                    >
+                      <span className="check" data-checked={isSelected} aria-hidden="true">
+                        <Check weight="bold" />
+                      </span>
+                      <SubjectSeal icon={subject.icon} color={subject.color} name={subject.name} size="sm" />
+                      <span
+                        className={cn(
+                          'min-w-0 flex-1 text-sm font-semibold wrap-anywhere transition-colors duration-300',
+                          isSelected ? 'text-ink' : 'text-ink-soft',
+                        )}
+                      >
+                        {subjectName}
+                      </span>
+                    </button>
+
+                    {selectedState && (
+                      <div className="space-y-2 px-3 pb-3">
+                        <input
+                          type="date"
+                          value={selectedState.date || ''}
+                          onChange={(e) => handleSubjectDateChange(subject.id, e.target.value)}
+                          className="field"
+                          placeholder="Tentative date"
+                          title="Specific exam date for this subject"
+                          aria-label={`Exam date for ${subjectName}`}
+                        />
+                        <textarea
+                          value={selectedState.description || ''}
+                          onChange={(e) => handleSubjectDescriptionChange(subject.id, e.target.value)}
+                          placeholder="Description for this subject (optional)..."
+                          className="field"
+                          aria-label={`Description for ${subjectName}`}
+                        />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+
+            {selectedSubjects.length === 0 && (
+              <p className="field-error flex items-center gap-1.5">
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Please select at least one subject.
+              </p>
+            )}
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

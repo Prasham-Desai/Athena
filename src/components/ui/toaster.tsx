@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, createContext, useContext } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, CheckCircle, AlertCircle, Info } from 'lucide-react';
+import { X, CheckCircle, AlertCircle, Info } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 
 interface Toast {
@@ -44,6 +44,19 @@ export function useToast() {
   };
 }
 
+const ICONS = {
+  success: CheckCircle,
+  error: AlertCircle,
+  info: Info,
+};
+
+/* Status is carried by the icon and a spoken label, never by colour alone. */
+const TONES = {
+  success: { tone: 'tone-sage', label: 'Done' },
+  error: { tone: 'tone-berry', label: 'Error' },
+  info: { tone: 'tone-iris', label: 'Note' },
+};
+
 export function Toaster() {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
@@ -64,52 +77,49 @@ export function Toaster() {
       const detail = (e as CustomEvent).detail;
       addToast(detail);
     };
+    // Both event names are dispatched across the app; listen for each.
     window.addEventListener('add-toast', handler);
-    return () => window.removeEventListener('add-toast', handler);
+    window.addEventListener('toast', handler);
+    return () => {
+      window.removeEventListener('add-toast', handler);
+      window.removeEventListener('toast', handler);
+    };
   }, [addToast]);
 
-  const icons = {
-    success: CheckCircle,
-    error: AlertCircle,
-    info: Info,
-  };
-
-  const colors = {
-    success: 'border-emerald-500/30 bg-emerald-500/10',
-    error: 'border-red-500/30 bg-red-500/10',
-    info: 'border-blue-500/30 bg-blue-500/10',
-  };
-
-  const iconColors = {
-    success: 'text-emerald-500',
-    error: 'text-red-500',
-    info: 'text-blue-500',
-  };
-
   return (
-    <div aria-live="polite" aria-relevant="additions" className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 z-[100] flex flex-col gap-2 sm:max-w-sm">
-      <AnimatePresence>
+    <div
+      aria-live="polite"
+      aria-relevant="additions"
+      className="pointer-events-none fixed left-3 right-3 top-[calc(var(--header-offset)+0.5rem)] transition-[top] duration-500 z-[var(--z-toast)] flex flex-col items-center gap-2.5 sm:left-auto sm:right-6 sm:w-full sm:max-w-sm sm:items-stretch"
+    >
+      <AnimatePresence initial={false}>
         {toasts.map((toast) => {
-          const Icon = icons[toast.type];
+          const Icon = ICONS[toast.type];
+          const tone = TONES[toast.type];
           return (
             <motion.div
               key={toast.id}
-              initial={{ opacity: 0, y: 20, scale: 0.95 }}
+              layout
+              initial={{ opacity: 0, y: -14, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.95 }}
-              className={cn(
-                'flex items-center gap-3 px-4 py-3 rounded-xl border backdrop-blur-xl shadow-2xl',
-                colors[toast.type]
-              )}
+              exit={{ opacity: 0, y: -8, scale: 0.97 }}
+              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+              className={cn('popover pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-full py-2 pl-2 pr-2', tone.tone)}
             >
-              <Icon className={cn('w-5 h-5 shrink-0', iconColors[toast.type])} />
-              <p className="text-sm font-medium flex-1">{toast.message}</p>
+              <span className="orb orb-sm" aria-hidden="true">
+                <Icon weight="fill" />
+              </span>
+              <p className="min-w-0 flex-1 text-sm font-semibold text-ink wrap-anywhere">
+                <span className="sr-only">{tone.label}: </span>
+                {toast.message}
+              </p>
               <button
+                type="button"
                 onClick={() => removeToast(toast.id)}
-                className="shrink-0 p-0.5 rounded-lg hover:bg-white/10 transition"
+                className="btn btn-ghost btn-icon btn-sm shrink-0"
                 aria-label="Dismiss notification"
               >
-                <X className="w-3.5 h-3.5 text-[hsl(var(--muted-foreground))]" />
+                <X className="h-3.5 w-3.5" />
               </button>
             </motion.div>
           );

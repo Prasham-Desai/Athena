@@ -82,7 +82,7 @@ export function getStreakCount(dailyLogs: { date: string; studyMinutes: number }
   if (sorted.length === 0) return 0;
   
   let streak = 0;
-  let checkDate = new Date(today);
+  const checkDate = new Date(today);
   
   // Check if today has a log, if not start from yesterday
   if (sorted[0]?.date !== today) {
@@ -105,20 +105,21 @@ export function getStreakCount(dailyLogs: { date: string; studyMinutes: number }
   return streak;
 }
 
-// Subject color palette
+// Subject colours offered when creating a subject: jewel and blossom tones
+// that sit well on the Rosé palette in both themes.
 export const SUBJECT_COLORS = [
-  '#6366f1', // indigo
-  '#8b5cf6', // violet
-  '#ec4899', // pink
-  '#f43f5e', // rose
-  '#ef4444', // red
-  '#f97316', // orange
-  '#eab308', // yellow
-  '#22c55e', // green
-  '#14b8a6', // teal
-  '#06b6d4', // cyan
-  '#3b82f6', // blue
-  '#a855f7', // purple
+  '#d0457b', // rose
+  '#b23a7a', // mulberry
+  '#8c5ad6', // iris
+  '#5b6fd6', // periwinkle
+  '#3f8fb8', // lake
+  '#2f9c8f', // teal
+  '#4c8c74', // sage
+  '#7a9a3f', // olive
+  '#c9982f', // gold
+  '#e8743b', // persimmon
+  '#d9553f', // coral
+  '#8a6a7a', // dusk
 ];
 
 export const SUBJECT_ICONS = [
@@ -127,23 +128,48 @@ export const SUBJECT_ICONS = [
   'GraduationCap', 'Microscope', 'Compass', 'PenTool',
 ];
 
+/**
+ * Tone names map to the `tag-{tone}` / `tone-{tone}` classes and the colour utilities:
+ *   sage — done, on track, low         gold — revision, streak, caution, medium
+ *   berry — urgent, overdue, high      iris — in progress, information
+ *   rose — brand accent                neutral — not started, inactive
+ * `color` is a hex for charts and inline styles; `bg` / `text` / `border` are utility classes.
+ */
+export type Tone = 'rose' | 'sage' | 'gold' | 'berry' | 'iris' | 'neutral';
+
 export const PRIORITY_CONFIG = {
-  low: { label: 'Low', color: '#22c55e', bg: 'bg-emerald-500/10', text: 'text-emerald-600 dark:text-emerald-400' },
-  medium: { label: 'Medium', color: '#eab308', bg: 'bg-amber-500/10', text: 'text-amber-600 dark:text-amber-400' },
-  high: { label: 'High', color: '#f97316', bg: 'bg-orange-500/10', text: 'text-orange-600 dark:text-orange-400' },
-  urgent: { label: 'Urgent', color: '#ef4444', bg: 'bg-red-500/10', text: 'text-red-600 dark:text-red-400' },
+  low: { label: 'Low', tone: 'sage' as Tone, color: '#4c8c74', bg: 'bg-sage-soft', text: 'text-sage-ink' },
+  medium: { label: 'Medium', tone: 'gold' as Tone, color: '#c9982f', bg: 'bg-gold-soft', text: 'text-gold-ink' },
+  high: { label: 'High', tone: 'berry' as Tone, color: '#d0457b', bg: 'bg-berry-soft', text: 'text-berry-ink' },
+  urgent: { label: 'Urgent', tone: 'berry' as Tone, color: '#c42a4e', bg: 'bg-berry-soft', text: 'text-berry-ink' },
 };
 
 export const STATUS_CONFIG = {
-  'not-started': { label: 'Not Started', color: '#6b7280', bg: 'bg-gray-500/10', text: 'text-gray-600 dark:text-gray-400' },
-  'in-progress': { label: 'In Progress', color: '#3b82f6', bg: 'bg-blue-500/10', text: 'text-blue-600 dark:text-blue-400' },
-  'completed': { label: 'Completed', color: '#22c55e', bg: 'bg-emerald-500/10', text: 'text-emerald-600 dark:text-emerald-400' },
-  'revised': { label: 'Revised', color: '#8b5cf6', bg: 'bg-violet-500/10', text: 'text-violet-600 dark:text-violet-400' },
+  'not-started': { label: 'Not Started', tone: 'neutral' as Tone, color: '#9a8a9e', bg: 'bg-well', text: 'text-ink-soft' },
+  'in-progress': { label: 'In Progress', tone: 'iris' as Tone, color: '#7566dc', bg: 'bg-iris-soft', text: 'text-iris-ink' },
+  'completed': { label: 'Completed', tone: 'sage' as Tone, color: '#4c8c74', bg: 'bg-sage-soft', text: 'text-sage-ink' },
+  'revised': { label: 'Revised', tone: 'gold' as Tone, color: '#c9982f', bg: 'bg-gold-soft', text: 'text-gold-ink' },
 };
 
-export const IMPORTANCE_TAG_CONFIG: Record<string, { label: string; description: string; bg: string; text: string; border: string }> = {
-  'low':         { label: 'Low',         description: 'Low weightage', bg: 'bg-emerald-500/10',    text: 'text-emerald-600 dark:text-emerald-400',    border: 'border-emerald-500/30' },
-  'med':         { label: 'Medium',      description: 'Medium weightage', bg: 'bg-blue-500/10', text: 'text-blue-600 dark:text-blue-400', border: 'border-blue-500/30' },
-  'high':        { label: 'High',        description: 'High weightage', bg: 'bg-orange-500/10',   text: 'text-orange-600 dark:text-orange-400',   border: 'border-orange-500/30' },
-  'very-high':   { label: 'Very High',   description: 'Must know topics', bg: 'bg-red-500/10',   text: 'text-red-600 dark:text-red-400',   border: 'border-red-500/30' },
+export const IMPORTANCE_TAG_CONFIG: Record<string, { label: string; description: string; tone: Tone; bg: string; text: string; border: string }> = {
+  'low':       { label: 'Low',       description: 'Low weightage',    tone: 'neutral', bg: 'bg-well',       text: 'text-ink-soft',  border: 'border-line-strong' },
+  'med':       { label: 'Medium',    description: 'Medium weightage', tone: 'iris',    bg: 'bg-iris-soft',  text: 'text-iris-ink',  border: 'border-iris/40' },
+  'high':      { label: 'High',      description: 'High weightage',   tone: 'gold',    bg: 'bg-gold-soft',  text: 'text-gold-ink',  border: 'border-gold/45' },
+  'very-high': { label: 'Very High', description: 'Must know topics', tone: 'berry',   bg: 'bg-berry-soft', text: 'text-berry-ink', border: 'border-berry/45' },
 };
+
+/** Theme-aware colours for charts (Recharts accepts CSS variables in SVG attributes). */
+export const CHART_COLORS = {
+  ink: 'var(--ink)',
+  soft: 'var(--ink-soft)',
+  faint: 'var(--ink-faint)',
+  grid: 'var(--line)',
+  plum: 'var(--plum)',
+  rose: 'var(--rose)',
+  coral: 'var(--coral)',
+  sage: 'var(--sage)',
+  gold: 'var(--gold)',
+  berry: 'var(--berry)',
+  iris: 'var(--iris)',
+  surface: 'var(--surface-solid)',
+} as const;

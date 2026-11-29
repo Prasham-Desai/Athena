@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Athena — design directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&family=Manrope:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;1,500&family=DM+Sans:wght@400;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1760px;background:#16181D;color:#F2F3F5;font-family:"Manrope",system-ui,sans-serif;padding:44px 44px 48px}
+.top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:28px;align-items:center;margin-bottom:34px}
+.badge{width:104px;height:104px;border-radius:28px;display:grid;place-items:center;font-size:58px;font-weight:800;color:#0B0D12;background:var(--accent)}
+.top h1{font-size:54px;line-height:1;letter-spacing:-.03em}
+.top p{color:#A9AFBC;font-size:21px;margin-top:10px;max-width:880px;line-height:1.4}
+.spec{display:grid;gap:14px;justify-items:end}
+.fonts{display:flex;gap:14px}
+.font{padding:12px 18px;border-radius:16px;background:#20232B;border:1px solid #2E323C;min-width:210px}
+.font small{display:block;color:#8D94A3;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.font b{display:block;font-size:26px;line-height:1.2;margin-top:2px;font-weight:600}
+.sw{display:flex;gap:10px}
+.sw i{width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.16)}
+
+.stage{display:grid;grid-template-columns:auto auto;gap:44px;justify-content:space-between;align-items:start}
+.browser{border-radius:22px;overflow:hidden;border:1px solid #333845;background:#20232B;box-shadow:0 50px 90px -40px #000}
+.chrome{display:flex;align-items:center;gap:8px;height:42px;padding:0 16px;background:#20232B;border-bottom:1px solid #2E323C}
+.chrome i{width:11px;height:11px;border-radius:50%;background:#3C4150}
+.chrome span{margin-left:14px;font-size:13px;color:#8D94A3;font-weight:600}
+.scaled{overflow:hidden}
+.scaled iframe{display:block;border:0;transform-origin:0 0}
+.phones{display:grid;gap:30px}
+.phone{border-radius:50px;border:11px solid #05060A;background:#05060A;overflow:hidden;box-shadow:0 40px 70px -34px #000,0 0 0 1px #3A3F4C}
+.phone .scaled{border-radius:38px}
+.lbl{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8D94A3;margin:0 0 10px 6px}
+.motion{margin-top:30px;padding:20px 24px;border-radius:20px;background:#20232B;border:1px solid #2E323C;display:flex;gap:18px;align-items:baseline;font-size:18px;color:#C9CDD6;line-height:1.5}
+.motion b{color:var(--accent);font-size:13px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.note{margin-top:14px;color:#6F7686;font-size:14px}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="badge" id="badge"></div>
+  <div><h1 id="name"></h1><p id="desc"></p></div>
+  <div class="spec">
+    <div class="fonts"><div class="font"><small>Headings</small><b id="f1"></b></div><div class="font"><small>Text</small><b id="f2"></b></div></div>
+    <div class="sw" id="sw"></div>
+  </div>
+</div>
+
+<div class="stage">
+  <div>
+    <p class="lbl">Desktop · 1440px</p>
+    <div class="browser"><div class="chrome"><i></i><i></i><i></i><span>Athena — Dashboard</span></div><div class="scaled" id="deskWrap"><iframe id="desk" width="1440" height="2000" scrolling="no"></iframe></div></div>
+  </div>
+  <div class="phones">
+    <div><p class="lbl">Phone · 390px</p><div class="phone"><div class="scaled" id="p1Wrap"><iframe id="p1" width="390" height="844" scrolling="no"></iframe></div></div></div>
+    <div><p class="lbl">Phone · scrolled to subjects</p><div class="phone"><div class="scaled" id="p2Wrap"><iframe id="p2" width="390" height="844" scrolling="no"></iframe></div></div></div>
+  </div>
+</div>
+
+<div class="motion"><b>Motion</b><span id="motion"></span></div>
+<p class="note">Sample data shown for illustration. Each board is a real, responsive page — open the matching .html file to see the animations.</p>
+
+<script>
+const OPTIONS = {
+  a: { letter:'A', name:'Aurora', file:'a-aurora.html', accent:'#3BF5C2',
+       desc:'Dark and luminous. Frosted glass panels float over a slow-moving aurora; mint-to-violet light marks progress and actions.',
+       f1:['Sora','"Sora"'], f2:['Manrope','"Manrope"'],
+       sw:['#060912','#3BF5C2','#22C8F0','#8B8CFF','#FFC46B','#FF7FA8'],
+       motion:'Aurora drifts behind the page · cards rise in as you scroll · goal ring and chart bars draw themselves · buttons shimmer on hover · the live timer glows and pulses' },
+  b: { letter:'B', name:'Rosé', file:'b-rose.html', accent:'#F28AA8',
+       desc:'Light and elegant. Soft blush light, white cards with deep soft shadows, a serif voice, and one plum-to-coral accent.',
+       f1:['Playfair Display','"Playfair Display"'], f2:['DM Sans','"DM Sans"'],
+       sw:['#FBF4F0','#2B1A2E','#7A2A5E','#D0457B','#F6916E','#B8893C','#4C8C74'],
+       motion:'Soft colour washes drift · sections fade up as you scroll · the weekly line draws itself · cards lift with a shadow bloom · link underlines grow on hover' },
+  c: { letter:'C', name:'Vivid', file:'c-vivid.html', accent:'#FFD84D',
+       desc:'Bright and playful. Bold gradient tiles, chunky buttons that press down, a blinking owl, and a colour for every subject.',
+       f1:['Bricolage Grotesque','"Bricolage Grotesque"'], f2:['Plus Jakarta Sans','"Plus Jakarta Sans"'],
+       sw:['#F2F4FB','#0F1430','#2B4BFF','#19C8F0','#0FBF8F','#FF9A3D','#FF4F81','#7B5CFF'],
+       motion:'Tiles pop in with a spring as you scroll · cards tilt on hover · the owl bobs and blinks · buttons physically press · bars and rings bounce up to their values' },
+};
+const $ = (id) => document.getElementById(id);
+const key = (new URLSearchParams(location.search).get('o') || 'a').toLowerCase();
+const o = OPTIONS[key] || OPTIONS.a;
+document.documentElement.style.setProperty('--accent', o.accent);
+$('badge').textContent = o.letter;
+$('name').textContent = o.name; $('name').style.fontFamily = o.f1[1];
+$('desc').textContent = o.desc;
+$('f1').textContent = o.f1[0]; $('f1').style.fontFamily = o.f1[1];
+$('f2').textContent = o.f2[0]; $('f2').style.fontFamily = o.f2[1];
+$('sw').innerHTML = o.sw.map(c => `<i style="background:${c}"></i>`).join('');
+$('motion').textContent = o.motion;
+const desk = $('desk'), deskWrap = $('deskWrap'), p1 = $('p1'), p1Wrap = $('p1Wrap'), p2 = $('p2'), p2Wrap = $('p2Wrap');
+
+const DESK_SCALE = 0.86, PHONE_SCALE = 0.86;
+function fit(frame, wrap, scale, autoHeight) {
+  frame.style.transform = `scale(${scale})`;
+  const apply = () => {
+    if (autoHeight) {
+      try { frame.height = frame.contentDocument.documentElement.scrollHeight; } catch (e) { /* cross-origin: keep default */ }
+    }
+    wrap.style.width = frame.width * scale + 'px';
+    wrap.style.height = frame.height * scale + 'px';
+  };
+  apply();
+  frame.addEventListener('load', () => { apply(); setTimeout(apply, 1500); setTimeout(apply, 4000); });
+}
+fit(desk, deskWrap, DESK_SCALE, true);
+fit(p1, p1Wrap, PHONE_SCALE, false);
+fit(p2, p2Wrap, PHONE_SCALE, false);
+desk.src = o.file + '?shot';
+p1.src = o.file + '?shot';
+p2.src = o.file + '?shot#subjects';
+</script>
+</body>
+</html>

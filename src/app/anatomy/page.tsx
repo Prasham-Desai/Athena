@@ -1,24 +1,37 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import {
-  Activity,
   Layers,
-  Sparkles,
   ExternalLink,
   BookOpen,
-  Eye,
   CheckCircle2,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { PageHeader } from '@/components/shared/page-header';
+import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
+import { Reveal } from '@/components/ui/reveal';
 import { AnatomyViewer } from '@/components/anatomy/anatomy-viewer';
 import {
   ANATOMY_GENDER_CONFIGS,
   type AnatomyGender,
-  type AnatomySystemOption,
 } from '@/components/anatomy/anatomy-config';
 import { cn } from '@/lib/utils';
+
+/** Male / Female choices: a short name on phones, the full label from tablet up. */
+const GENDER_OPTIONS: SegmentOption<AnatomyGender>[] = (['male', 'female'] as AnatomyGender[]).map((gender) => {
+  const config = ANATOMY_GENDER_CONFIGS[gender];
+  return {
+    value: gender,
+    ariaLabel: config.label,
+    label: (
+      <span className="flex items-center gap-1.5">
+        <span className="capitalize sm:hidden">{config.gender}</span>
+        <span className="hidden sm:inline">{config.label}</span>
+        <span className="count" aria-hidden="true">{config.badge}</span>
+      </span>
+    ),
+  };
+});
 
 export default function AnatomyPage() {
   const [selectedGender, setSelectedGender] = useState<AnatomyGender>('male');
@@ -54,197 +67,117 @@ export default function AnatomyPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 sm:space-y-8">
       {/* Page Header */}
       <PageHeader
         title="Human Anatomy Lab"
         description="Explore the human body through interactive 3D anatomy."
       >
-        <div className="flex items-center gap-2">
-          <a
-            href="https://www.biodigital.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[hsl(var(--card))] border border-[hsl(var(--border))] text-xs font-medium text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:border-indigo-500/40 transition shadow-sm"
-          >
-            <span>Powered by BioDigital Human™</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
+        <a
+          href="https://www.biodigital.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn btn-outline btn-sm"
+        >
+          <span>Powered by BioDigital Human™</span>
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
       </PageHeader>
 
-      {/* Top Controls: Male/Female Selector + Regional Systems */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-[hsl(var(--card))] border border-[hsl(var(--border))] shadow-sm">
-        {/* Male vs Female Anatomy Segmented Pill */}
-        <LayoutGroup id="anatomy-gender-tabs">
-          <div
-            role="tablist"
-            aria-label="Anatomy Gender Selection"
-            className="flex items-center p-1 rounded-xl bg-[hsl(var(--muted)/0.6)] border border-[hsl(var(--border))] gap-1 shrink-0"
-          >
-            {(['male', 'female'] as AnatomyGender[]).map((gender) => {
-              const config = ANATOMY_GENDER_CONFIGS[gender];
-              const isSelected = selectedGender === gender;
+      {/* Controls and the viewer share one card. It only fades in: a transform on
+          an ancestor would re-anchor the viewer's fullscreen dialogs, and the
+          live 3D frame must never be remounted by an entrance wrapper. */}
+      <section className="card animate-fade overflow-hidden [animation-delay:120ms]" aria-label="3D anatomy viewer">
+        {/* Top Controls: Male/Female Selector + Regional Systems */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-3 sm:p-4">
+          {/* Male vs Female Anatomy */}
+          <SegmentedControl
+            value={selectedGender}
+            onChange={handleGenderSwitch}
+            options={GENDER_OPTIONS}
+            layoutId="anatomy-gender-active"
+            ariaLabel="Anatomy Gender Selection"
+          />
 
-              return (
-                <button
-                  key={gender}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => handleGenderSwitch(gender)}
-                  className={cn(
-                    'relative px-4 py-2 rounded-lg text-xs font-semibold transition-colors duration-150 flex items-center gap-2 select-none z-10',
-                    isSelected
-                      ? 'text-white'
-                      : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--accent)/0.5)]'
-                  )}
-                >
-                  {isSelected && (
-                    <motion.div
-                      layoutId="anatomy-gender-active"
-                      className={cn(
-                        'absolute inset-0 rounded-lg gpu-smooth',
-                        config.activeGradient,
-                        config.activeShadow
-                      )}
-                      style={{ willChange: 'transform' }}
-                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    />
-                  )}
-                  <span className="relative z-20 flex items-center gap-1.5 whitespace-nowrap">
-                    <span>{config.label}</span>
-                    <span
-                      className={cn(
-                        'text-[10px] font-bold px-1.5 py-0.2 rounded border transition-colors duration-150',
-                        isSelected
-                          ? 'border-white/30 bg-white/20 text-white'
-                          : 'border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]'
-                      )}
-                    >
-                      {config.badge}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </LayoutGroup>
+          {/* Regional Systems for the active gender (scrolls inside itself on phones) */}
+          {genderConfig.systems.length > 1 && (
+            <div className="flex min-w-0 max-w-full items-center gap-2.5">
+              <span className="eyebrow hidden shrink-0 md:inline">System</span>
+              <SegmentedControl
+                value={activeSystem.id}
+                onChange={setActiveSystemId}
+                options={genderConfig.systems.map((sys) => ({ value: sys.id, label: sys.name }))}
+                layoutId="anatomy-system-active"
+                ariaLabel="Body system"
+                className="min-w-0"
+              />
+            </div>
+          )}
+        </div>
 
-        {/* Regional Systems for the active gender */}
-        {genderConfig.systems.length > 1 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pt-1 sm:pt-0 scrollbar-none">
-            <span className="text-[11px] font-semibold text-[hsl(var(--muted-foreground))] uppercase tracking-wider px-1 shrink-0 hidden md:inline">
-              System:
-            </span>
-            <LayoutGroup id="anatomy-systems-tabs">
-              <div className="relative flex items-center gap-1.5 p-1 rounded-xl bg-[hsl(var(--muted))]/50 border border-[hsl(var(--border))]/40">
-                {genderConfig.systems.map((sys) => {
-                  const isCurrent = activeSystem.id === sys.id;
-                  return (
-                    <button
-                      key={sys.id}
-                      type="button"
-                      onClick={() => setActiveSystemId(sys.id)}
-                      className={cn(
-                        'relative px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 active:scale-95 cursor-pointer shrink-0',
-                        isCurrent
-                          ? 'text-[hsl(var(--background))] font-semibold'
-                          : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-                      )}
-                    >
-                      {isCurrent && (
-                        <motion.div
-                          layoutId="anatomy-system-active"
-                          className="absolute inset-0 bg-[hsl(var(--foreground))] rounded-lg shadow-sm gpu-smooth"
-                          style={{ willChange: 'transform' }}
-                          transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                        />
-                      )}
-                      <span className="relative z-10">{sys.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </LayoutGroup>
-          </div>
+        {/* Interactive 3D Anatomy Viewer */}
+        {activeSystem && (
+          <AnatomyViewer
+            system={activeSystem}
+            genderLabel={genderConfig.label}
+          />
         )}
-      </div>
-
-      {/* Interactive 3D Anatomy Viewer */}
-      {activeSystem && (
-        <AnatomyViewer
-          system={activeSystem}
-          genderLabel={genderConfig.label}
-        />
-      )}
+      </section>
 
       {/* Anatomical Structures & Rachana Sharir Clinical Guide */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Active System Focus Card */}
-        <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-sm space-y-3">
-          <div className="flex items-center gap-2">
-            <div
-              className="w-8 h-8 rounded-xl flex items-center justify-center text-white text-xs font-bold shadow-md"
-              style={{ backgroundColor: genderConfig.color }}
-            >
-              <Layers className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold">{activeSystem?.name}</h3>
-              <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
-                {genderConfig.label}
-              </p>
-            </div>
-          </div>
-          <p className="text-xs text-[hsl(var(--muted-foreground))] leading-relaxed">
-            {activeSystem?.description}
-          </p>
-        </div>
-
-        {/* Major Structures Explorable */}
-        <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-sm space-y-3">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
-              <Eye className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold">Key Structures</h3>
-              <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
-                Available in this 3D model
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {activeSystem?.structures.map((struct, idx) => (
-              <span
-                key={idx}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[hsl(var(--muted)/0.6)] border border-[hsl(var(--border))] text-[11px] text-[hsl(var(--foreground))] font-medium"
-              >
-                <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
-                <span>{struct}</span>
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Active System Focus + Major Structures Explorable */}
+        <Reveal className="min-w-0 lg:col-span-7">
+          <section className="card group h-full p-5 sm:p-7" aria-labelledby="anatomy-system-heading">
+            <div className="flex items-start gap-4">
+              <span className={cn('orb', `tone-${genderConfig.tone}`)} aria-hidden="true">
+                <Layers weight="fill" />
               </span>
-            ))}
-          </div>
-        </div>
+              <div className="min-w-0">
+                <p className="eyebrow mb-1.5 text-gold-ink">{genderConfig.label}</p>
+                <h2 id="anatomy-system-heading" className="display text-2xl text-ink wrap-anywhere">
+                  {activeSystem?.name}
+                </h2>
+                <p className="mt-2 text-sm text-ink-soft">
+                  {activeSystem?.description}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 border-t border-line pt-5">
+              <h3 className="display text-lg text-ink">Key Structures</h3>
+              <p className="mt-1 text-sm text-ink-soft">Available in this 3D model</p>
+              <ul className="mt-4 grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+                {activeSystem?.structures.map((struct, idx) => (
+                  <li key={idx} className="flex min-w-0 items-start gap-2.5 text-sm text-ink">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-sage" weight="fill" aria-hidden="true" />
+                    <span className="min-w-0 wrap-anywhere">{struct}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        </Reveal>
 
         {/* BAMS / Rachana Sharir Correlation Guide */}
-        <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-sm space-y-3">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center">
-              <BookOpen className="w-4 h-4" />
+        <Reveal delay={0.08} className="min-w-0 lg:col-span-5">
+          <section className="card group h-full p-5 sm:p-7" aria-labelledby="anatomy-rachana-heading">
+            <div className="flex items-start gap-4">
+              <span className="orb tone-gold" aria-hidden="true">
+                <BookOpen weight="fill" />
+              </span>
+              <div className="min-w-0">
+                <p className="eyebrow mb-1.5 text-gold-ink">Ayurvedic Anatomy Correlation</p>
+                <h2 id="anatomy-rachana-heading" className="display text-2xl text-ink">
+                  Rachana Sharir Focus
+                </h2>
+              </div>
             </div>
-            <div>
-              <h3 className="text-sm font-bold">Rachana Sharir Focus</h3>
-              <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
-                Ayurvedic Anatomy Correlation
-              </p>
-            </div>
-          </div>
-          <p className="text-xs text-[hsl(var(--muted-foreground))] leading-relaxed">
-            Use 3D anatomical exploration to correlate Asthi Sharir (osteology), Sandhi Sharir (arthrology), Peshi Sharir (myology), Sira/Dhamani (angio/neurology), and Marma locations with modern anatomical structures.
-          </p>
-        </div>
+            <p className="mt-5 text-sm text-ink-soft">
+              Use 3D anatomical exploration to correlate Asthi Sharir (osteology), Sandhi Sharir (arthrology), Peshi Sharir (myology), Sira/Dhamani (angio/neurology), and Marma locations with modern anatomical structures.
+            </p>
+          </section>
+        </Reveal>
       </div>
     </div>
   );

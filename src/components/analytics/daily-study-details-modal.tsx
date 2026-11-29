@@ -1,28 +1,23 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useMemo } from 'react';
 import {
-  X,
   ChevronLeft,
   ChevronRight,
   Clock,
   BookOpen,
   RotateCcw,
-  CheckCircle2,
-  Calendar,
-  Layers,
   ArrowRight,
-  Timer,
-  FileText,
   Target,
-} from 'lucide-react';
+  type IconType,
+} from '@/components/ui/icons';
 import { format, parseISO, addDays, subDays, differenceInCalendarDays, startOfYear } from 'date-fns';
 import type { DailyLog, Subject, StudyBlock, ActivityEntry, StudySession } from '@/types';
-import { cn } from '@/lib/utils';
+import { cn, type Tone } from '@/lib/utils';
 import Link from 'next/link';
-import { getSubjectDisplayName } from '@/lib/subject-display';
 import { plannerDateHref } from '@/lib/routes';
+import { Modal } from '@/components/ui/modal';
+import { SubjectChip } from '@/components/analytics/analytics-ui';
 
 interface DailyStudyDetailsModalProps {
   isOpen: boolean;
@@ -36,6 +31,14 @@ interface DailyStudyDetailsModalProps {
   dailyGoalHours?: number;
 }
 
+interface DayTotal {
+  label: string;
+  value: React.ReactNode;
+  note?: string;
+  icon: IconType;
+  tone: Tone;
+}
+
 export function DailyStudyDetailsModal({
   isOpen,
   onClose,
@@ -47,17 +50,6 @@ export function DailyStudyDetailsModal({
   activities = [],
   dailyGoalHours = 6,
 }: DailyStudyDetailsModalProps) {
-  // Close on Escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
   const activeDate = useMemo(() => {
     if (!dateStr) return new Date();
     try {
@@ -164,278 +156,205 @@ export function DailyStudyDetailsModal({
     onDateChange(format(next, 'yyyy-MM-dd'));
   };
 
-  if (!isOpen || !dateStr) return null;
+  if (!dateStr) return null;
+
+  const goalMet = goalPercent >= 100;
+
+  const dayTotals: DayTotal[] = [
+    {
+      label: 'Study Time',
+      value: totalMinutes > 0 ? formattedDuration : '0m',
+      icon: Clock,
+      tone: 'rose',
+    },
+    {
+      label: 'Goal Progress',
+      value: `${goalPercent}%`,
+      note: `(${dailyGoalHours}h target)`,
+      icon: Target,
+      tone: 'iris',
+    },
+    {
+      label: 'Topics Completed',
+      value: currentLog?.topicsCompleted || 0,
+      icon: BookOpen,
+      tone: 'sage',
+    },
+    {
+      label: 'Revisions Done',
+      value: currentLog?.revisionsCompleted || 0,
+      icon: RotateCcw,
+      tone: 'gold',
+    },
+  ];
 
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm"
-      />
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        transition={{ duration: 0.2 }}
-        className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-[92%] max-w-2xl max-h-[88vh]
-                   bg-[hsl(var(--card))] border border-[hsl(var(--border))] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
-      >
-        {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-[hsl(var(--border))] flex items-center justify-between bg-[hsl(var(--muted))]/30">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="flex items-center gap-1">
-              <button
-                onClick={handlePrevDay}
-                className="p-1 rounded-lg border border-[hsl(var(--border))] hover:bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
-                title="Previous day"
-                aria-label="Previous day"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                onClick={handleNextDay}
-                className="p-1 rounded-lg border border-[hsl(var(--border))] hover:bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
-                title="Next day"
-                aria-label="Next day"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-[hsl(var(--foreground))]">
-                {currentDateFormatted}
-              </h2>
-              <span className="text-[11px] text-[hsl(var(--muted-foreground))]">
-                Day {differenceInCalendarDays(activeDate, startOfYear(activeDate)) + 1} of {format(activeDate, 'yyyy')}
-              </span>
-            </div>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
-            aria-label="Close modal"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 scrollbar-thin scrollbar-thumb-white/10">
-          {/* Daily Totals Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 p-3">
-              <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                Study Time
-              </div>
-              <div className="text-base sm:text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-                {totalMinutes > 0 ? formattedDuration : '0m'}
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 p-3">
-              <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1.5">
-                <Target className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                Goal Progress
-              </div>
-              <div className="text-base sm:text-lg font-bold text-[hsl(var(--foreground))] mt-1">
-                {goalPercent}%
-                <span className="text-[10px] text-[hsl(var(--muted-foreground))] font-normal ml-1">
-                  ({dailyGoalHours}h target)
-                </span>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 p-3">
-              <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1.5">
-                <BookOpen className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />
-                Topics Completed
-              </div>
-              <div className="text-base sm:text-lg font-bold text-[hsl(var(--foreground))] mt-1">
-                {currentLog?.topicsCompleted || 0}
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 p-3">
-              <div className="text-[11px] text-[hsl(var(--muted-foreground))] flex items-center gap-1.5">
-                <RotateCcw className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
-                Revisions Done
-              </div>
-              <div className="text-base sm:text-lg font-bold text-[hsl(var(--foreground))] mt-1">
-                {currentLog?.revisionsCompleted || 0}
-              </div>
-            </div>
-          </div>
-
-          {/* Goal Progress Bar */}
-          {dailyGoalHours > 0 && (
-            <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
-              <div className="flex items-center justify-between text-xs text-[hsl(var(--muted-foreground))] mb-1.5">
-                <span className="flex items-center gap-1.5">
-                  <Target className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  Daily Study Goal Status
-                </span>
-                <span className="font-semibold text-[hsl(var(--foreground))]">
-                  {totalMinutes > 0 ? (totalMinutes / 60).toFixed(1) : '0'} / {dailyGoalHours} hours
-                </span>
-              </div>
-              <div className="w-full bg-[hsl(var(--muted))] rounded-full h-2 overflow-hidden">
-                <div
-                  className={cn(
-                    'h-full rounded-full transition-all',
-                    goalPercent >= 100 ? 'bg-emerald-500' : 'bg-indigo-500'
-                  )}
-                  style={{ width: `${goalPercent}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Section: Study Sessions Timeline */}
-          <div>
-            <div className="flex items-center justify-between mb-2.5">
-              <h3 className="text-xs sm:text-sm font-semibold text-[hsl(var(--foreground))] flex items-center gap-1.5">
-                <Timer className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                Study Sessions Recorded ({sessions.length})
-              </h3>
-            </div>
-
-            {sessions.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[hsl(var(--border))] p-6 text-center text-xs text-[hsl(var(--muted-foreground))]">
-                No individual study sessions recorded for this date.
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {sessions.map((sess, idx) => {
-                  let formattedStart = '';
-                  let formattedEnd = '';
-                  try {
-                    formattedStart = format(parseISO(sess.startTime), 'hh:mm a');
-                    formattedEnd = format(parseISO(sess.endTime), 'hh:mm a');
-                  } catch {
-                    formattedStart = sess.startTime || '';
-                    formattedEnd = sess.endTime || '';
-                  }
-
-                  const sBlock = sess.studyBlockId
-                    ? studyBlocks.find((b) => b.id === sess.studyBlockId)
-                    : null;
-                  const subject = sBlock?.subjectId ? subjectMap.get(sBlock.subjectId) : null;
-
-                  return (
-                    <div
-                      key={sess.id || idx}
-                      className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/30 p-3 hover:bg-[hsl(var(--muted))]/50 transition-colors"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2.5">
-                          <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 mt-0.5">
-                            <Clock className="h-3.5 w-3.5" />
-                          </div>
-                          <div>
-                            <div className="font-medium text-xs sm:text-sm text-[hsl(var(--foreground))]">
-                              {sess.title || (sess.type === 'manual' ? 'Manual Study Session' : 'Study Session')}
-                            </div>
-                            <div className="text-[11px] text-[hsl(var(--muted-foreground))] mt-0.5">
-                              {formattedStart && formattedEnd ? `${formattedStart} – ${formattedEnd}` : 'Untimed'}
-                            </div>
-                            {subject && (
-                              <div
-                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium mt-1.5"
-                                style={{
-                                  backgroundColor: `${subject.color}18`,
-                                  color: subject.color,
-                                  borderColor: `${subject.color}40`,
-                                }}
-                              >
-                                {getSubjectDisplayName(subject)}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="text-right">
-                          <span className="font-semibold text-xs text-emerald-600 dark:text-emerald-400">
-                            {sess.durationMinutes} min
-                          </span>
-                          <div className="text-[10px] text-[hsl(var(--muted-foreground))] uppercase tracking-wider mt-0.5">
-                            {sess.type}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Section: Topics Completed on this Day */}
-          {completedActivities.length > 0 && (
-            <div>
-              <h3 className="text-xs sm:text-sm font-semibold text-[hsl(var(--foreground))] flex items-center gap-1.5 mb-2.5">
-                <CheckCircle2 className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
-                Topics Completed First Time ({completedActivities.length})
-              </h3>
-              <div className="space-y-1.5">
-                {completedActivities.map((act, idx) => (
-                  <div
-                    key={act.id || `comp-${idx}`}
-                    className="flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/20 px-3 py-2 text-xs"
-                  >
-                    <BookOpen className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
-                    <span className="text-[hsl(var(--foreground))] truncate">{act.description}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Section: Revisions on this Day */}
-          {revisedActivities.length > 0 && (
-            <div>
-              <h3 className="text-xs sm:text-sm font-semibold text-[hsl(var(--foreground))] flex items-center gap-1.5 mb-2.5">
-                <RotateCcw className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                Revision Events ({revisedActivities.length})
-              </h3>
-              <div className="space-y-1.5">
-                {revisedActivities.map((act, idx) => (
-                  <div
-                    key={act.id || `rev-${idx}`}
-                    className="flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/20 px-3 py-2 text-xs"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
-                    <span className="text-[hsl(var(--foreground))] truncate">{act.description}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="p-3.5 sm:p-4 border-t border-[hsl(var(--border))] bg-[hsl(var(--muted))]/30 flex items-center justify-between">
-          <Link
-            href={plannerDateHref(dateStr)}
-            onClick={onClose}
-            className="inline-flex items-center gap-1.5 text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors"
-          >
+    <Modal
+      open={isOpen}
+      onClose={onClose}
+      size="lg"
+      eyebrow={`Day ${differenceInCalendarDays(activeDate, startOfYear(activeDate)) + 1} of ${format(activeDate, 'yyyy')}`}
+      title={currentDateFormatted}
+      bodyClassName="space-y-6"
+      footer={
+        <>
+          <Link href={plannerDateHref(dateStr)} onClick={onClose} className="btn btn-outline">
             <span>Open in Daily Planner</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
-
-          <button
-            onClick={onClose}
-            className="rounded-xl px-4 py-1.5 text-xs font-semibold bg-[hsl(var(--foreground))] text-[hsl(var(--background))] hover:opacity-90 transition-opacity"
-          >
+          <button type="button" onClick={onClose} className="btn btn-primary">
             Done
           </button>
+        </>
+      }
+    >
+      {/* Day navigation */}
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={handlePrevDay}
+          className="btn btn-outline btn-sm"
+          title="Previous day"
+          aria-label="Previous day"
+        >
+          <ChevronLeft className="h-4 w-4" weight="bold" aria-hidden="true" />
+          <span>Previous day</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleNextDay}
+          className="btn btn-outline btn-sm"
+          title="Next day"
+          aria-label="Next day"
+        >
+          <span>Next day</span>
+          <ChevronRight className="h-4 w-4" weight="bold" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Daily Totals */}
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {dayTotals.map((item) => (
+          <div key={item.label} className={cn('well flex min-w-0 flex-col-reverse gap-1.5 p-4', `tone-${item.tone}`)}>
+            <dt className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+              <item.icon className="h-4 w-4 shrink-0 text-tone" weight="fill" aria-hidden="true" />
+              <span className="min-w-0">{item.label}</span>
+            </dt>
+            <dd className="flex flex-wrap items-baseline gap-x-1.5">
+              <span className="figure text-2xl text-ink">{item.value}</span>
+              {item.note && <span className="text-xs text-ink-soft">{item.note}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      {/* Goal Progress Bar */}
+      {dailyGoalHours > 0 && (
+        <div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+            <p className="flex items-center gap-1.5 font-semibold text-ink">
+              <Target className={cn('h-4 w-4 shrink-0', goalMet ? 'text-sage' : 'text-rose')} aria-hidden="true" />
+              Daily Study Goal Status
+            </p>
+            <p className="num font-semibold text-ink-soft">
+              {totalMinutes > 0 ? (totalMinutes / 60).toFixed(1) : '0'} / {dailyGoalHours} hours
+            </p>
+          </div>
+          <div className={cn('meter meter-lg', goalMet && 'tone-sage')}>
+            <div className={cn('meter-fill', goalMet && 'meter-fill-tone')} style={{ width: `${goalPercent}%` }} />
+          </div>
         </div>
-      </motion.div>
-    </AnimatePresence>
+      )}
+
+      {/* Section: Study Sessions Timeline */}
+      <section aria-labelledby="day-sessions-title">
+        <h3 id="day-sessions-title" className="display mb-2 text-xl text-ink">
+          Study Sessions Recorded <span className="count align-middle font-sans">{sessions.length}</span>
+        </h3>
+
+        {sessions.length === 0 ? (
+          <p className="well px-5 py-7 text-center text-sm text-ink-soft">
+            No individual study sessions recorded for this date.
+          </p>
+        ) : (
+          <ul className="ledger">
+            {sessions.map((sess, idx) => {
+              let formattedStart = '';
+              let formattedEnd = '';
+              try {
+                formattedStart = format(parseISO(sess.startTime), 'hh:mm a');
+                formattedEnd = format(parseISO(sess.endTime), 'hh:mm a');
+              } catch {
+                formattedStart = sess.startTime || '';
+                formattedEnd = sess.endTime || '';
+              }
+
+              const sBlock = sess.studyBlockId
+                ? studyBlocks.find((b) => b.id === sess.studyBlockId)
+                : null;
+              const subject = sBlock?.subjectId ? subjectMap.get(sBlock.subjectId) : null;
+
+              return (
+                <li key={sess.id || idx} className="ledger-row group items-start gap-3.5">
+                  <span className="orb orb-sm" aria-hidden="true">
+                    <Clock weight="fill" />
+                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-base font-semibold text-ink wrap-anywhere">
+                      {sess.title || (sess.type === 'manual' ? 'Manual Study Session' : 'Study Session')}
+                    </p>
+                    <p className="num mt-0.5 text-sm text-ink-soft">
+                      {formattedStart && formattedEnd ? `${formattedStart} – ${formattedEnd}` : 'Untimed'}
+                    </p>
+                    <p className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                      {subject && <SubjectChip subject={subject} />}
+                      <span className="eyebrow">{sess.type}</span>
+                    </p>
+                  </div>
+
+                  <p className="num shrink-0 text-base font-semibold text-ink">{sess.durationMinutes} min</p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* Section: Topics Completed on this Day */}
+      {completedActivities.length > 0 && (
+        <section aria-labelledby="day-topics-title">
+          <h3 id="day-topics-title" className="display mb-2 text-xl text-ink">
+            Topics Completed First Time{' '}
+            <span className="count align-middle font-sans">{completedActivities.length}</span>
+          </h3>
+          <ul className="ledger">
+            {completedActivities.map((act, idx) => (
+              <li key={act.id || `comp-${idx}`} className="ledger-row items-start gap-3 py-3">
+                <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-sage" weight="fill" aria-hidden="true" />
+                <p className="min-w-0 flex-1 text-sm text-ink wrap-anywhere">{act.description}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Section: Revisions on this Day */}
+      {revisedActivities.length > 0 && (
+        <section aria-labelledby="day-revisions-title">
+          <h3 id="day-revisions-title" className="display mb-2 text-xl text-ink">
+            Revision Events <span className="count align-middle font-sans">{revisedActivities.length}</span>
+          </h3>
+          <ul className="ledger">
+            {revisedActivities.map((act, idx) => (
+              <li key={act.id || `rev-${idx}`} className="ledger-row items-start gap-3 py-3">
+                <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-gold" weight="bold" aria-hidden="true" />
+                <p className="min-w-0 flex-1 text-sm text-ink wrap-anywhere">{act.description}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </Modal>
   );
 }

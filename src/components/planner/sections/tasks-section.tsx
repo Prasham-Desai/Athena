@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   CheckSquare,
   Plus,
@@ -11,14 +11,18 @@ import {
   Calendar,
   Clock,
   Search,
+  Check,
   CheckCircle2,
-  Circle,
   ChevronDown,
-} from 'lucide-react';
-import { cn, formatDate, getRelativeDate, PRIORITY_CONFIG } from '@/lib/utils';
-import type { Task, TaskCategory, Priority } from '@/types';
-import type { ActiveTimerTarget } from '@/store/timer-store';
-import { SectionLoader, Skeleton } from '@/components/ui/loading';
+} from '@/components/ui/icons';
+import { cn, getRelativeDate, PRIORITY_CONFIG } from '@/lib/utils';
+import { getSubjectDisplayName, subjectStyle } from '@/lib/subject-display';
+import type { Task, TaskCategory, StudyBlock } from '@/types';
+import { useTimerStore, type ActiveTimerTarget } from '@/store/timer-store';
+import { SectionLoader } from '@/components/ui/loading';
+import { SectionHeading } from '@/components/ui/section-heading';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { EmptyState } from '@/components/shared/empty-state';
 
 type StatusFilter = 'all' | 'active' | 'completed';
 
@@ -37,18 +41,26 @@ const CATEGORY_OPTIONS: { value: TaskCategory | 'all'; label: string }[] = [
   { value: 'other', label: 'Other' },
 ];
 
-const CATEGORY_COLORS: Record<TaskCategory, string> = {
-  study: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
-  assignment: 'bg-purple-500/10 text-purple-600 dark:text-purple-400',
-  revision: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-  'exam-prep': 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
-  other: 'bg-gray-500/10 text-gray-600 dark:text-gray-400',
-};
+const CATEGORY_LABELS = Object.fromEntries(
+  CATEGORY_OPTIONS.map((option) => [option.value, option.label]),
+) as Record<string, string>;
+
+type TaskWithLegacyFields = Task & { completed_at?: string | null };
+
+type SubjectSummary = { id: string; name: string; color: string };
+
+const NO_SUBJECTS: SubjectSummary[] = [];
+const NO_BLOCKS: StudyBlock[] = [];
+
+const ROW_TRANSITION = { duration: 0.4, ease: [0.22, 1, 0.36, 1] } as const;
 
 interface TasksSectionProps {
   tasks: Task[];
   isLoading?: boolean;
   todayStr: string;
+  /** Optional: with `studyBlocks`, shows the subject a task is linked to. */
+  subjects?: SubjectSummary[];
+  studyBlocks?: StudyBlock[];
   onOpenAddTaskModal: () => void;
   onToggleTask: (id: string) => void;
   onEditTask: (task: Task) => void;
@@ -60,6 +72,8 @@ export function TasksSection({
   tasks,
   isLoading = false,
   todayStr,
+  subjects = NO_SUBJECTS,
+  studyBlocks = NO_BLOCKS,
   onOpenAddTaskModal,
   onToggleTask,
   onEditTask,
@@ -91,9 +105,9 @@ export function TasksSection({
       return true;
     });
 
-    const compareCompletedTasks = (a: Task, b: Task) => {
-      const compDateA = (a.completedAt || (a as any).completed_at || '').slice(0, 10);
-      const compDateB = (b.completedAt || (b as any).completed_at || '').slice(0, 10);
+    const compareCompletedTasks = (a: TaskWithLegacyFields, b: TaskWithLegacyFields) => {
+      const compDateA = (a.completedAt || a.completed_at || '').slice(0, 10);
+      const compDateB = (b.completedAt || b.completed_at || '').slice(0, 10);
 
       // 1. More recently completed calendar day first (e.g. today before earlier dates)
       const compDateDiff = compDateB.localeCompare(compDateA);
@@ -106,8 +120,8 @@ export function TasksSection({
       if (taskDateDiff !== 0) return taskDateDiff;
 
       // 3. Exact completedAt timestamp descending
-      const compAtA = a.completedAt || (a as any).completed_at || '';
-      const compAtB = b.completedAt || (b as any).completed_at || '';
+      const compAtA = a.completedAt || a.completed_at || '';
+      const compAtB = b.completedAt || b.completed_at || '';
       const compAtDiff = compAtB.localeCompare(compAtA);
       if (compAtDiff !== 0) return compAtDiff;
 
@@ -142,124 +156,103 @@ export function TasksSection({
 
   const hasMore = filteredTasks.length > displayLimit;
 
+  // Display only: the subject of the study block a task is linked to, if any.
+  const subjectByTaskId = useMemo(() => {
+    const subjectById = new Map(subjects.map((subject) => [subject.id, subject]));
+    const map = new Map<string, SubjectSummary>();
+    studyBlocks.forEach((block) => {
+      const linkedTaskId = block.taskId || block.task_id;
+      const subject = subjectById.get(block.subjectId);
+      if (linkedTaskId && subject && !map.has(linkedTaskId)) map.set(linkedTaskId, subject);
+    });
+    return map;
+  }, [subjects, studyBlocks]);
+
+  // Display only: which task the focus timer is bound to.
+  const activeTarget = useTimerStore((state) => state.activeTarget);
+  const isMainRunning = useTimerStore((state) => state.isMainRunning);
+
+  const statusCounts: Record<StatusFilter, number> = {
+    all: tasks.length,
+    active: tasks.filter((t) => !t.completed).length,
+    completed: tasks.filter((t) => t.completed).length,
+  };
+  // The counts ride inside the label so they can step aside on phones, where
+  // three labels and three counts do not fit one row; the heading shows the count there.
+  const statusOptions = STATUS_TABS.map((tab) => ({
+    value: tab.value,
+    label: (
+      <span className="inline-flex items-center gap-1.5">
+        {tab.label}
+        {!isLoading && <span className="count hidden sm:inline-flex">{statusCounts[tab.value]}</span>}
+      </span>
+    ),
+    ariaLabel: isLoading ? tab.label : `${tab.label}, ${statusCounts[tab.value]} tasks`,
+  }));
+
   return (
-    <section className="rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 sm:p-6 shadow-sm min-w-0">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-[hsl(var(--border))] min-w-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-500 shrink-0">
-            <CheckSquare className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-bold text-[hsl(var(--foreground))]">Tasks</h2>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-semibold">
+    <section className="card h-full min-w-0 p-5 sm:p-7" aria-labelledby="planner-tasks-heading">
+      <SectionHeading
+        id="planner-tasks-heading"
+        title={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            Tasks
+            {!isLoading && (
+              <span className="count font-sans tracking-normal">
+                <span className="sr-only">Showing </span>
                 {filteredTasks.length}
               </span>
-            </div>
-            <p className="text-xs text-[hsl(var(--muted-foreground))] truncate">
-              Actionable outcomes, priorities, and study goals
-            </p>
-          </div>
-        </div>
-
-        {/* Add Task Button */}
-        <button
-          onClick={onOpenAddTaskModal}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-semibold hover:opacity-95 shadow-md shadow-emerald-500/20 transition self-start sm:self-auto shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Task</span>
-        </button>
-      </div>
+            )}
+          </span>
+        }
+        description="Actionable outcomes, priorities, and study goals"
+        action={
+          <button type="button" onClick={onOpenAddTaskModal} className="btn btn-outline btn-sm">
+            <Plus className="h-4 w-4" weight="bold" aria-hidden="true" />
+            Add Task
+          </button>
+        }
+      />
 
       {/* Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4 min-w-0">
-        {/* Status Tabs with Counts */}
-        <LayoutGroup id="tasks-status-tabs">
-          <div className="flex items-center p-1 rounded-xl bg-[hsl(var(--muted))] text-xs font-semibold shrink-0 relative select-none">
-            {STATUS_TABS.map((tab) => {
-              const isSelected = statusFilter === tab.value;
-              const count =
-                tab.value === 'all'
-                  ? tasks.length
-                  : tab.value === 'active'
-                  ? tasks.filter((t) => !t.completed).length
-                  : tasks.filter((t) => t.completed).length;
+      <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2.5">
+        <SegmentedControl
+          value={statusFilter}
+          onChange={(value) => {
+            setStatusFilter(value);
+            setDisplayLimit(15);
+          }}
+          options={statusOptions}
+          layoutId="planner-tasks-status"
+          ariaLabel="Filter tasks by status"
+        />
 
-              return (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter(tab.value);
-                    setDisplayLimit(15);
-                  }}
-                  className={cn(
-                    'relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 active:scale-95 cursor-pointer flex items-center gap-1.5 z-10',
-                    isSelected
-                      ? 'text-[hsl(var(--foreground))] font-bold'
-                      : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-                  )}
-                >
-                  {isSelected && (
-                    <motion.div
-                      layoutId="tasks-status-active-pill"
-                      className="absolute inset-0 bg-[hsl(var(--card))] rounded-lg shadow-sm border border-[hsl(var(--border))]/60 gpu-smooth"
-                      style={{ willChange: 'transform' }}
-                      transition={{
-                        type: 'spring',
-                        stiffness: 450,
-                        damping: 35,
-                      }}
-                    />
-                  )}
-                  <span className="relative z-10">{tab.label}</span>
-                  {isLoading ? <Skeleton className="relative z-10 h-4 w-5 rounded-md" /> : <span
-                    className={cn(
-                      'relative z-10 text-[10px] px-1.5 py-0.5 rounded-md font-mono transition-colors',
-                      tab.value === 'active'
-                        ? 'bg-emerald-500/15 text-emerald-400 font-bold'
-                        : tab.value === 'completed'
-                        ? 'bg-indigo-500/15 text-indigo-400 font-bold'
-                        : 'bg-[hsl(var(--muted-foreground))]/15'
-                    )}
-                  >
-                    {count}
-                  </span>}
-                </button>
-              );
-            })}
-          </div>
-        </LayoutGroup>
+        <select
+          value={categoryFilter}
+          onChange={(e) => {
+            setCategoryFilter(e.target.value as TaskCategory | 'all');
+            setDisplayLimit(8);
+          }}
+          aria-label="Filter tasks by category"
+          className="field field-sm w-auto max-w-full"
+        >
+          {CATEGORY_OPTIONS.map((cat) => (
+            <option key={cat.value} value={cat.value}>
+              {cat.label}
+            </option>
+          ))}
+        </select>
 
-        {/* Category & Search */}
-        <div className="flex items-center gap-2 flex-1 sm:max-w-md min-w-0">
-          <select
-            value={categoryFilter}
-            onChange={(e) => {
-              setCategoryFilter(e.target.value as TaskCategory | 'all');
-              setDisplayLimit(8);
-            }}
-            className="px-2.5 py-1.5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] text-xs text-[hsl(var(--foreground))] capitalize shrink-0 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-          >
-            {CATEGORY_OPTIONS.map((cat) => (
-              <option key={cat.value} value={cat.value}>
-                {cat.label}
-              </option>
-            ))}
-          </select>
-
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[hsl(var(--muted-foreground))]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search tasks…"
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] text-xs text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]/60 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-            />
-          </div>
+        <div className="search min-w-[13rem] flex-1">
+          <Search aria-hidden="true" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search tasks…"
+            aria-label="Search tasks"
+            className="field field-sm"
+          />
         </div>
       </div>
 
@@ -267,123 +260,118 @@ export function TasksSection({
       {isLoading ? (
         <SectionLoader rows={4} />
       ) : filteredTasks.length === 0 ? (
-        <div className="py-12 text-center flex flex-col items-center justify-center rounded-2xl border border-dashed border-[hsl(var(--border))] bg-[hsl(var(--muted))]/20 p-6 min-w-0">
-          <div className="w-12 h-12 rounded-2xl bg-[hsl(var(--muted))] flex items-center justify-center mb-3 text-[hsl(var(--muted-foreground))]">
-            <CheckSquare className="w-6 h-6" />
-          </div>
-          <h3 className="text-sm font-bold text-[hsl(var(--foreground))]">No tasks match your filter</h3>
-          <p className="text-xs text-[hsl(var(--muted-foreground))] max-w-sm mt-1">
-            {statusFilter === 'active'
+        <EmptyState
+          icon={CheckSquare}
+          title="No tasks match your filter"
+          description={
+            statusFilter === 'active'
               ? 'All active tasks are complete! Add a new task to continue.'
-              : 'Try selecting a different status or category filter.'}
-          </p>
-          <button
-            onClick={onOpenAddTaskModal}
-            className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-semibold hover:opacity-90 shadow-md shadow-emerald-500/20 transition active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Task</span>
-          </button>
-        </div>
+              : 'Try selecting a different status or category filter.'
+          }
+          actionLabel="Add Task"
+          onAction={onOpenAddTaskModal}
+          className="mt-2"
+        />
       ) : (
-        <div className="space-y-2.5 min-w-0">
-          <AnimatePresence>
-            {displayedTasks.map((task) => {
-              const pCfg = PRIORITY_CONFIG[task.priority || 'medium'];
-              const catClass = CATEGORY_COLORS[task.category] || CATEGORY_COLORS.other;
-              const isDueToday = task.date === todayStr;
+        <>
+          <ul className="ledger min-w-0">
+            <AnimatePresence initial={false}>
+              {displayedTasks.map((task) => {
+                const pCfg = PRIORITY_CONFIG[task.priority || 'medium'] ?? PRIORITY_CONFIG.medium;
+                const isDueToday = task.date === todayStr;
+                const subject = subjectByTaskId.get(task.id);
+                const isActive =
+                  activeTarget?.type === 'task' && (activeTarget.taskId === task.id || activeTarget.id === task.id);
+                const priorityTag = <span className={cn('tag', `tag-${pCfg.tone}`)}>{pCfg.label}</span>;
 
-              return (
-                <motion.div
-                  key={task.id}
-                  layout
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.98 }}
-                  className={cn(
-                    'group flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border transition-all min-w-0',
-                    task.completed
-                      ? 'border-emerald-500/20 bg-emerald-500/5 opacity-70'
-                      : 'border-[hsl(var(--border))] bg-[hsl(var(--background))]/70 hover:border-emerald-500/40 hover:bg-[hsl(var(--card))]'
-                  )}
-                >
-                  {/* Left: Checkbox & Title/Description */}
-                  <div className="flex items-start gap-3 min-w-0 flex-1">
-                    <button
-                      onClick={() => onToggleTask(task.id)}
-                      className="mt-0.5 text-[hsl(var(--muted-foreground))] hover:text-emerald-500 transition shrink-0"
-                      title={task.completed ? 'Mark incomplete' : 'Mark completed'}
-                    >
-                      {task.completed ? (
-                        <CheckCircle2 className="w-5 h-5 text-emerald-500 fill-emerald-500/10" />
-                      ) : (
-                        <Circle className="w-5 h-5 hover:text-emerald-400" />
-                      )}
-                    </button>
-
-                    <div className="min-w-0 flex-1 pr-2">
-                      <h3
-                        className={cn(
-                          'text-sm font-semibold text-[hsl(var(--foreground))] break-words leading-snug',
-                          task.completed && 'line-through text-[hsl(var(--muted-foreground))]'
-                        )}
+                return (
+                  <motion.li
+                    key={task.id}
+                    layout="position"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.98 }}
+                    transition={ROW_TRANSITION}
+                    // The right padding gives back what the hover slide adds on the left,
+                    // so wrapped titles never re-flow under the pointer.
+                    className="ledger-row ledger-row-hover flex-wrap gap-x-4 gap-y-2.5 pr-3 [&:hover]:pr-1"
+                  >
+                    {/* Check, title and details */}
+                    <div className="flex min-w-0 flex-1 basis-60 items-start gap-4">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={task.completed}
+                        aria-label={task.completed ? `Mark ${task.title} incomplete` : `Mark ${task.title} completed`}
+                        onClick={() => onToggleTask(task.id)}
+                        title={task.completed ? 'Mark incomplete' : 'Mark completed'}
+                        className="check mt-0.5"
                       >
-                        {task.title}
-                      </h3>
+                        <Check weight="bold" aria-hidden="true" />
+                      </button>
 
-                      {task.description && (
-                        <p className="text-xs text-[hsl(var(--muted-foreground))] mt-1 line-clamp-1 break-words">
-                          {task.description}
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={cn(
+                            'text-base font-semibold wrap-anywhere',
+                            task.completed ? 'text-ink-soft line-through decoration-line-strong' : 'text-ink',
+                          )}
+                        >
+                          {task.title}
                         </p>
-                      )}
+
+                        {task.description && (
+                          <p className="mt-0.5 line-clamp-2 text-sm text-ink-soft wrap-anywhere">{task.description}</p>
+                        )}
+
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-soft">
+                          {subject && (
+                            <span className="flex min-w-0 items-center gap-1.5" style={subjectStyle(subject.color)}>
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-subject" aria-hidden="true" />
+                              <span className="wrap-anywhere">{getSubjectDisplayName(subject)}</span>
+                            </span>
+                          )}
+
+                          <span>{CATEGORY_LABELS[task.category] ?? task.category}</span>
+
+                          {task.date &&
+                            (isDueToday && !task.completed ? (
+                              <span className="tag tag-gold">
+                                <Calendar aria-hidden="true" />
+                                Due Today
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1.5">
+                                <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span className="num">{getRelativeDate(task.date)}</span>
+                              </span>
+                            ))}
+
+                          {task.completed && task.actualMinutes ? (
+                            <span className="flex items-center gap-1.5 font-semibold text-sage-ink">
+                              <CheckCircle2 className="h-4 w-4 shrink-0" weight="fill" aria-hidden="true" />
+                              <span className="num">Studied {task.actualMinutes}m</span>
+                            </span>
+                          ) : task.estimatedMinutes ? (
+                            <span className="flex items-center gap-1.5">
+                              <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                              <span className="num">Est: {task.estimatedMinutes}m</span>
+                            </span>
+                          ) : null}
+
+                          {/* On phones the priority sits with the details; from `sm` it moves beside the actions */}
+                          <span className="inline-flex sm:hidden">{priorityTag}</span>
+                        </div>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Right: Date, Estimates, Tags, and Actions (All on the far right) */}
-                  <div className="flex flex-wrap items-center justify-between md:justify-end gap-x-4 gap-y-2 shrink-0 pt-2.5 md:pt-0 border-t md:border-t-0 border-[hsl(var(--border))]/50">
-                    {/* Date & Est. Timing */}
-                    <div className="flex items-center gap-3 text-xs text-[hsl(var(--muted-foreground))]">
-                      {task.date && (
-                        <span className="inline-flex items-center gap-1.5 shrink-0 font-medium">
-                          <Calendar className="w-3.5 h-3.5 text-[hsl(var(--muted-foreground))]" />
-                          <span>{getRelativeDate(task.date)}</span>
-                        </span>
-                      )}
+                    {/* Priority and actions: drop under the text when the row is narrow */}
+                    <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
+                      <span className="mr-1 hidden sm:inline-flex">{priorityTag}</span>
 
-                      {task.completed && task.actualMinutes ? (
-                        <span className="inline-flex items-center gap-1.5 shrink-0 text-emerald-400 font-medium">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Studied {task.actualMinutes}m</span>
-                        </span>
-                      ) : task.estimatedMinutes ? (
-                        <span className="inline-flex items-center gap-1.5 shrink-0 text-blue-400 font-medium">
-                          <Clock className="w-3.5 h-3.5" />
-                          <span>Est: {task.estimatedMinutes}m</span>
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {/* Tags: Due Today, Category, Difficulty / Priority */}
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {isDueToday && !task.completed && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">
-                          Due Today
-                        </span>
-                      )}
-
-                      <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize shrink-0', catClass)}>
-                        {task.category}
-                      </span>
-
-                      <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize shrink-0', pCfg.bg, pCfg.text)}>
-                        {task.priority}
-                      </span>
-                    </div>
-
-                    {/* Actions: Timer Button, Edit, Delete */}
-                    <div className="flex items-center gap-1.5 shrink-0 pl-1 md:pl-2 md:border-l md:border-[hsl(var(--border))]/60">
                       {!task.completed && (
                         <button
+                          type="button"
                           onClick={() =>
                             onStartFocus({
                               type: 'task',
@@ -392,49 +380,59 @@ export function TasksSection({
                               title: task.title,
                             })
                           }
-                          title="Start Timer for this task"
-                          className="inline-flex items-center justify-center gap-1.5 pl-[9px] pr-3 h-7 rounded-xl bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 text-xs font-semibold border border-emerald-500/25 shadow-sm transition active:scale-95 leading-none shrink-0"
+                          title={isActive ? 'The timer is tracking this task' : 'Start Timer for this task'}
+                          aria-pressed={isActive}
+                          className={cn('btn btn-sm shrink-0', isActive ? 'btn-ink' : 'btn-outline')}
                         >
-                          <Play className="w-3 h-3 fill-current shrink-0" />
-                          <span className="leading-none translate-y-[1px]">Timer</span>
+                          {isActive && isMainRunning ? (
+                            <span className="live-dot text-coral" aria-hidden="true" />
+                          ) : (
+                            <Play className="h-3.5 w-3.5" weight="fill" aria-hidden="true" />
+                          )}
+                          {isActive ? 'Active' : 'Start'}
                         </button>
                       )}
 
                       <button
+                        type="button"
                         onClick={() => onEditTask(task)}
                         title="Edit task"
-                        className="p-1.5 rounded-lg text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] transition"
+                        aria-label={`Edit ${task.title}`}
+                        className="btn btn-ghost btn-icon btn-sm shrink-0"
                       >
-                        <Edit2 className="w-3.5 h-3.5" />
+                        <Edit2 className="h-4 w-4" aria-hidden="true" />
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => onDeleteTask(task.id)}
                         title="Delete task"
-                        className="p-1.5 rounded-lg text-[hsl(var(--muted-foreground))] hover:bg-red-500/10 hover:text-red-400 transition"
+                        aria-label={`Delete ${task.title}`}
+                        className="btn btn-ghost btn-icon btn-sm shrink-0 hover:bg-berry-soft hover:text-berry-ink"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
 
           {/* Show More Button if tasks exceed limit */}
           {hasMore && (
-            <div className="pt-2 text-center">
+            <div className="mt-4 flex justify-center border-t border-line pt-5">
               <button
+                type="button"
                 onClick={() => setDisplayLimit((prev) => prev + 12)}
-                className="inline-flex items-center gap-1 px-4 py-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 hover:bg-[hsl(var(--muted))] text-xs font-semibold text-[hsl(var(--foreground))] transition"
+                className="btn btn-outline btn-sm"
               >
-                <span>Show More ({filteredTasks.length - displayLimit} remaining)</span>
-                <ChevronDown className="w-3.5 h-3.5" />
+                Show More ({filteredTasks.length - displayLimit} remaining)
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           )}
-        </div>
+        </>
       )}
     </section>
   );

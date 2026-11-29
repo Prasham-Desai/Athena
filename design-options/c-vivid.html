@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Athena — Option C · Vivid</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<style>
+:root{
+  --bg:#F2F4FB; --ink:#0F1430; --muted:#5C6485; --faint:#9AA1BD; --line:rgba(15,20,48,.08); --card:#fff;
+  --blue:#2B4BFF; --cyan:#19C8F0; --green:#0FBF8F; --lime:#86E36B; --orange:#FF9A3D; --pink:#FF4F81; --violet:#7B5CFF; --mag:#E66BFF; --yellow:#FFC93C;
+  --g-blue:linear-gradient(135deg,#2B4BFF 0%,#3F7BFF 48%,#19C8F0 100%);
+  --g-green:linear-gradient(135deg,#0BB489 0%,#27CF93 50%,#86E36B 100%);
+  --g-fire:linear-gradient(135deg,#FF9A3D 0%,#FF6A5B 50%,#FF4F81 100%);
+  --g-violet:linear-gradient(135deg,#6A4BFF 0%,#9A62FF 50%,#E66BFF 100%);
+  --shadow:0 24px 50px -28px rgba(27,40,120,.35),0 2px 4px rgba(27,40,120,.04);
+  --ease:cubic-bezier(.22,1,.36,1); --spring:cubic-bezier(.34,1.56,.64,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:15px}
+body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh;overflow-x:hidden}
+a{color:inherit;text-decoration:none} button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+h1,h2,h3,.big{font-family:"Bricolage Grotesque",sans-serif;letter-spacing:-.035em}
+
+.app{display:grid;grid-template-columns:256px minmax(0,1fr);gap:26px;max-width:1480px;margin:0 auto;padding:22px}
+.card{background:var(--card);border-radius:28px;box-shadow:var(--shadow);padding:26px;transition:transform .5s var(--spring),box-shadow .5s var(--ease)}
+.tilt:hover{transform:translateY(-6px) rotate(-.6deg);box-shadow:0 36px 60px -26px rgba(27,40,120,.45)}
+
+/* Sidebar */
+.side{position:sticky;top:22px;height:calc(100vh - 44px);padding:22px 16px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:12px;padding:2px 8px 22px}
+.logo{width:44px;height:44px;border-radius:15px;background:var(--g-blue);display:grid;place-items:center;box-shadow:0 12px 24px -8px rgba(43,75,255,.7)}
+.logo svg{width:27px;height:27px}
+.brand b{font-family:"Bricolage Grotesque";font-size:1.45rem;font-weight:800;letter-spacing:-.04em;display:block;line-height:1}
+.brand span{font-size:.72rem;color:var(--muted);font-weight:600}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav a{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:16px;color:var(--muted);font-weight:700;font-size:.93rem;transition:background .25s,color .25s,transform .4s var(--spring)}
+.nav a .ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:1.2rem;background:color-mix(in srgb,var(--c) 13%,#fff);color:var(--c);transition:transform .5s var(--spring)}
+.nav a:hover{color:var(--ink);background:#F4F6FD;transform:translateX(3px)}
+.nav a:hover .ic{transform:rotate(-10deg) scale(1.08)}
+.nav a.on{color:var(--ink);background:#EEF2FF}
+.nav a.on .ic{background:var(--g-blue);color:#fff;box-shadow:0 8px 16px -6px rgba(43,75,255,.7)}
+.cap{font-size:.68rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--faint)}
+.side .cap{padding:20px 10px 10px}
+.years{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;border-radius:16px;background:#F2F4FB}
+.years button{padding:9px 0;border-radius:12px;font-weight:800;font-size:.82rem;color:var(--muted)}
+.years button.on{background:#fff;color:var(--blue);box-shadow:0 6px 14px -6px rgba(27,40,120,.4)}
+.side-foot{margin-top:auto;padding:14px 16px;border-radius:20px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:12px}
+.pulse{width:10px;height:10px;border-radius:50%;background:#5CF2C7;animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(92,242,199,.7)}70%{box-shadow:0 0 0 10px rgba(92,242,199,0)}100%{box-shadow:0 0 0 0 rgba(92,242,199,0)}}
+.side-foot small{display:block;opacity:.7;font-size:.72rem;font-weight:600}
+.side-foot b{font-family:"Bricolage Grotesque";font-weight:700;font-size:1.1rem;font-variant-numeric:tabular-nums}
+
+.top{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.top .where{flex:1;min-width:0}
+.search{display:flex;align-items:center;gap:10px;height:48px;padding:0 18px;width:300px;border-radius:999px;background:#fff;color:var(--muted);font-size:.9rem;font-weight:500;box-shadow:var(--shadow)}
+.ibtn{width:48px;height:48px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:1.25rem;box-shadow:var(--shadow);transition:transform .5s var(--spring)}
+.ibtn:hover{transform:rotate(-12deg) scale(1.08)}
+
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:22px}
+.c8{grid-column:span 8}.c7{grid-column:span 7}.c5{grid-column:span 5}.c4{grid-column:span 4}.c3{grid-column:span 3}.c12{grid-column:span 12}
+
+/* Hero tile */
+.hero{background:var(--g-blue);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:36px 36px 36px 40px;position:relative;overflow:hidden;box-shadow:0 34px 60px -30px rgba(43,75,255,.75)}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;border:44px solid rgba(255,255,255,.09);pointer-events:none}
+.hero::before{width:420px;height:420px;right:-120px;top:-170px}
+.hero::after{width:260px;height:260px;right:160px;bottom:-190px;border-width:34px}
+.hero>*{position:relative}
+.hero .cap{color:rgba(255,255,255,.8)}
+.hero h1{font-size:clamp(2.1rem,1.2rem + 2vw,3rem);font-weight:800;line-height:1.02;letter-spacing:-.025em;margin:12px 0 16px}
+.hero h1 span{display:block}
+.hero h1 .hl{display:inline-block;color:var(--ink);background:#FFE066;padding:.04em .26em .1em;border-radius:.3em;transform:rotate(-1.5deg);margin-top:.16em;white-space:nowrap}
+.hero p{font-size:1.05rem;max-width:30rem;color:rgba(255,255,255,.9);font-weight:500}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.btn{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 24px;border-radius:18px;font-weight:800;font-size:.95rem;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+.btn-white{background:#fff;color:var(--blue);box-shadow:0 6px 0 rgba(8,20,110,.35)}
+.btn-white:hover{transform:translateY(-2px);box-shadow:0 8px 0 rgba(8,20,110,.35)}
+.btn-white:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(8,20,110,.35)}
+.btn-glass{background:rgba(255,255,255,.16);color:#fff;border:1.5px solid rgba(255,255,255,.4)}
+.btn-glass:hover{background:rgba(255,255,255,.26);transform:translateY(-2px)}
+.owl{width:220px;height:220px;flex-shrink:0;animation:bob 5s var(--ease) infinite alternate;filter:drop-shadow(0 22px 22px rgba(8,20,110,.35))}
+@keyframes bob{to{transform:translateY(-10px) rotate(2deg)}}
+.owl .lid{transform-box:fill-box;transform-origin:center;transform:scaleY(0);animation:blink 5s infinite}
+@keyframes blink{0%,46%,50%,100%{transform:scaleY(0)}48%{transform:scaleY(1)}}
+
+/* Goal tile */
+.goal{background:var(--g-green);color:#06231A;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative;overflow:hidden;box-shadow:0 34px 60px -30px rgba(15,191,143,.8)}
+.goal .cap{color:rgba(6,35,26,.7)}
+.ring{position:relative;width:186px;height:186px;margin:14px 0 12px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .track{stroke:rgba(255,255,255,.35)}
+.ring .arc{stroke:#fff;stroke-linecap:round;stroke-dasharray:540;stroke-dashoffset:313;transition:stroke-dashoffset 1.6s var(--ease) .3s;filter:drop-shadow(0 6px 10px rgba(6,35,26,.25))}
+.ring .mid{position:absolute;inset:0;display:grid;place-content:center}
+.ring .mid b{font-family:"Bricolage Grotesque";font-size:3rem;font-weight:800;line-height:.95;letter-spacing:-.05em}
+.ring .mid small{font-size:.8rem;font-weight:700;opacity:.75}
+.goal p{font-weight:700;font-size:.95rem}
+
+/* Small tiles */
+.tile{display:flex;flex-direction:column;gap:14px;min-height:168px;position:relative;overflow:hidden}
+.tile .ico{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-size:1.5rem;transition:transform .6s var(--spring)}
+.tile:hover .ico{transform:rotate(-12deg) scale(1.12)}
+.tile .big{font-size:2.7rem;font-weight:800;line-height:.9}
+.tile .big small{font-family:"Plus Jakarta Sans";font-size:.85rem;font-weight:700;letter-spacing:0;margin-left:6px;opacity:.75}
+.tile span.l{font-weight:700;font-size:.88rem;opacity:.85}
+.tile.fire{background:var(--g-fire);color:#fff;box-shadow:0 30px 50px -26px rgba(255,79,129,.8)}
+.tile.exam{background:var(--g-violet);color:#fff;box-shadow:0 30px 50px -26px rgba(123,92,255,.8)}
+.tile.fire .ico,.tile.exam .ico{background:rgba(255,255,255,.22)}
+.tile .bubble{position:absolute;right:-34px;bottom:-34px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.14)}
+.tile.plain .ico.g{background:#DDF7EE;color:var(--green)} .tile.plain .ico.y{background:#FFF1CC;color:#C98A00}
+.tile.plain span.l{color:var(--muted)}
+.week{display:flex;gap:5px}
+.week i{width:22px;height:22px;border-radius:8px;background:rgba(255,255,255,.3);display:grid;place-items:center;font-style:normal;font-size:.62rem;font-weight:800}
+.week i.d{background:#fff;color:var(--pink)}
+
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}
+.head h2{font-size:1.55rem;font-weight:800}
+.head p{color:var(--muted);font-size:.86rem;margin-top:2px;font-weight:500}
+.more{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:12px;background:#EEF2FF;color:var(--blue);font-weight:800;font-size:.82rem;white-space:nowrap;transition:transform .4s var(--spring),background .25s}
+.more:hover{transform:translateX(3px);background:#E2E8FF}
+
+/* Tasks */
+.tasks{display:grid;gap:10px}
+.task{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:20px;background:#F6F8FE;border:2px solid transparent;transition:transform .4s var(--spring),border-color .25s,background .25s}
+.task:hover{transform:scale(1.012);border-color:#D9E1FF;background:#fff}
+.task.live{background:#EEF2FF;border-color:#BFCBFF}
+.chk{width:28px;height:28px;border-radius:10px;border:2.5px solid #C9D0EA;background:#fff;flex-shrink:0;display:grid;place-items:center;font-size:1rem;color:transparent;transition:transform .4s var(--spring)}
+.task:hover .chk{transform:scale(1.12)}
+.chk.done{background:var(--green);border-color:var(--green);color:#fff}
+.task .t{min-width:0;flex:1}
+.task .t b{display:block;font-weight:700;font-size:.97rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task.done .t b{color:var(--faint);text-decoration:line-through}
+.task .t span{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:.8rem;margin-top:2px;font-weight:500}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px}
+.pill{padding:5px 11px;border-radius:999px;font-size:.7rem;font-weight:800;white-space:nowrap}
+.pill.hi{background:#FFE1EA;color:#D12A5E}.pill.md{background:#FFF1CC;color:#9A6A00}.pill.lo{background:#DDF7EE;color:#0A8A66}
+.go{height:38px;padding:0 16px;border-radius:13px;background:#fff;box-shadow:0 3px 0 #D4DBF3;font-weight:800;font-size:.82rem;white-space:nowrap;transition:transform .15s,box-shadow .15s}
+.go:active{transform:translateY(2px);box-shadow:0 1px 0 #D4DBF3}
+.go.on{background:var(--blue);color:#fff;box-shadow:0 3px 0 #1630B8}
+
+/* Timer */
+.timer{background:#0F1430;color:#fff;display:flex;flex-direction:column;position:relative;overflow:hidden;box-shadow:0 34px 60px -30px rgba(15,20,48,.8)}
+.timer::before{content:"";position:absolute;right:-100px;top:-120px;width:340px;height:340px;border-radius:50%;background:radial-gradient(closest-side,rgba(43,75,255,.6),transparent)}
+.timer::after{content:"";position:absolute;left:-120px;bottom:-160px;width:340px;height:340px;border-radius:50%;background:radial-gradient(closest-side,rgba(25,200,240,.35),transparent)}
+.timer>*{position:relative}
+.timer .cap{color:#5CF2C7;display:flex;align-items:center;gap:8px}
+.clock{font-family:"Bricolage Grotesque";font-size:clamp(3.8rem,2.4rem + 3.2vw,5.6rem);font-weight:800;letter-spacing:-.05em;line-height:.95;margin:20px 0 8px;font-variant-numeric:tabular-nums}
+.clock span{color:#5CF2C7}
+.timer p{color:rgba(255,255,255,.75);font-size:.93rem;font-weight:500}
+.prog{height:12px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:20px 0 8px}
+.prog b{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#19C8F0,#5CF2C7);transform-origin:left;transition:transform 1.3s var(--ease)}
+.prog-meta{display:flex;justify-content:space-between;font-size:.8rem;color:rgba(255,255,255,.75);font-weight:600}
+.next{display:flex;align-items:center;gap:12px;margin-top:18px;padding:13px 16px;border-radius:18px;background:rgba(255,255,255,.08)}
+.next small{display:block;font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.65}
+.next b{display:block;font-size:.9rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.next div{min-width:0}
+.ctrl{display:flex;gap:10px;margin-top:auto;padding-top:20px}
+.ctrl .btn{flex:1;justify-content:center;height:50px}
+.btn-mint{background:#5CF2C7;color:#06231A;box-shadow:0 5px 0 #1FA883}
+.btn-mint:active{transform:translateY(3px);box-shadow:0 2px 0 #1FA883}
+.btn-dim{background:rgba(255,255,255,.12);color:#fff}
+
+/* Subjects */
+.subs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.sub{padding:20px;border-radius:24px;background:color-mix(in srgb,var(--c) 9%,#fff);border:2px solid color-mix(in srgb,var(--c) 18%,#fff);transition:transform .5s var(--spring),box-shadow .4s var(--ease),border-color .25s}
+.sub:hover{transform:translateY(-6px) rotate(-.5deg);border-color:var(--c);box-shadow:0 26px 40px -22px color-mix(in srgb,var(--c) 70%,transparent)}
+.sub-top{display:flex;align-items:flex-start;gap:14px}
+.sub .ic{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-size:1.45rem;flex-shrink:0;color:#fff;background:var(--c);box-shadow:0 10px 18px -8px var(--c);transition:transform .6s var(--spring)}
+.sub:hover .ic{transform:rotate(-12deg) scale(1.1)}
+.sub h3{font-family:"Plus Jakarta Sans";letter-spacing:-.01em;font-size:1rem;font-weight:800;line-height:1.3;min-width:0;flex:1}
+.sub .pc{font-family:"Bricolage Grotesque";font-weight:800;font-size:1.8rem;letter-spacing:-.05em;line-height:.9;color:color-mix(in srgb,var(--c) 70%,#0F1430)}
+.sub .pc small{font-size:.9rem}
+.sub .track{height:12px;border-radius:999px;background:#fff;overflow:hidden;margin:18px 0 10px}
+.sub .track b{display:block;height:100%;border-radius:999px;background:var(--c);box-shadow:inset 0 3px 0 rgba(255,255,255,.35);transform-origin:left;transition:transform 1.3s var(--ease)}
+.sub .meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:.8rem;font-weight:700}
+.sub .meta b{color:#B86A00}
+
+/* Chart */
+.totals{display:flex;gap:34px;margin-bottom:10px}
+.totals b{display:block;font-family:"Bricolage Grotesque";font-size:2.1rem;font-weight:800;letter-spacing:-.04em;line-height:1.05}
+.totals span{font-size:.8rem;color:var(--muted);font-weight:700}
+.chart{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;align-items:end;height:190px}
+.col{display:flex;flex-direction:column;align-items:center;gap:10px;height:100%;justify-content:flex-end}
+.col i{display:block;width:100%;max-width:48px;border-radius:14px;background:var(--b,#C9D4FF);box-shadow:inset 0 4px 0 rgba(255,255,255,.3);transform-origin:bottom;transition:transform 1s var(--spring)}
+.col span{font-size:.76rem;font-weight:800;color:var(--muted)}
+.col.today span{color:var(--pink)}
+
+.rev{display:grid;gap:10px}
+.rev li{list-style:none;display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:18px;background:#F6F8FE;transition:transform .4s var(--spring)}
+.rev li:hover{transform:translateX(4px)}
+.rev .n{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-family:"Bricolage Grotesque";font-weight:800;font-size:.95rem;background:#FFF1CC;color:#9A6A00;flex-shrink:0}
+.rev .t{flex:1;min-width:0}.rev .t b{display:block;font-size:.94rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rev .t span{color:var(--muted);font-size:.8rem;font-weight:500}
+
+.dock{display:none}
+
+.anim .rv{opacity:0;transform:translateY(34px) scale(.96);transition:opacity .8s var(--ease),transform .9s var(--spring);transition-delay:var(--d,0s)}
+.anim .rv.in{opacity:1;transform:none}
+.anim .ring .arc{stroke-dashoffset:540}.anim .in .ring .arc{stroke-dashoffset:313}
+.anim .prog b,.anim .sub .track b{transform:scaleX(0)}.anim .in .prog b,.anim .in .sub .track b{transform:scaleX(1)}
+.anim .col i{transform:scaleY(0)}.anim .in .col i{transform:scaleY(1)}
+.shot .side{height:852px}
+.shot *,.shot *::before,.shot *::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (max-width:1100px){
+  .app{grid-template-columns:minmax(0,1fr)}.side{display:none}
+  .c8,.c7,.c5,.c4{grid-column:span 12}.c3{grid-column:span 6}
+}
+@media (max-width:640px){
+  .hero h1 .hl{white-space:normal}
+  html{font-size:14px}.app{padding:14px 14px 108px}.grid{gap:14px}.card{padding:20px;border-radius:24px}
+  .search{display:none}.top{margin-bottom:14px}
+  .hero{grid-template-columns:1fr;padding:26px 22px}.owl{width:150px;height:150px;justify-self:center;order:-1}
+  .cta{flex-direction:column}.cta .btn{justify-content:center;width:100%}
+  .tile{min-height:150px}.tile .big{font-size:2.2rem}
+  .subs{grid-template-columns:1fr}.task .pill{display:none}.chart{gap:8px;height:160px}
+  .dock{display:flex;position:fixed;left:14px;right:14px;bottom:14px;z-index:5;height:68px;border-radius:24px;align-items:center;justify-content:space-around;padding:0 8px;background:#fff;box-shadow:0 20px 44px -14px rgba(27,40,120,.5)}
+  .dock a{display:grid;place-items:center;gap:2px;font-size:.62rem;font-weight:800;color:var(--muted);width:58px}
+  .dock a i{font-size:1.45rem}.dock a.on{color:var(--blue)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side card">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 5.5 24 12.5l17.5-7"/><circle cx="15.5" cy="18" r="5.6"/><circle cx="32.5" cy="18" r="5.6"/><path d="M24 21 11.5 43M24 21l12.5 22M17 34.5h14"/></svg></div>
+      <div><b>Athena</b><span>Wisdom in every session</span></div>
+    </div>
+    <nav class="nav">
+      <a class="on" href="#" style="--c:#2B4BFF"><span class="ic"><i class="ph-fill ph-squares-four"></i></span>Dashboard</a>
+      <a href="#" style="--c:#0FBF8F"><span class="ic"><i class="ph-fill ph-book-open"></i></span>Subjects</a>
+      <a href="#" style="--c:#FF6A5B"><span class="ic"><i class="ph-fill ph-calendar-dots"></i></span>Daily Planner</a>
+      <a href="#" style="--c:#E6A100"><span class="ic"><i class="ph-fill ph-notebook"></i></span>Notes</a>
+      <a href="#" style="--c:#7B5CFF"><span class="ic"><i class="ph-fill ph-arrow-counter-clockwise"></i></span>Revisions</a>
+      <a href="#" style="--c:#E6459B"><span class="ic"><i class="ph-fill ph-exam"></i></span>Exams</a>
+      <a href="#" style="--c:#19A8D8"><span class="ic"><i class="ph-fill ph-chart-bar"></i></span>Analytics</a>
+      <a href="#" style="--c:#5C6485"><span class="ic"><i class="ph-fill ph-gear-six"></i></span>Settings</a>
+    </nav>
+    <div class="cap">Under Graduate (UG)</div>
+    <div class="years"><button>1st</button><button>2nd</button><button class="on">3rd</button></div>
+    <div class="side-foot"><span class="pulse"></span><div><small>In session</small><b>24:18</b></div></div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div class="where"><span class="cap">Third Year · Sunday, 29 November</span></div>
+      <div class="search"><i class="ph ph-magnifying-glass"></i>Search topics, notes…</div>
+      <button class="ibtn" aria-label="Notifications"><i class="ph ph-bell"></i></button>
+    </div>
+
+    <div class="grid">
+      <section class="card hero c8 rv">
+        <div>
+          <span class="cap">Today's plan</span>
+          <h1><span>Good afternoon!</span><span class="hl">Let's make it count.</span></h1>
+          <p>3 tasks planned today. You're 3h 20m into an 8h goal — one focused session puts you past halfway.</p>
+          <div class="cta"><a class="btn btn-white" href="#"><i class="ph-fill ph-play"></i>Resume focus session</a><a class="btn btn-glass" href="#">Open study planner<i class="ph ph-arrow-right"></i></a></div>
+        </div>
+        <svg class="owl" viewBox="0 0 220 220" aria-hidden="true">
+          <path d="M54 74 44 26l42 30Z" fill="#fff"/><path d="M166 74l10-48-42 30Z" fill="#fff"/>
+          <path d="M36 126q-16 34 8 62 16-22 10-58Z" fill="#CFE0FF"/><path d="M184 126q16 34-8 62-16-22-10-58Z" fill="#CFE0FF"/>
+          <ellipse cx="110" cy="124" rx="76" ry="78" fill="#fff"/>
+          <ellipse cx="110" cy="150" rx="46" ry="45" fill="#E3EDFF"/>
+          <path d="M110 124 94 172M110 124l16 48M100 157h20" stroke="#2B4BFF" stroke-width="6.5" stroke-linecap="round" fill="none"/>
+          <circle cx="81" cy="98" r="29" fill="#0F1430"/><circle cx="139" cy="98" r="29" fill="#0F1430"/>
+          <circle cx="81" cy="98" r="21" fill="#fff"/><circle cx="139" cy="98" r="21" fill="#fff"/>
+          <circle cx="85" cy="100" r="10" fill="#0F1430"/><circle cx="135" cy="100" r="10" fill="#0F1430"/>
+          <circle cx="89" cy="96" r="3.5" fill="#fff"/><circle cx="139" cy="96" r="3.5" fill="#fff"/>
+          <ellipse class="lid" cx="81" cy="98" rx="21" ry="21" fill="#fff"/><ellipse class="lid" cx="139" cy="98" rx="21" ry="21" fill="#fff"/>
+          <path d="M110 108l-10 13h20Z" fill="#FFB02E"/>
+          <path d="M84 213q9-13 18 0M118 213q9-13 18 0" stroke="#FFB02E" stroke-width="6.5" stroke-linecap="round" fill="none"/>
+          <path d="M186 40l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" fill="#FFE066"/><path d="M26 92l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#FFE066"/>
+        </svg>
+      </section>
+
+      <section class="card goal c4 tilt rv" style="--d:.08s">
+        <span class="cap">Daily study goal</span>
+        <div class="ring"><svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="86" fill="none" stroke-width="16"/><circle class="arc" cx="100" cy="100" r="86" fill="none" stroke-width="16"/></svg><div class="mid"><b>42%</b><small>3h 20m of 8h</small></div></div>
+        <p>4h 40m left to reach your goal</p>
+      </section>
+
+      <section class="card tile fire c3 tilt rv"><span class="bubble"></span><div class="ico"><i class="ph-fill ph-flame"></i></div><div class="big">12<small>days</small></div><span class="l">Study streak</span><div class="week"><i class="d">M</i><i class="d">T</i><i class="d">W</i><i class="d">T</i><i class="d">F</i><i class="d">S</i><i class="d">S</i></div></section>
+      <section class="card tile exam c3 tilt rv" style="--d:.06s"><span class="bubble"></span><div class="ico"><i class="ph-fill ph-exam"></i></div><div class="big">12<small>days to go</small></div><span class="l">Next exam · Second Internal, Kayachikitsa</span></section>
+      <section class="card tile plain c3 tilt rv" style="--d:.12s"><div class="ico g"><i class="ph-fill ph-check-circle"></i></div><div class="big">2<small>of 5</small></div><span class="l">Tasks done today</span></section>
+      <section class="card tile plain c3 tilt rv" style="--d:.18s"><div class="ico y"><i class="ph-fill ph-arrow-counter-clockwise"></i></div><div class="big">7<small>topics</small></div><span class="l">Revisions due</span></section>
+
+      <section class="card c7 rv">
+        <div class="head"><div><h2>Today's Focus</h2><p>Your planned work, ready when you are.</p></div><a class="more" href="#">All tasks <i class="ph ph-arrow-right"></i></a></div>
+        <div class="tasks">
+          <div class="task live"><span class="chk"></span><div class="t"><b>Read Charaka Samhita — Chikitsasthana, Chapter 1</b><span><span><i class="dot" style="background:#2B4BFF"></i>Charak Samhita</span><span>45 min</span><span>In progress</span></span></div><span class="pill hi">High</span><button class="go on">Active</button></div>
+          <div class="task"><span class="chk"></span><div class="t"><b>Kayachikitsa — Jwara Chikitsa revision notes</b><span><span><i class="dot" style="background:#0FBF8F"></i>Kayachikitsa</span><span>60 min</span><span>Up next</span></span></div><span class="pill md">Medium</span><button class="go">Start</button></div>
+          <div class="task"><span class="chk"></span><div class="t"><b>Panchakarma — Vamana Karma practice questions</b><span><span><i class="dot" style="background:#FF9A3D"></i>Panchakarma &amp; Upakarma</span><span>30 min</span><span>Up next</span></span></div><span class="pill lo">Low</span><button class="go">Start</button></div>
+          <div class="task done"><span class="chk done"><i class="ph ph-check"></i></span><div class="t"><b>Shalya Tantra — Vrana classification flashcards</b><span><span><i class="dot" style="background:#7B5CFF"></i>Shalya Tantra</span><span>Completed</span></span></div></div>
+        </div>
+      </section>
+
+      <section class="card timer c5 rv" style="--d:.1s">
+        <span class="cap"><span class="pulse"></span>Focus session</span>
+        <div class="clock">00<span>:</span>24<span>:</span>18</div>
+        <p>Charaka Samhita — Chikitsasthana, Chapter 1</p>
+        <div class="prog"><b style="width:54%"></b></div>
+        <div class="prog-meta"><span>24 min studied</span><span>45 min planned</span></div>
+        <div class="next"><i class="ph ph-skip-forward" style="font-size:1.2rem"></i><div><small>Up next</small><b>Kayachikitsa — Jwara Chikitsa revision notes</b></div></div>
+        <div class="ctrl"><button class="btn btn-mint"><i class="ph-fill ph-pause"></i>Pause</button><button class="btn btn-dim"><i class="ph ph-stop"></i>Finish</button></div>
+      </section>
+
+      <section class="card c12 rv" id="subjects">
+        <div class="head"><div><h2>Subject progress</h2><p>706 of 1,851 topics complete · revision work is tracked separately</p></div><a class="more" href="#">View syllabus <i class="ph ph-arrow-right"></i></a></div>
+        <div class="subs">
+          <article class="sub" style="--c:#2B4BFF"><div class="sub-top"><div class="ic"><i class="ph-fill ph-scroll"></i></div><h3>Charak Samhita – 3</h3><div class="pc">46<small>%</small></div></div><div class="track"><b style="width:46%"></b></div><div class="meta"><span>176 / 383 topics</span><b>4 revisions due</b></div></article>
+          <article class="sub" style="--c:#0FBF8F"><div class="sub-top"><div class="ic"><i class="ph-fill ph-stethoscope"></i></div><h3>Kayachikitsa incl. Manasa Roga, Rasayana &amp; Vajikarana</h3><div class="pc">38<small>%</small></div></div><div class="track"><b style="width:38%"></b></div><div class="meta"><span>101 / 266 topics</span><span>No revisions due</span></div></article>
+          <article class="sub" style="--c:#7B5CFF"><div class="sub-top"><div class="ic"><i class="ph-fill ph-first-aid-kit"></i></div><h3>Shalya Tantra</h3><div class="pc">52<small>%</small></div></div><div class="track"><b style="width:52%"></b></div><div class="meta"><span>132 / 253 topics</span><b>2 revisions due</b></div></article>
+          <article class="sub" style="--c:#FF4F81"><div class="sub-top"><div class="ic"><i class="ph-fill ph-heartbeat"></i></div><h3>Prasuti Tantra evam Stree Roga</h3><div class="pc">31<small>%</small></div></div><div class="track"><b style="width:31%"></b></div><div class="meta"><span>73 / 236 topics</span><span>No revisions due</span></div></article>
+          <article class="sub" style="--c:#FF9A3D"><div class="sub-top"><div class="ic"><i class="ph-fill ph-baby"></i></div><h3>Kaumarabhritya</h3><div class="pc">27<small>%</small></div></div><div class="track"><b style="width:27%"></b></div><div class="meta"><span>57 / 210 topics</span><span>No revisions due</span></div></article>
+          <article class="sub" style="--c:#19A8D8"><div class="sub-top"><div class="ic"><i class="ph-fill ph-drop"></i></div><h3>Panchakarma &amp; Upakarma</h3><div class="pc">34<small>%</small></div></div><div class="track"><b style="width:34%"></b></div><div class="meta"><span>69 / 203 topics</span><b>1 revision due</b></div></article>
+        </div>
+      </section>
+
+      <section class="card c7 rv">
+        <div class="head"><div><h2>Weekly productivity</h2><p>Recorded study time · last 7 days</p></div><a class="more" href="#">Analytics <i class="ph ph-arrow-right"></i></a></div>
+        <div class="totals"><div><b>31h 40m</b><span>total this week</span></div><div><b>7 / 7</b><span>active days</span></div></div>
+        <div class="chart">
+          <div class="col"><i style="height:58%;--b:#2B4BFF"></i><span>Mon</span></div><div class="col"><i style="height:72%;--b:#19C8F0"></i><span>Tue</span></div><div class="col"><i style="height:44%;--b:#0FBF8F"></i><span>Wed</span></div><div class="col"><i style="height:88%;--b:#FFC93C"></i><span>Thu</span></div><div class="col"><i style="height:66%;--b:#FF9A3D"></i><span>Fri</span></div><div class="col"><i style="height:96%;--b:#7B5CFF"></i><span>Sat</span></div><div class="col today"><i style="height:42%;--b:#FF4F81"></i><span>Today</span></div>
+        </div>
+      </section>
+
+      <section class="card c5 rv" style="--d:.1s">
+        <div class="head"><div><h2>Revisions due</h2><p>Spaced repetition, ordered by urgency</p></div><a class="more" href="#">Queue <i class="ph ph-arrow-right"></i></a></div>
+        <ul class="rev">
+          <li><span class="n">R3</span><div class="t"><b>Jwara Nidana &amp; Samprapti</b><span>Kayachikitsa · due today</span></div><span class="pill md">Today</span></li>
+          <li><span class="n">R2</span><div class="t"><b>Vrana Shotha — stages</b><span>Shalya Tantra · due today</span></div><span class="pill md">Today</span></li>
+          <li><span class="n">R1</span><div class="t"><b>Rasayana Adhyaya — key shlokas</b><span>Charak Samhita · 2 days overdue</span></div><span class="pill hi">Overdue</span></li>
+          <li><span class="n">R4</span><div class="t"><b>Snehana &amp; Swedana indications</b><span>Panchakarma · due tomorrow</span></div><span class="pill lo">Tomorrow</span></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</div>
+
+<nav class="dock"><a class="on" href="#"><i class="ph-fill ph-squares-four"></i>Today</a><a href="#"><i class="ph ph-book-open"></i>Subjects</a><a href="#"><i class="ph ph-calendar-dots"></i>Planner</a><a href="#"><i class="ph ph-arrow-counter-clockwise"></i>Revise</a><a href="#"><i class="ph ph-dots-three"></i>More</a></nav>
+
+<script>
+if(location.search.includes('shot'))document.documentElement.classList.add('shot');
+if(!location.search.includes('shot')&&'IntersectionObserver' in window){
+  document.documentElement.classList.add('anim');
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
+  document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+}
+</script>
+</body>
+</html>

@@ -1,11 +1,20 @@
 'use client';
 
-import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
-import { Scroll, Stethoscope, GraduationCap, BookOpen, Loader2, type LucideIcon } from 'lucide-react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAcademicYearStore } from '@/store/academic-year-store';
+import { Check, ChevronDown, GraduationCap, Loader2 } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { subjectListHref } from '@/lib/routes';
+import type { AcademicYear } from '@/types';
+
+const ORDINALS = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+
+/** Short badge for a year: 1st, 2nd, 3rd… */
+export function yearOrdinal(year: Pick<AcademicYear, 'order_index'> | null | undefined): string {
+  if (!year) return '';
+  return ORDINALS[Math.max(0, (year.order_index || 1) - 1)] ?? `${year.order_index}th`;
+}
 
 function useAcademicYearSwitch() {
   const router = useRouter();
@@ -23,224 +32,128 @@ function useAcademicYearSwitch() {
   };
 }
 
-interface YearTheme {
-  icon: LucideIcon;
-  badge: string;
-  activeBg: string;
-  activeShadow: string;
-  activeBadge: string;
-  inactiveIcon: string;
-  inactiveHoverText: string;
-  inactiveHoverBg: string;
-  inactiveBadge: string;
-  dotColor: string;
+function useOrderedYears() {
+  const years = useAcademicYearStore((state) => state.years);
+  return [...years].sort((left, right) => left.order_index - right.order_index);
 }
 
-const YEAR_THEMES: Record<string, YearTheme> = {
-  year_1: {
-    icon: BookOpen,
-    badge: '1st',
-    activeBg: 'bg-gradient-to-r from-emerald-600 to-teal-600',
-    activeShadow: 'shadow-md shadow-emerald-500/25',
-    activeBadge: 'bg-white/20 text-white border-white/30',
-    inactiveIcon: 'text-[hsl(var(--muted-foreground))] group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors',
-    inactiveHoverText: 'hover:text-[hsl(var(--foreground))]',
-    inactiveHoverBg: 'hover:bg-[hsl(var(--accent))]',
-    inactiveBadge: 'text-[hsl(var(--muted-foreground))] border-[hsl(var(--border))] bg-[hsl(var(--muted))]/50',
-    dotColor: 'bg-emerald-400',
-  },
-  year_2: {
-    icon: Scroll,
-    badge: '2nd',
-    activeBg: 'bg-gradient-to-r from-blue-600 to-indigo-600',
-    activeShadow: 'shadow-md shadow-blue-500/25',
-    activeBadge: 'bg-white/20 text-white border-white/30',
-    inactiveIcon: 'text-[hsl(var(--muted-foreground))] group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors',
-    inactiveHoverText: 'hover:text-[hsl(var(--foreground))]',
-    inactiveHoverBg: 'hover:bg-[hsl(var(--accent))]',
-    inactiveBadge: 'text-[hsl(var(--muted-foreground))] border-[hsl(var(--border))] bg-[hsl(var(--muted))]/50',
-    dotColor: 'bg-blue-400',
-  },
-  year_3: {
-    icon: Stethoscope,
-    badge: '3rd',
-    activeBg: 'bg-gradient-to-r from-indigo-600 via-purple-600 to-violet-700',
-    activeShadow: 'shadow-md shadow-purple-500/25',
-    activeBadge: 'bg-white/20 text-white border-white/30',
-    inactiveIcon: 'text-[hsl(var(--muted-foreground))] group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors',
-    inactiveHoverText: 'hover:text-[hsl(var(--foreground))]',
-    inactiveHoverBg: 'hover:bg-[hsl(var(--accent))]',
-    inactiveBadge: 'text-[hsl(var(--muted-foreground))] border-[hsl(var(--border))] bg-[hsl(var(--muted))]/50',
-    dotColor: 'bg-purple-400',
-  },
-};
+/**
+ * Header control: shows the active academic year and opens a menu to switch.
+ */
+export function AcademicYearMenu() {
+  const { activeYearId, isLoading, isSwitching } = useAcademicYearStore();
+  const years = useOrderedYears();
+  const switchYear = useAcademicYearSwitch();
+  const activeYear = years.find((year) => year.id === activeYearId) || years[0];
 
-const DEFAULT_THEME: YearTheme = {
-  icon: GraduationCap,
-  badge: 'Yr',
-  activeBg: 'bg-gradient-to-r from-indigo-600 to-purple-600',
-  activeShadow: 'shadow-md shadow-indigo-500/20',
-  activeBadge: 'bg-white/20 text-white border-white/30',
-  inactiveIcon: 'text-[hsl(var(--muted-foreground))] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors',
-  inactiveHoverText: 'hover:text-[hsl(var(--foreground))]',
-  inactiveHoverBg: 'hover:bg-[hsl(var(--accent))]',
-  inactiveBadge: 'text-[hsl(var(--muted-foreground))] border-[hsl(var(--border))] bg-[hsl(var(--muted))]/50',
-  dotColor: 'bg-indigo-400',
-};
+  if (!activeYear) return null;
+  const busy = isLoading || isSwitching;
+
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        disabled={isSwitching}
+        aria-label={`Academic year: ${activeYear.name}. Change year`}
+        className="group/year flex h-10 min-w-0 items-center gap-2 rounded-full border border-line bg-surface-solid pl-3 pr-2.5 text-sm font-semibold text-ink transition-colors hover:border-line-strong disabled:opacity-60 data-[state=open]:border-line-strong"
+      >
+        {busy ? (
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-rose-ink" />
+        ) : (
+          <GraduationCap className="h-4 w-4 shrink-0 text-rose-ink" weight="fill" />
+        )}
+        <span className="truncate">
+          <span className="sm:hidden">{yearOrdinal(activeYear)} Year</span>
+          <span className="hidden sm:inline">{activeYear.name}</span>
+        </span>
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-soft transition-transform duration-300 group-data-[state=open]/year:rotate-180" weight="bold" />
+      </DropdownMenu.Trigger>
+
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={10}
+          className="popover z-[var(--z-popover)] min-w-[13.5rem] p-1.5 data-[state=closed]:animate-overlay-out data-[state=open]:animate-dialog-in"
+        >
+          <DropdownMenu.Label className="eyebrow px-3 pb-1.5 pt-2">Under Graduate (UG)</DropdownMenu.Label>
+          {years.map((year) => {
+            const isActive = year.id === activeYearId;
+            return (
+              <DropdownMenu.Item
+                key={year.id}
+                onSelect={() => void switchYear(year.id)}
+                className={cn('menu-item cursor-pointer', isActive && 'bg-well')}
+              >
+                <span
+                  className={cn(
+                    'flex h-7 w-9 shrink-0 items-center justify-center rounded-full text-2xs font-bold',
+                    isActive ? 'bg-brand' : 'bg-well text-ink-soft',
+                  )}
+                  aria-hidden="true"
+                >
+                  {yearOrdinal(year)}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{year.name}</span>
+                {isActive && <Check className="h-4 w-4 shrink-0 text-rose-ink" weight="bold" aria-label="Current year" />}
+              </DropdownMenu.Item>
+            );
+          })}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
 
 /**
- * AcademicYearNavSection
- * Renders inline with standard navbar items, below them after a divider line.
- * Each year has its own distinct, colorful styling and highlighting.
+ * Year list for the "More" sheet on phones and tablets.
  */
-export function AcademicYearNavSection({
-  collapsed,
-  idPrefix = 'desktop',
-}: {
-  collapsed: boolean;
-  idPrefix?: string;
-}) {
-  const { years, activeYearId, isLoading, isSwitching } = useAcademicYearStore();
+export function AcademicYearNavSection({ onSwitched }: { onSwitched?: () => void }) {
+  const { activeYearId, isLoading, isSwitching } = useAcademicYearStore();
+  const years = useOrderedYears();
   const switchYear = useAcademicYearSwitch();
 
   return (
-    <div className="space-y-1" role="group" aria-label="Under Graduate (UG)">
-      {/* Divider line */}
-      <div className="pt-3 pb-2 px-1">
-        <div className="border-t border-[hsl(var(--border))]" />
-      </div>
-
-      {/* Section label (visible when expanded) */}
-      <AnimatePresence>
-        {!collapsed && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="px-3 pb-1 overflow-hidden"
-          >
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
-              Under Graduate (UG)
-            </p>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Year buttons inline with other navbar buttons */}
-      <LayoutGroup id={`${idPrefix}-academic-years`}>
+    <div role="group" aria-label="Under Graduate (UG)">
+      <p className="eyebrow px-3 pb-2">Under Graduate (UG)</p>
+      <ul className="grid gap-1.5 sm:grid-cols-3">
         {years.map((year) => {
-          const theme = YEAR_THEMES[year.id] || DEFAULT_THEME;
-          const Icon = theme.icon;
           const isActive = activeYearId === year.id;
-
+          const busy = (isLoading || isSwitching) && isActive;
           return (
-            <button
-              key={year.id}
-              type="button"
-              onClick={() => void switchYear(year.id)}
-              disabled={isSwitching}
-              title={year.name}
-              className={cn(
-                'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 active:scale-95 relative w-full text-left select-none cursor-pointer',
-                isActive
-                  ? 'text-white'
-                  : cn(
-                      'text-[hsl(var(--muted-foreground))]',
-                      theme.inactiveHoverText,
-                      theme.inactiveHoverBg
-                    )
-              )}
-            >
-              {isActive && (
-                <motion.div
-                  layoutId={`${idPrefix}-year-active-pill`}
-                  className={cn('absolute inset-0 rounded-xl ring-1 ring-white/15 gpu-smooth', theme.activeBg, theme.activeShadow)}
-                  style={{ willChange: 'transform' }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 400,
-                    damping: 32,
-                    mass: 0.8,
-                  }}
-                />
-              )}
-
-            {/* Icon */}
-            {(isLoading || isSwitching) && isActive ? (
-              <Loader2 className="w-[18px] h-[18px] shrink-0 relative z-10 animate-spin text-white" />
-            ) : (
-              <Icon
+            <li key={year.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  void switchYear(year.id);
+                  onSwitched?.();
+                }}
+                disabled={isSwitching}
+                aria-pressed={isActive}
                 className={cn(
-                  'w-[18px] h-[18px] shrink-0 relative z-10',
-                  isActive ? 'text-white' : theme.inactiveIcon
+                  'flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-semibold transition-colors',
+                  isActive ? 'bg-well text-ink' : 'text-ink-soft active:bg-well',
                 )}
-              />
-            )}
-
-            {/* Label and badge (when expanded) */}
-            <AnimatePresence>
-              {!collapsed && (
-                <motion.div
-                  initial={{ opacity: 0, width: 0 }}
-                  animate={{ opacity: 1, width: 'auto' }}
-                  exit={{ opacity: 0, width: 0 }}
-                  className="relative z-10 flex items-center justify-between flex-1 min-w-0 overflow-hidden"
+              >
+                <span
+                  className={cn(
+                    'flex h-7 w-9 shrink-0 items-center justify-center rounded-full text-2xs font-bold',
+                    isActive ? 'bg-brand' : 'bg-well text-ink-soft',
+                  )}
+                  aria-hidden="true"
                 >
-                  <span className="whitespace-nowrap font-medium">{year.name}</span>
-                  <span
-                    className={cn(
-                      'text-[10px] font-bold px-1.5 py-0.5 rounded-md border shrink-0 uppercase tracking-tight',
-                      isActive ? theme.activeBadge : theme.inactiveBadge
-                    )}
-                  >
-                    {theme.badge}
-                  </span>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </button>
-        );
-      })}
-      </LayoutGroup>
+                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : yearOrdinal(year)}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{year.name}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
 
-/**
- * AcademicYearMobileBadge
- * Compact colorful pill for mobile header that lets the user toggle years with vibrant highlighting.
- */
-export function AcademicYearMobileBadge() {
-  const { years, activeYearId, isLoading, isSwitching } = useAcademicYearStore();
-  const switchYear = useAcademicYearSwitch();
-
-  const orderedYears = [...years].sort((left, right) => left.order_index - right.order_index);
-  const activeYearIndex = orderedYears.findIndex((year) => year.id === activeYearId);
-  const activeYear = orderedYears[activeYearIndex] || orderedYears[0];
-  const nextYear = orderedYears[(activeYearIndex + 1) % orderedYears.length] || orderedYears[0];
-  const activeTheme = (activeYear && YEAR_THEMES[activeYear.id]) || DEFAULT_THEME;
-  const ActiveIcon = activeTheme.icon;
-
-  if (!activeYear) return null;
-
-  return (
-    <button
-      type="button"
-      onClick={() => nextYear && void switchYear(nextYear.id)}
-      disabled={isSwitching}
-      title={`Current: ${activeYear.name}. Tap to switch to ${nextYear?.name || 'next year'}`}
-      className={cn(
-        'flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold text-white shadow-lg transition-transform active:scale-95',
-        activeTheme.activeBg,
-        activeTheme.activeShadow
-      )}
-    >
-      {isLoading || isSwitching ? (
-        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-      ) : (
-        <ActiveIcon className="w-3.5 h-3.5 text-white" />
-      )}
-      <span>{activeYear.name}</span>
-    </button>
-  );
+/** The active year's name, e.g. "Third Year", for page eyebrows. */
+export function useActiveYearLabel(): string {
+  const { years, activeYearId } = useAcademicYearStore();
+  return years.find((entry) => entry.id === activeYearId)?.name ?? '';
 }

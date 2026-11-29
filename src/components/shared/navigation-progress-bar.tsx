@@ -46,7 +46,7 @@ function NavigationProgressBarContent() {
     complete();
   }, [pathname, searchParams, complete]);
 
-  // Global click / pointerdown listener on internal links for instant 0ms touch feedback
+  // Global pointerdown listener on internal links for instant feedback
   useEffect(() => {
     const handleNavigationTrigger = (e: MouseEvent | TouchEvent) => {
       // Find nearest link ancestor
@@ -89,17 +89,18 @@ function NavigationProgressBarContent() {
 
   if (!visible && progress === 0) return null;
 
+  // A thread of the brand gradient drawn across the top while the next page loads.
   return (
     <div
       aria-hidden="true"
-      className="fixed top-0 left-0 right-0 z-[9999] pointer-events-none h-[2.5px] overflow-hidden"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[9999] h-[3px] overflow-hidden"
       style={{
         opacity: visible ? 1 : 0,
         transition: 'opacity 0.2s ease',
       }}
     >
       <div
-        className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-400 shadow-[0_0_12px_rgba(99,102,241,0.7)]"
+        className="bg-brand h-full rounded-r-full"
         style={{
           width: `${progress}%`,
           transition: progress === 100 ? 'width 0.15s ease-out' : 'width 0.2s ease',

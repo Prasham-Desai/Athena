@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { motion } from 'framer-motion';
 import {
   BarChart,
   Bar,
@@ -12,43 +11,67 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
-import { BarChart3, CheckCircle2, ListFilter, LayoutGrid } from 'lucide-react';
+import { ListFilter, LayoutGrid } from '@/components/ui/icons';
 import type { SubjectAnalyticsSummary } from '@/lib/analytics-calculations';
-import { cn } from '@/lib/utils';
+import { subjectStyle } from '@/lib/subject-display';
+import { SectionHeading } from '@/components/ui/section-heading';
+import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
+import { SubjectSeal } from '@/components/shared/subject-glyph';
+import {
+  AXIS_TICK,
+  BAR_CURSOR,
+  BAR_RADIUS,
+  GRID_PROPS,
+  ChartEmpty,
+  ChartLegend,
+  ChartTooltip,
+  ChartTooltipRow,
+} from '@/components/analytics/analytics-ui';
 
 interface SubjectCompletionChartProps {
   summaries: SubjectAnalyticsSummary[];
 }
 
-function CustomBarTooltip({ active, payload }: any) {
+type ViewMode = 'bars' | 'chart';
+
+const VIEW_OPTIONS: SegmentOption<ViewMode>[] = [
+  { value: 'bars', label: 'Details', icon: ListFilter },
+  { value: 'chart', label: 'Chart', icon: LayoutGrid },
+];
+
+/** One bar of the chart view. */
+interface CompletionDatum {
+  name: string;
+  fullName: string;
+  completion: number;
+  completedTopics: number;
+  totalTopics: number;
+  remainingTopics: number;
+  color: string;
+}
+
+interface CompletionTooltipProps {
+  active?: boolean;
+  payload?: Array<{ payload?: CompletionDatum }>;
+}
+
+function CustomBarTooltip({ active, payload }: CompletionTooltipProps) {
   if (!active || !payload?.length) return null;
-  const data = payload[0].payload as SubjectAnalyticsSummary;
+  const data = payload[0].payload;
+  if (!data) return null;
   return (
-    <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]/95 backdrop-blur-md px-3.5 py-2.5 shadow-xl text-xs space-y-1 text-[hsl(var(--foreground))]">
-      <div className="flex items-center gap-2 font-semibold text-[hsl(var(--foreground))]">
-        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: data.color }} />
-        <span>{data.name}</span>
-      </div>
-      <div className="text-[hsl(var(--muted-foreground))] flex items-center justify-between gap-4">
-        <span>Completion:</span>
-        <span className="font-bold text-emerald-600 dark:text-emerald-400">{data.completionPercent}%</span>
-      </div>
-      <div className="text-[hsl(var(--muted-foreground))] flex items-center justify-between gap-4">
-        <span>Completed topics:</span>
-        <span className="font-semibold text-[hsl(var(--foreground))]">{data.completedTopics} / {data.totalTopics}</span>
-      </div>
-      <div className="text-[hsl(var(--muted-foreground))] flex items-center justify-between gap-4">
-        <span>Remaining:</span>
-        <span className="font-semibold text-amber-600 dark:text-amber-400">{data.remainingTopics} topics</span>
-      </div>
-    </div>
+    <ChartTooltip label={data.fullName}>
+      <ChartTooltipRow color={data.color} name="Completion" value={`${data.completion}%`} />
+      <ChartTooltipRow name="Completed topics" value={`${data.completedTopics} / ${data.totalTopics}`} />
+      <ChartTooltipRow name="Remaining" value={`${data.remainingTopics} topics`} />
+    </ChartTooltip>
   );
 }
 
 export function SubjectCompletionChart({ summaries }: SubjectCompletionChartProps) {
-  const [viewMode, setViewMode] = useState<'bars' | 'chart'>('bars');
+  const [viewMode, setViewMode] = useState<ViewMode>('bars');
 
-  const chartData = summaries.map((s) => ({
+  const chartData: CompletionDatum[] = summaries.map((s) => ({
     name: s.name.length > 18 ? s.name.slice(0, 16) + '...' : s.name,
     fullName: s.name,
     completion: s.completionPercent,
@@ -59,136 +82,103 @@ export function SubjectCompletionChart({ summaries }: SubjectCompletionChartProp
   }));
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.15 }}
-      className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 sm:p-5 shadow-sm"
-    >
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
-            <BarChart3 className="h-4 w-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-[hsl(var(--foreground))]">
-              Subject Syllabus Completion
-            </h3>
-            <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
-              Unique topics completed (excluding duplicate revisions)
-            </p>
-          </div>
-        </div>
+    <section className="card h-full p-5 sm:p-7" aria-labelledby="analytics-completion-title">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <SectionHeading
+          id="analytics-completion-title"
+          title="Subject Syllabus Completion"
+          description="Unique topics completed (excluding duplicate revisions)"
+          className="mb-0 min-w-0 grow basis-56"
+        />
 
         {/* View mode toggle */}
-        <div className="flex items-center rounded-xl bg-[hsl(var(--muted))] p-1 text-xs">
-          <button
-            onClick={() => setViewMode('bars')}
-            className={cn(
-              'rounded-lg px-2 py-1 font-medium transition-all flex items-center gap-1',
-              viewMode === 'bars'
-                ? 'bg-[hsl(var(--card))] text-[hsl(var(--foreground))] shadow-xs'
-                : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-            )}
-            title="List view with topic counts"
-          >
-            <ListFilter className="h-3 w-3" />
-            <span className="hidden sm:inline">Details</span>
-          </button>
-          <button
-            onClick={() => setViewMode('chart')}
-            className={cn(
-              'rounded-lg px-2 py-1 font-medium transition-all flex items-center gap-1',
-              viewMode === 'chart'
-                ? 'bg-[hsl(var(--card))] text-[hsl(var(--foreground))] shadow-xs'
-                : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-            )}
-            title="Visual bar chart"
-          >
-            <LayoutGrid className="h-3 w-3" />
-            <span className="hidden sm:inline">Chart</span>
-          </button>
+        <div className="min-w-0 max-w-full">
+          <SegmentedControl
+            value={viewMode}
+            onChange={setViewMode}
+            options={VIEW_OPTIONS}
+            layoutId="analytics-completion-view"
+            ariaLabel="Completion view"
+          />
         </div>
       </div>
 
       {summaries.length === 0 ? (
-        <div className="h-48 flex items-center justify-center text-xs text-[hsl(var(--muted-foreground))]">
-          No syllabus subjects available.
-        </div>
+        <ChartEmpty className="h-48">No syllabus subjects available.</ChartEmpty>
       ) : viewMode === 'bars' ? (
         /* Rich Detailed Progress Bars */
-        <div className="space-y-3.5">
+        <ul className="ledger">
           {summaries.map((s) => (
-            <div key={s.subjectId} className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[hsl(var(--foreground))] truncate flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-                  {s.name}
-                </span>
+            <li key={s.subjectId} style={subjectStyle(s.color)} className="ledger-row group items-start gap-3.5">
+              <SubjectSeal icon={null} color={s.color} name={s.name} size="sm" className="mt-0.5" />
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] text-[hsl(var(--muted-foreground))] font-mono">
-                    {s.completedTopics} / {s.totalTopics}
-                    <span className="text-[10px] text-zinc-500 ml-1">
-                      ({s.remainingTopics} left)
-                    </span>
-                  </span>
-                  <span
-                    className="rounded-md px-1.5 py-0.5 text-[11px] font-bold"
-                    style={{
-                      backgroundColor: `${s.color}18`,
-                      color: s.color,
-                    }}
-                  >
-                    {s.completionPercent}%
-                  </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="min-w-0 text-base font-semibold leading-snug text-ink wrap-anywhere">{s.name}</p>
+                  <p className="figure shrink-0 text-2xl text-ink">
+                    {s.completionPercent}
+                    <span className="text-sm text-ink-soft">%</span>
+                  </p>
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  {/* Progress bar track */}
+                  <div className="meter min-w-16 flex-1">
+                    <div className="meter-fill meter-fill-subject" style={{ width: `${s.completionPercent}%` }} />
+                  </div>
+                  <p className="num shrink-0 text-xs font-semibold text-ink-soft">
+                    {s.completedTopics} / {s.totalTopics} ({s.remainingTopics} left)
+                  </p>
                 </div>
               </div>
-
-              {/* Progress bar track */}
-              <div className="w-full bg-[hsl(var(--muted))] rounded-full h-2 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${s.completionPercent}%`,
-                    backgroundColor: s.color,
-                  }}
-                />
-              </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
         /* Recharts Vertical Bar Chart */
-        <div className="h-56 sm:h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 25 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-              <XAxis
-                dataKey="name"
-                tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
-                axisLine={false}
-                tickLine={false}
-                angle={-15}
-                textAnchor="end"
-              />
-              <YAxis
-                domain={[0, 100]}
-                tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-                axisLine={false}
-                tickLine={false}
-                unit="%"
-              />
-              <Tooltip content={<CustomBarTooltip />} />
-              <Bar dataKey="completion" name="Completion %" radius={[6, 6, 0, 0]} maxBarSize={44}>
-                {chartData.map((entry, idx) => (
-                  <Cell key={idx} fill={entry.color} fillOpacity={0.9} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        <>
+          {/* Many subjects: the chart keeps a readable bar width and scrolls inside the card. */}
+          <div className="min-w-0 overflow-x-auto">
+            <div className="h-64 sm:h-72" style={{ minWidth: `${chartData.length * 3.75}rem` }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 12, right: 12, left: 24, bottom: 0 }}>
+                  <CartesianGrid {...GRID_PROPS} />
+                  <XAxis
+                    dataKey="name"
+                    tick={AXIS_TICK}
+                    axisLine={false}
+                    tickLine={false}
+                    tickMargin={10}
+                    height={76}
+                    angle={-30}
+                    textAnchor="end"
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tick={AXIS_TICK}
+                    axisLine={false}
+                    tickLine={false}
+                    width={44}
+                    unit="%"
+                  />
+                  <Tooltip content={<CustomBarTooltip />} cursor={BAR_CURSOR} />
+                  <Bar dataKey="completion" name="Completion %" radius={BAR_RADIUS} maxBarSize={48}>
+                    {chartData.map((entry, idx) => (
+                      <Cell key={idx} fill={entry.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <ChartLegend
+            items={chartData.map((entry) => ({ label: entry.fullName, color: entry.color }))}
+            ariaLabel="Subjects"
+            className="mt-4"
+          />
+        </>
       )}
-    </motion.div>
+    </section>
   );
 }

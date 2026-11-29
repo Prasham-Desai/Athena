@@ -1,30 +1,38 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 interface ProgressRingProps {
   value: number;        // 0-100
   size?: number;        // px
   strokeWidth?: number;
-  color?: string;       // CSS color
+  /** A CSS colour for the arc. Omit to use the brand gradient. */
+  color?: string;
   bgColor?: string;
   label?: string;
   sublabel?: string;
   animate?: boolean;
 }
 
+/**
+ * A progress dial: a hairline-soft track, a rounded arc in the brand gradient
+ * (or a given colour) that draws itself, and a serif figure in the middle.
+ */
 export function ProgressRing({
   value,
   size = 120,
   strokeWidth = 8,
-  color = 'hsl(243, 75%, 59%)',
-  bgColor = 'hsl(var(--muted))',
+  color,
+  bgColor = 'var(--line)',
   label,
   sublabel,
   animate = true,
 }: ProgressRingProps) {
-  const [animatedValue, setAnimatedValue] = useState(0);
+  const gradientId = useId();
+  const [delayedValue, setAnimatedValue] = useState(0);
+  // Without animation the dial shows the value immediately.
+  const animatedValue = animate ? delayedValue : value;
   const radius = (size - strokeWidth) / 2;
   const circumference = radius * 2 * Math.PI;
   const cappedValue = Math.min(Math.max(animatedValue, 0), 100);
@@ -33,106 +41,90 @@ export function ProgressRing({
   // Inner diameter available within the ring stroke
   const innerDiameter = Math.max(0, size - strokeWidth * 2);
 
-  // Scale font sizes proportionally to the ring diameter with balanced typography
   const valueFontSize =
     size <= 44
-      ? (Math.round(animatedValue) >= 100 ? 10.5 : 11.5)
+      ? (Math.round(animatedValue) >= 100 ? 11 : 12)
       : size <= 60
-      ? 15
+      ? 16
       : size <= 80
-      ? 19
+      ? 21
       : size <= 100
-      ? 22
-      : Math.round(size * 0.21);
+      ? 25
+      : Math.round(size * 0.235);
 
-  // Dynamically calculate sublabel font size based on string length to guarantee it fits inside the circle chord
-  const sublabelFontSize = (() => {
-    if (!sublabel) return 9;
-    const len = sublabel.length;
-    if (size <= 60) return 7.5;
-    if (size <= 80) return 8.5;
-    
-    // For larger rings, start around 9.5-10px and scale down if label is longer (e.g. 'of daily goal')
-    let base = Math.min(10, Math.round(size * 0.075));
-    if (len > 12) {
-      base = Math.min(base, 8.5);
-    } else if (len > 9) {
-      base = Math.min(base, 9);
-    }
-    return Math.max(7.5, base);
-  })();
+  // The sublabel never drops below a readable size: it wraps onto two lines
+  // when the dial is narrow, and is left to the tooltip on very small dials.
+  const showSublabel = Boolean(sublabel) && size >= 88;
+  const sublabelFontSize = sublabel
+    ? Math.max(11, Math.min(13, (innerDiameter * 0.8) / (sublabel.length * 0.56)))
+    : 11;
 
   useEffect(() => {
-    if (animate) {
-      const timer = setTimeout(() => setAnimatedValue(value), 100);
-      return () => clearTimeout(timer);
-    }
-    setAnimatedValue(value);
+    if (!animate) return;
+    const timer = setTimeout(() => setAnimatedValue(value), 100);
+    return () => clearTimeout(timer);
   }, [value, animate]);
 
   return (
-    <div className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="transform -rotate-90">
-        {/* Background ring */}
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke={bgColor}
-          strokeWidth={strokeWidth}
-        />
-        {/* Progress ring */}
+    <div
+      className="relative inline-flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
+      title={sublabel && !showSublabel ? sublabel : undefined}
+    >
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="var(--plum)" />
+            <stop offset="0.55" stopColor="var(--rose)" />
+            <stop offset="1" stopColor="var(--coral)" />
+          </linearGradient>
+        </defs>
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={bgColor} strokeWidth={strokeWidth} />
         <motion.circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke={color}
+          stroke={color || `url(#${gradientId})`}
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
           initial={{ strokeDashoffset: circumference }}
           animate={{ strokeDashoffset: offset }}
-          transition={{ duration: 1.2, ease: [0.4, 0, 0.2, 1], delay: 0.1 }}
+          transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
         />
       </svg>
       <div
-        className="absolute inset-0 flex flex-col items-center justify-center select-none pointer-events-none text-center px-1.5"
-        style={{
-          maxWidth: `${innerDiameter}px`,
-          maxHeight: `${innerDiameter}px`,
-          margin: 'auto',
-        }}
+        className="pointer-events-none absolute inset-0 flex select-none flex-col items-center justify-center px-1.5 text-center"
+        style={{ maxWidth: `${innerDiameter}px`, maxHeight: `${innerDiameter}px`, margin: 'auto' }}
       >
         <motion.div
-          className="flex items-baseline justify-center font-bold leading-none tabular-nums"
+          className="figure flex items-baseline justify-center text-ink"
           style={{ fontSize: `${valueFontSize}px` }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
+          transition={{ delay: 0.3, duration: 0.6 }}
         >
           {label !== undefined ? (
             typeof label === 'string' && label.endsWith('%') ? (
               <>
-                <span className="tracking-tight">{label.slice(0, -1)}</span>
-                <span className="text-[0.68em] font-semibold opacity-75 ml-[1px]">%</span>
+                <span>{label.slice(0, -1)}</span>
+                <span className="ml-px text-[0.6em] text-ink-soft">%</span>
               </>
             ) : (
               <span>{label}</span>
             )
           ) : (
             <>
-              <span className="tracking-tight">{Math.round(animatedValue)}</span>
-              <span className="text-[0.68em] font-semibold opacity-75 ml-[1px]">%</span>
+              <span>{Math.round(animatedValue)}</span>
+              <span className="ml-px text-[0.6em] text-ink-soft">%</span>
             </>
           )}
         </motion.div>
-        {sublabel && (
+        {showSublabel && (
           <span
-            className="text-[hsl(var(--muted-foreground))] uppercase tracking-wider font-semibold leading-tight text-center max-w-[90%] truncate"
-            style={{ fontSize: `${sublabelFontSize}px`, marginTop: `${Math.max(2, Math.round(size * 0.035))}px` }}
-            title={sublabel}
+            className="max-w-[86%] text-center font-semibold leading-[1.15] text-ink-soft"
+            style={{ fontSize: `${sublabelFontSize}px`, marginTop: `${Math.max(2, Math.round(size * 0.025))}px` }}
           >
             {sublabel}
           </span>
@@ -141,4 +133,3 @@ export function ProgressRing({
     </div>
   );
 }
-

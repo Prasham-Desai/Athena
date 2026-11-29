@@ -1,3 +1,5 @@
+import type { Tone } from '@/lib/utils';
+
 export type AnatomyGender = 'male' | 'female';
 
 export interface AnatomySystemOption {
@@ -14,7 +16,15 @@ export interface GenderAnatomyConfig {
   label: string;
   badge: string;
   description: string;
+  /** Accent as a CSS colour: a Rosé token, so it follows the theme. */
   color: string;
+  /** Tone for badges and orbs: `tone-${tone}`. */
+  tone: Tone;
+  /**
+   * Classes for a hand-drawn "active" pill. The gender switch is now a
+   * SegmentedControl with its own thumb, so these are neutral Rosé surfaces
+   * kept for compatibility.
+   */
   activeGradient: string;
   activeShadow: string;
   systems: AnatomySystemOption[];
@@ -26,9 +36,10 @@ export const ANATOMY_GENDER_CONFIGS: Record<AnatomyGender, GenderAnatomyConfig> 
     label: 'Male Anatomy',
     badge: 'XY',
     description: 'Explore male anatomical structures, full-body musculoskeletal systems, and regional organs.',
-    color: '#06b6d4',
-    activeGradient: 'bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600',
-    activeShadow: 'shadow-lg shadow-cyan-500/25',
+    color: 'var(--iris)',
+    tone: 'iris',
+    activeGradient: 'bg-surface-solid',
+    activeShadow: 'shadow-sm',
     systems: [
       {
         id: 'male-bio-full',
@@ -79,9 +90,10 @@ export const ANATOMY_GENDER_CONFIGS: Record<AnatomyGender, GenderAnatomyConfig> 
     label: 'Female Anatomy',
     badge: 'XX',
     description: 'Explore female anatomical systems, pelvic and reproductive organs, abdominal viscera, and musculature.',
-    color: '#ec4899',
-    activeGradient: 'bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600',
-    activeShadow: 'shadow-lg shadow-pink-500/25',
+    color: 'var(--rose)',
+    tone: 'rose',
+    activeGradient: 'bg-surface-solid',
+    activeShadow: 'shadow-sm',
     systems: [
       {
         id: 'female-bio-pelvis',

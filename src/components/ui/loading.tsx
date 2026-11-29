@@ -1,11 +1,40 @@
 import { cn } from '@/lib/utils';
 
 export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden="true" className={cn('skeleton', className)} />;
+}
+
+/** Placeholder rows in the shape of a list inside a card. */
+function Rows({ rows, className }: { rows: number; className?: string }) {
   return (
-    <div
-      aria-hidden="true"
-      className={cn('animate-pulse rounded-xl bg-[hsl(var(--muted))]', className)}
-    />
+    <div className={cn('ledger', className)}>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="flex items-center gap-4 py-4">
+          <Skeleton className="h-7 w-7 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="h-3 w-3/5" />
+          </div>
+          <Skeleton className="hidden h-8 w-20 rounded-full sm:block" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StatRow({ count }: { count: number }) {
+  return (
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="card flex items-center gap-4 p-5">
+          <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-6 w-16" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -24,57 +53,63 @@ export function PageLoader({
       aria-live="polite"
       aria-busy="true"
       aria-label={label}
-      className={cn('mx-auto w-full max-w-7xl space-y-6', className)}
+      className={cn('w-full space-y-6', className)}
     >
       <span className="sr-only">{label}</span>
-      <div aria-hidden="true" className="flex items-center gap-2 text-xs font-medium text-[hsl(var(--muted-foreground))]">
-        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[hsl(var(--primary))]/25 border-t-[hsl(var(--primary))]" />
-        {label}
-      </div>
-      <div className="space-y-2">
-        <Skeleton className="h-8 w-52 rounded-lg" />
-        <Skeleton className="h-4 w-72 max-w-full rounded-md" />
+
+      {/* Page title */}
+      <div aria-hidden="true" className="space-y-4 pb-2">
+        <p className="eyebrow flex items-center gap-2 text-gold-ink">
+          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-line-strong border-t-rose" />
+          {label}
+        </p>
+        <Skeleton className="h-11 w-72 max-w-full sm:h-14" />
+        <Skeleton className="h-4 w-96 max-w-full" />
       </div>
 
       {variant === 'settings' ? (
-        <div className="mx-auto max-w-2xl space-y-5">
-          {Array.from({ length: 4 }, (_, index) => (
-            <Skeleton key={index} className="h-36 rounded-2xl" />
+        <div className="max-w-3xl space-y-5">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} className="card space-y-4 p-6">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-20 w-full" />
+            </div>
           ))}
         </div>
       ) : variant === 'analytics' ? (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-28 rounded-2xl" />
-            ))}
-          </div>
-          <Skeleton className="h-72 rounded-2xl" />
-          <Skeleton className="h-64 rounded-2xl" />
+          <StatRow count={4} />
+          <div className="card p-6"><Skeleton className="h-64 w-full" /></div>
+          <div className="card p-6"><Skeleton className="h-48 w-full" /></div>
         </>
       ) : variant === 'cards' ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }, (_, index) => (
-            <Skeleton key={index} className="h-48 rounded-2xl" />
+            <div key={index} className="card space-y-4 p-6">
+              <div className="flex items-center gap-4">
+                <Skeleton className="h-12 w-12 shrink-0 rounded-2xl" />
+                <div className="flex-1 space-y-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-3 w-1/2" /></div>
+              </div>
+              <Skeleton className="h-2 w-full rounded-full" />
+            </div>
           ))}
         </div>
       ) : variant === 'detail' ? (
         <>
-          <Skeleton className="h-40 rounded-2xl" />
-          <div className="space-y-3">
-            {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-20 rounded-2xl" />
-            ))}
-          </div>
+          <StatRow count={4} />
+          <div className="card p-6"><Rows rows={5} /></div>
         </>
       ) : (
         <>
-          <Skeleton className="h-56 rounded-3xl" />
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Skeleton className="h-64 rounded-2xl" />
-            <Skeleton className="h-64 rounded-2xl" />
+          <StatRow count={4} />
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="card p-6 lg:col-span-7"><Rows rows={4} /></div>
+            <div className="card space-y-4 p-6 lg:col-span-5">
+              <Skeleton className="h-16 w-48" />
+              <Skeleton className="h-2 w-full rounded-full" />
+              <Skeleton className="h-24 w-full" />
+            </div>
           </div>
-          <Skeleton className="h-48 rounded-2xl" />
         </>
       )}
     </div>
@@ -89,11 +124,9 @@ export function SectionLoader({
   className?: string;
 }) {
   return (
-    <div role="status" aria-busy="true" className={cn('space-y-3', className)}>
+    <div role="status" aria-busy="true" className={className}>
       <span className="sr-only">Loading content</span>
-      {Array.from({ length: rows }, (_, index) => (
-        <Skeleton key={index} className="h-16 rounded-xl" />
-      ))}
+      <Rows rows={rows} />
     </div>
   );
 }
@@ -109,20 +142,16 @@ export function CardGridLoader({
     <div
       role="status"
       aria-busy="true"
-      className={cn('grid gap-4 sm:grid-cols-2 lg:grid-cols-3', className)}
+      className={cn('grid gap-5 sm:grid-cols-2 lg:grid-cols-3', className)}
     >
       <span className="sr-only">Loading cards</span>
       {Array.from({ length: cards }, (_, index) => (
-        <div
-          key={index}
-          className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 space-y-3"
-        >
-          <Skeleton className="h-32 w-full rounded-xl" />
-          <Skeleton className="h-4 w-3/4 rounded-md" />
-          <Skeleton className="h-3 w-1/2 rounded-md" />
+        <div key={index} className="card space-y-3 p-5">
+          <Skeleton className="h-28 w-full rounded-2xl" />
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-3 w-1/2" />
         </div>
       ))}
     </div>
   );
 }
-

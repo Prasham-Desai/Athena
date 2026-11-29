@@ -1,6 +1,9 @@
 'use client'; // Error components must be Client Components
 
 import { useEffect } from 'react';
+import Link from 'next/link';
+import { ArrowRight, RefreshCw } from '@/components/ui/icons';
+import { OwlArt } from '@/components/brand/art';
 
 export default function Error({
   error,
@@ -14,33 +17,22 @@ export default function Error({
   }, [error]);
 
   return (
-    <div className="flex-1 min-h-[50vh] flex flex-col items-center justify-center p-8 text-center">
-      <div className="max-w-md space-y-4">
-        <div className="w-16 h-16 rounded-full bg-red-500/10 text-red-500 flex items-center justify-center mx-auto mb-6">
-          <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" y1="8" x2="12" y2="12"/>
-            <line x1="12" y1="16" x2="12.01" y2="16"/>
-          </svg>
-        </div>
-        <h2 className="text-2xl font-bold tracking-tight">Something went wrong!</h2>
-        <p className="text-[hsl(var(--muted-foreground))]">
-          An unexpected error occurred while loading this page.
-        </p>
-        <div className="flex items-center justify-center gap-4 pt-4">
-          <button
-            onClick={() => reset()}
-            className="rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-2.5 text-sm font-medium text-white shadow-lg shadow-indigo-500/20 hover:opacity-90 transition"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-6 py-2.5 text-sm font-medium hover:bg-[hsl(var(--muted))] transition"
-          >
-            Go to Dashboard
-          </a>
-        </div>
+    <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 py-12 text-center">
+      <OwlArt className="w-36" />
+      <p className="eyebrow mt-6 text-berry-ink">Something slipped</p>
+      <h2 className="display mt-3 text-3xl text-ink sm:text-4xl">Something went wrong!</h2>
+      <p className="mt-3 max-w-md text-base text-ink-soft">
+        An unexpected error occurred while loading this page.
+      </p>
+      <div className="mt-8 flex w-full max-w-sm flex-col gap-2.5 sm:w-auto sm:max-w-none sm:flex-row">
+        <button type="button" onClick={() => reset()} className="btn btn-primary">
+          <RefreshCw className="h-4 w-4" />
+          Try again
+        </button>
+        <Link href="/" className="btn btn-outline">
+          Go to Dashboard
+          <ArrowRight className="h-4 w-4" />
+        </Link>
       </div>
     </div>
   );
