@@ -28,7 +28,6 @@ Athena uses the "Rosé" design system: a blush page with soft drifting light, wh
 
 - Rules, tokens and component classes: [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) and `src/app/globals.css`
 - Shared primitives: `src/components/ui/` and `src/components/shared/`
-- Approved mockup: `design-options/b-rose.html`
 
 ## Getting Started
 

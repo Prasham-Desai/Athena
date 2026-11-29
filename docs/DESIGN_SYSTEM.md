@@ -11,7 +11,6 @@ plum → rose → coral gradient as the accent; pastel pills for status; gentle
 motion everywhere. The dark theme is the same language as a plum evening.
 
 **Look at these before writing anything — match them:**
-- `design-options/b-rose.html` — the approved mockup (open it, read its CSS).
 - `src/app/globals.css` — every token and component class.
 - `src/components/layout/app-shell.tsx`, `src/components/ui/*`,
   `src/components/shared/{page-header,empty-state,stat-card,progress-ring}.tsx`.
