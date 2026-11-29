@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useTimerStore } from '@/store/timer-store';
 
 export function TimerProvider() {
-  const { tick } = useTimerStore();
+  const tick = useTimerStore((state) => state.tick);
 
   // Tick interval
   useEffect(() => {

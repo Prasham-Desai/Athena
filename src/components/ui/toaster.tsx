@@ -98,7 +98,7 @@ export function Toaster() {
     <div
       aria-live="polite"
       aria-relevant="additions"
-      className="pointer-events-none fixed inset-x-3 top-[calc(var(--header-offset)+0.5rem)] z-[var(--z-toast)] flex flex-col items-center gap-2 transition-[top] duration-500 sm:inset-x-auto sm:right-6 sm:items-end"
+      className="toast-stack pointer-events-none fixed inset-x-3 z-[var(--z-toast)] flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:items-end"
     >
       <AnimatePresence initial={false}>
         {toasts.map((toast) => {

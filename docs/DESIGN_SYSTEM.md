@@ -99,9 +99,9 @@ a title that carries meaning (truncate only single-line metadata, with
   `--z-modal` 70 · `--z-toast` 100. No ad-hoc `z-[9999]`.
 - The header is sticky and a floating dock sits at the bottom below 1280px.
   The header slides out of view while the page scrolls down and returns as
-  soon as it scrolls up (the shell sets `data-header="hidden"` on `<html>`,
-  which shrinks `--header-offset`). Sticky toolbars use the `top-header`
-  utility (not `top-0`) so they follow it. Anything fixed to the bottom
+  soon as it scrolls up (the shell sets `data-header="hidden"` on `<html>`).
+  Its height never changes. Sticky toolbars use the `top-header` utility (not
+  `top-0`) so they follow it. Anything fixed to the bottom
   (players, undo bars, floating actions) uses `above-bottom-nav` instead of
   `bottom-*`.
 - Routes: `/` is the public landing page (its own header and footer, in

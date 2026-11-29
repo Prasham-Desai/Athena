@@ -103,14 +103,7 @@
   /* Shell metrics: the header is sticky; phones and tablets add a floating dock */
   --header-height: 5rem;
   --topbar-height: var(--header-height);
-  /* Space the header currently takes at the top: 0 while it is tucked away on scroll. */
-  --header-offset: var(--header-height);
   --bottom-nav-height: calc(5.5rem + env(safe-area-inset-bottom, 0px));
-}
-
-/* The header slides out when scrolling down (set by the app shell). */
-html[data-header="hidden"] {
-  --header-offset: 0.5rem;
 }
 
 @media (min-width: 80rem) {
@@ -1443,8 +1436,21 @@ html[data-header="hidden"] {
 }
 /* Sticky toolbars sit just under the sticky header */
 @utility top-header {
-  top: calc(var(--header-offset) + 0.25rem);
+  top: calc(var(--header-height) + 0.25rem);
   transition: top 450ms var(--ease-out);
+}
+/* Notifications sit under the header. */
+.toast-stack {
+  top: calc(var(--header-height) + 0.5rem);
+  transition: top 500ms var(--ease-out);
+}
+/* The header slides out when scrolling down (the app shell sets data-header).
+   Only these elements move with it, so hiding it never restyles the page. */
+html[data-header="hidden"] .top-header {
+  top: 0.75rem;
+}
+html[data-header="hidden"] .toast-stack {
+  top: 1rem;
 }
 @utility scrollbar-none {
   scrollbar-width: none;

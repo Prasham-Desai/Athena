@@ -10,6 +10,7 @@ import { useSubjectsStore } from '@/store/subjects-store';
 import { useTasksStore } from '@/store/tasks-store';
 import { useActivityStore } from '@/store/activity-store';
 import { useTimerStore, type ActiveTimerTarget } from '@/store/timer-store';
+import { useShallow } from 'zustand/react/shallow';
 import { useHydration } from '@/hooks/use-hydration';
 import { useToday } from '@/hooks/use-today';
 import { calculateDayStudyMetrics } from '@/lib/study-analytics';
@@ -48,6 +49,7 @@ function DayflowContent() {
   const { subjects, isLoading: subjectsLoading } = useSubjectsStore();
   const { dailyLogs, isLoadingDailyLogs: dailyLogsLoading, addStudySession, removeStudySession, addActivity } = useActivityStore();
 
+  // Select only these fields: the store's idle tick changes `lastTick` every second.
   const {
     isMainRunning,
     mainSeconds,
@@ -55,7 +57,16 @@ function DayflowContent() {
     startTargetSession,
     resetMain,
     segmentStartTime,
-  } = useTimerStore();
+  } = useTimerStore(
+    useShallow((state) => ({
+      isMainRunning: state.isMainRunning,
+      mainSeconds: state.mainSeconds,
+      activeTarget: state.activeTarget,
+      startTargetSession: state.startTargetSession,
+      resetMain: state.resetMain,
+      segmentStartTime: state.segmentStartTime,
+    })),
+  );
 
   // Modals state
   const [showAddTaskModal, setShowAddTaskModal] = useState(false);

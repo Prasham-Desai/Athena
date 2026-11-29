@@ -19,6 +19,7 @@ import { useActivityStore } from '@/store/activity-store';
 import { useExamsStore } from '@/store/exams-store';
 import { useSettingsStore } from '@/store/settings-store';
 import { useTimerStore } from '@/store/timer-store';
+import { useShallow } from 'zustand/react/shallow';
 import { useHydration } from '@/hooks/use-hydration';
 import { useToday } from '@/hooks/use-today';
 import { calculateDayStudyMetrics, formatDurationHuman } from '@/lib/study-analytics';
@@ -117,7 +118,16 @@ export default function DashboardPage() {
   const { activities, isLoadingActivities: activitiesLoading, dailyLogs, isLoadingDailyLogs: logsLoading, addActivity } = useActivityStore();
   const { exams, fetchExams } = useExamsStore();
   const { settings } = useSettingsStore();
-  const { isMainRunning, mainSeconds, activeTarget, startTargetSession, toggleMain } = useTimerStore();
+  // Select only these fields: the store's idle tick changes `lastTick` every second.
+  const { isMainRunning, mainSeconds, activeTarget, startTargetSession, toggleMain } = useTimerStore(
+    useShallow((state) => ({
+      isMainRunning: state.isMainRunning,
+      mainSeconds: state.mainSeconds,
+      activeTarget: state.activeTarget,
+      startTargetSession: state.startTargetSession,
+      toggleMain: state.toggleMain,
+    })),
+  );
   const [subjectSort, setSubjectSort] = useState<SubjectSort>('attention');
   const [showAddTask, setShowAddTask] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);

@@ -4,6 +4,7 @@ import { Fragment } from 'react';
 import { Play, Pause, Save, RotateCcw, Target, BookOpen, CheckSquare, Plus } from '@/components/ui/icons';
 import { getToday } from '@/lib/utils';
 import { useTimerStore, type ActiveTimerTarget } from '@/store/timer-store';
+import { useShallow } from 'zustand/react/shallow';
 import { useActivityStore } from '@/store/activity-store';
 import { useSettingsStore } from '@/store/settings-store';
 
@@ -28,7 +29,17 @@ export function FocusTimerCard({
     resetMain,
     setActiveTarget,
     segmentStartTime,
-  } = useTimerStore();
+  } = useTimerStore(
+    useShallow((state) => ({
+      isMainRunning: state.isMainRunning,
+      mainSeconds: state.mainSeconds,
+      activeTarget: state.activeTarget,
+      toggleMain: state.toggleMain,
+      resetMain: state.resetMain,
+      setActiveTarget: state.setActiveTarget,
+      segmentStartTime: state.segmentStartTime,
+    })),
+  );
 
   const { addStudySession, dailyLogs } = useActivityStore();
   const { settings, isLoading: settingsLoading } = useSettingsStore();

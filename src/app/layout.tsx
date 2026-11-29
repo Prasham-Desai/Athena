@@ -10,7 +10,6 @@ import { FONT_SIZE_SCRIPT } from "@/lib/font-size";
 import { TutorialOverlay } from "@/components/tutorial-overlay";
 import { TimerProvider } from "@/components/providers/timer-provider";
 import { TouchProvider } from "@/components/providers/touch-provider";
-import { NavigationProgressBar } from "@/components/shared/navigation-progress-bar";
 import { AuthGuard } from "@/components/auth-guard";
 
 /* Display: an elegant high-contrast serif for titles and figures. */
@@ -76,7 +75,6 @@ export default function RootLayout({
       </head>
       <body className="min-h-dvh">
         <TouchProvider>
-          <NavigationProgressBar />
           <Providers>
             <AuthGuard
               shell={

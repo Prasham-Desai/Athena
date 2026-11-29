@@ -31,10 +31,10 @@ export function LandingHeader() {
     >
       <div
         className={cn(
-          'relative mx-auto flex w-full max-w-[87.5rem] items-center gap-2 rounded-full border pl-2.5 pr-2 backdrop-blur-xl transition-[height,background-color,border-color,box-shadow] duration-500 ease-out sm:gap-3',
+          'relative mx-auto flex w-full max-w-[87.5rem] items-center gap-2 rounded-full border pl-2.5 pr-2 backdrop-blur-xl h-[3.75rem] transition-[background-color,border-color,box-shadow] duration-500 ease-out sm:gap-3',
           scrolled
-            ? 'h-14 border-line bg-surface-solid/90 shadow-[0_22px_44px_-22px_rgba(var(--shadow-rgb),0.6)]'
-            : 'h-[3.75rem] border-[var(--surface-border)] bg-surface shadow-[var(--shadow-card)]',
+            ? 'border-line bg-surface-solid/90 shadow-[0_22px_44px_-22px_rgba(var(--shadow-rgb),0.6)]'
+            : 'border-[var(--surface-border)] bg-surface shadow-[var(--shadow-card)]',
         )}
       >
         {/* A hairline of the brand gradient along the top edge */}
