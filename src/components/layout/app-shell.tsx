@@ -37,7 +37,7 @@ interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: '/', label: 'Dashboard', dock: 'Today', icon: SquaresFour },
+  { href: '/dashboard', label: 'Dashboard', dock: 'Today', icon: SquaresFour },
   { href: '/subjects', label: 'Subjects', icon: BookOpen },
   { href: '/planner', label: 'Daily Planner', short: 'Planner', icon: CalendarDays },
   { href: '/notes', label: 'Notes', icon: Notebook },
@@ -48,7 +48,7 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 /** The four destinations reached for most; the rest live under "More" in the dock. */
-const DOCK_HREFS = ['/', '/subjects', '/planner', '/revisions'];
+const DOCK_HREFS = ['/dashboard', '/subjects', '/planner', '/revisions'];
 
 const SPRING = { type: 'spring', stiffness: 380, damping: 34, mass: 0.9 } as const;
 
@@ -62,7 +62,6 @@ function formatClock(totalSeconds: number) {
 }
 
 function matches(current: string, href: string) {
-  if (href === '/') return current === '/';
   if (href === '/planner') return current === '/planner' || current === '/tasks';
   return current.startsWith(href);
 }
@@ -213,8 +212,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           />
 
           <Link
-            href="/"
-            onClick={() => setOptimisticPath('/')}
+            href="/dashboard"
+            onClick={() => setOptimisticPath('/dashboard')}
             aria-label="Athena — Dashboard"
             className="flex shrink-0 items-center rounded-full pr-2 transition-transform duration-300 ease-out hover:-rotate-2 hover:scale-[1.03]"
           >

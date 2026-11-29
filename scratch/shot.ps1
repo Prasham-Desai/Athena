@@ -1,4 +1,4 @@
-# Screenshots a URL to a PNG with headless Chrome (used to review illustrations).
+# Screenshots a URL to a PNG with headless Chrome (used to review pages and illustrations).
 # Usage: powershell -File scratch\shot.ps1 -Url http://localhost:3000/art-preview/a -Out C:\path\art-a.png [-Width 1300] [-Height 2400]
 param(
   [Parameter(Mandatory = $true)][string]$Url,

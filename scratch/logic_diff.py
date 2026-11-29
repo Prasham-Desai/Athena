@@ -10,6 +10,7 @@ working tree and reports logic that disappeared:
 Presentation-only identifiers (cn, motion helpers, icon components) are ignored.
 Run from the repo root:  python scratch/logic_diff.py [path-prefix ...]
 """
+import os
 import re
 import subprocess
 import sys
@@ -49,11 +50,17 @@ def git(*args: str) -> str:
 
 def main():
     prefixes = sys.argv[1:] or ['src/']
-    changed = [line[3:].strip().strip('"') for line in git('status', '--short').splitlines() if line[:2].strip() in ('M', 'MM', 'AM')]
+    # LOGIC_DIFF_BASE=<commit> compares against that commit instead of HEAD
+    # (the redesign itself is committed now; its baseline is the commit before it).
+    base = os.environ.get('LOGIC_DIFF_BASE', 'HEAD')
+    if base == 'HEAD':
+        changed = [line[3:].strip().strip('"') for line in git('status', '--short').splitlines() if line[:2].strip() in ('M', 'MM', 'AM')]
+    else:
+        changed = [line.strip().strip('"') for line in git('-c', 'core.quotepath=off', 'diff', '--name-only', '--diff-filter=M', base).splitlines()]
     changed = [p for p in changed if p.endswith(('.tsx', '.ts')) and any(p.startswith(pre) for pre in prefixes)]
     total = 0
     for path in sorted(changed):
-        before = git('show', f'HEAD:{path}')
+        before = git('show', f'{base}:{path}')
         if not before:
             continue
         try:

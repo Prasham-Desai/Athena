@@ -1516,3 +1516,44 @@ body:has(.above-bottom-nav) main#main {
     display: none;
   }
 }
+
+/* --------------------------------------------------------------------------
+   7. Landing page (src/components/landing)
+   -------------------------------------------------------------------------- */
+
+/* The subject ribbon: one slow, continuous band, clipped by its own box and
+   faded at both ends. It pauses under the pointer. */
+.landing-marquee {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+.landing-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: landing-marquee 90s linear infinite;
+}
+.landing-marquee:hover .landing-marquee-track {
+  animation-play-state: paused;
+}
+/* The track holds the list twice, so half its width is one full turn. */
+@keyframes landing-marquee {
+  to { transform: translate3d(-50%, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-marquee-track {
+    animation: none;
+  }
+}
+
+/* Art placed on the jewel card: the jewel is the same in both themes, so the
+   illustration on it keeps the daylight palette. */
+.landing-art-day {
+  --art-line: #7a2a5e;
+  --art-paper: #ffffff;
+  --art-blush: #fbd5e0;
+  --art-peach: #ffd9c7;
+  --art-lilac: #ddd3ff;
+  --art-sage: #cfe7dc;
+  --art-gold: #f3d7a4;
+}

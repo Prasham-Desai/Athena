@@ -57,12 +57,20 @@ const TONES = {
   info: { tone: 'tone-iris', label: 'Note' },
 };
 
+const MAX_VISIBLE = 3;
+
+/**
+ * Notifications: small notes that size to their message and stack under the
+ * header (top right on desktop, top centre on phones). One line stays a pill;
+ * a long message wraps inside a soft rounded note instead of stretching.
+ */
 export function Toaster() {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const addToast = useCallback((toast: Omit<Toast, 'id'>) => {
     const id = Math.random().toString(36).substring(7);
-    setToasts((prev) => [...prev, { ...toast, id }]);
+    // Never more than a few on screen: the oldest gives way to the newest.
+    setToasts((prev) => [...prev, { ...toast, id }].slice(-MAX_VISIBLE));
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, toast.duration || 3000);
@@ -90,7 +98,7 @@ export function Toaster() {
     <div
       aria-live="polite"
       aria-relevant="additions"
-      className="pointer-events-none fixed left-3 right-3 top-[calc(var(--header-offset)+0.5rem)] transition-[top] duration-500 z-[var(--z-toast)] flex flex-col items-center gap-2.5 sm:left-auto sm:right-6 sm:w-full sm:max-w-sm sm:items-stretch"
+      className="pointer-events-none fixed inset-x-3 top-[calc(var(--header-offset)+0.5rem)] z-[var(--z-toast)] flex flex-col items-center gap-2 transition-[top] duration-500 sm:inset-x-auto sm:right-6 sm:items-end"
     >
       <AnimatePresence initial={false}>
         {toasts.map((toast) => {
@@ -99,27 +107,28 @@ export function Toaster() {
           return (
             <motion.div
               key={toast.id}
-              layout
-              initial={{ opacity: 0, y: -14, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.97 }}
-              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-              className={cn('popover pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-full py-2 pl-2 pr-2', tone.tone)}
+              layout="position"
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className={cn(
+                'pointer-events-auto flex w-fit max-w-full items-start gap-2.5 rounded-[1.15rem] border border-line bg-surface-solid py-2 pl-3 pr-1.5 text-ink shadow-[0_16px_32px_-16px_rgba(var(--shadow-rgb),0.6)] sm:max-w-[22rem]',
+                tone.tone,
+              )}
             >
-              <span className="orb orb-sm" aria-hidden="true">
-                <Icon weight="fill" />
-              </span>
-              <p className="min-w-0 flex-1 text-sm font-semibold text-ink wrap-anywhere">
+              <Icon weight="fill" aria-hidden="true" className="mt-[0.2rem] h-[1.1rem] w-[1.1rem] shrink-0 text-tone-ink" />
+              <p className="min-w-0 flex-1 py-[0.15rem] text-sm font-medium leading-snug wrap-anywhere">
                 <span className="sr-only">{tone.label}: </span>
                 {toast.message}
               </p>
               <button
                 type="button"
                 onClick={() => removeToast(toast.id)}
-                className="btn btn-ghost btn-icon btn-sm shrink-0"
+                className="-my-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors duration-300 hover:bg-well hover:text-ink"
                 aria-label="Dismiss notification"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </motion.div>
           );

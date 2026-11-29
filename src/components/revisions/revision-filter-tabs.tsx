@@ -25,15 +25,16 @@ interface RevisionFilterTabsProps<T extends string> {
 const SPRING = { type: 'spring', stiffness: 460, damping: 38, mass: 0.8 } as const;
 
 /**
- * Topic filter as roomy tabs, each with its count. An ink thumb slides to the
- * choice.
+ * Topic filter as a row of roomy tabs, each with its count. An ink thumb slides
+ * to the choice.
  *
- *   phones    two by two, so every choice is in view and nothing scrolls away
- *   tablets   one row across the toolbar, tabs sharing the width
+ *   phones    one row that scrolls sideways inside its own track (it sits in a
+ *             sticky toolbar, so it stays one line tall); the track fades out
+ *             at its right edge to show there is more
+ *   tablets   one row across the toolbar, the tabs sharing the width
  *   laptops   one compact row beside the search
  *
- * The row can still scroll inside its own track if a large text size makes it
- * wider than the toolbar, so it can never push the page sideways.
+ * The track is the only thing that scrolls: it can never push the page sideways.
  */
 export function RevisionFilterTabs<T extends string>({
   value,
@@ -48,8 +49,8 @@ export function RevisionFilterTabs<T extends string>({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        'grid w-full min-w-0 grid-cols-2 gap-1 rounded-3xl bg-well p-1',
-        'md:flex md:overflow-x-auto md:rounded-full md:scrollbar-none lg:w-auto lg:max-w-full',
+        'flex w-full min-w-0 gap-1 overflow-x-auto rounded-full bg-well p-1 scrollbar-none lg:w-auto lg:max-w-full',
+        'max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,currentColor_calc(100%_-_2rem),transparent)]',
         className,
       )}
     >
@@ -63,15 +64,15 @@ export function RevisionFilterTabs<T extends string>({
             onClick={() => onChange(option.value)}
             aria-pressed={active}
             className={cn(
-              'relative flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-full pl-3.5 pr-2.5 text-left text-xs leading-tight font-bold transition-colors duration-300 focus-visible:outline-offset-1',
-              'sm:text-sm md:flex-auto md:shrink-0 md:justify-center md:pl-4 md:pr-3 md:whitespace-nowrap lg:flex-none',
+              'relative flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full pl-4 pr-3 text-sm font-bold whitespace-nowrap transition-colors duration-300 focus-visible:outline-offset-1',
+              'md:flex-auto lg:flex-none',
               active ? 'text-paper' : 'text-ink-soft hover:text-ink',
             )}
           >
             {active && (
               <motion.span layoutId={layoutId} className="absolute inset-0 rounded-full bg-ink" transition={SPRING} />
             )}
-            <span className="relative min-w-0 wrap-anywhere">{option.label}</span>
+            <span className="relative">{option.label}</span>
             <span
               className={cn(
                 'count relative shrink-0 transition-colors duration-300',

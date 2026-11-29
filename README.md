@@ -47,7 +47,7 @@ Athena uses the "Rosé" design system: a blush page with soft drifting light, wh
 
 ## Project Structure
 
-- `/src/app`: Contains all the Next.js pages and routes (dashboard, analytics, planner, revisions, settings, subjects, tasks).
+- `/src/app`: Contains all the Next.js pages and routes. `/` is the public landing page, `/login` the lock screen, and the app starts at `/dashboard` (then analytics, planner, revisions, settings, subjects, tasks, notes, exams).
 - `/src/components`: Reusable UI components, layout elements, and the interactive tutorial overlay.
 - `/src/store`: Zustand stores for managing global state (subjects, tasks, activity, planner).
 - `/src/lib`: Utility functions and configuration files.

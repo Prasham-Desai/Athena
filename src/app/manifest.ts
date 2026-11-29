@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Athena',
     short_name: 'Athena',
     description: 'A premium study management dashboard for tracking subjects, revisions, daily planning, and analytics.',
-    start_url: '/',
+    start_url: '/dashboard',
     display: 'standalone',
     background_color: '#FBF4F0',
     theme_color: '#7A2A5E',

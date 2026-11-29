@@ -105,6 +105,12 @@ a title that carries meaning (truncate only single-line metadata, with
   utility (not `top-0`) so they follow it. Anything fixed to the bottom
   (players, undo bars, floating actions) uses `above-bottom-nav` instead of
   `bottom-*`.
+- Routes: `/` is the public landing page (its own header and footer, in
+  `src/components/landing/`), `/login` is the lock screen (one screen, never
+  scrolled), and the app itself starts at `/dashboard`.
+- Notifications (`Toaster`) are small notes that size to their message: a pill
+  for one line, a soft rounded note when the text wraps, at most three at once.
+  Fire them with the `add-toast` window event; never build a second toast.
 - Scale: every size is rem based. The root is 16px on tablet and desktop and
   15.5px on phones at the default "medium" text size; Settings moves it a step
   either way. The saved size is applied before first paint

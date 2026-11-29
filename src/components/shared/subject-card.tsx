@@ -61,22 +61,33 @@ const BANNER_CHIP = 'tag relative shrink-0 bg-surface-solid shadow-sm';
  * measures itself (container queries), so the same component is right in both:
  *
  *   narrow            banner on top, the body stacked beneath it
- *   from 42rem wide   banner as a block on the left, the body beside it
- *   from 56rem wide   the body splits into two zones
- *   from 72rem wide   the revisions body splits into three
+ *   from 42rem wide   banner as a block on the left, the body beside it.
+ *                     Revisions: the body splits in two — name (then the due
+ *                     panel, then where the card leads) on the left, the
+ *                     measures on the right
+ *   from 56rem wide   the other variants split the same way; revisions gets
+ *                     a wider measures column
+ *   from 72rem wide   the revisions due panel gets a zone of its own between them
+ *
+ * The measures always sit in the last column, so in a list they line up from
+ * card to card whether or not a card has a due panel. A card with nothing due
+ * has no panel and no empty zone: its name simply runs up to the measures.
  */
 const WIDE = {
   revisions: {
-    body: '@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] @4xl:gap-x-8 @6xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)_minmax(0,17rem)]',
-    identity: '@4xl:col-start-1 @4xl:row-start-1',
-    status: '@4xl:col-start-2 @4xl:row-start-1 @4xl:row-span-2 @6xl:col-start-3',
-    progress: '@4xl:col-start-1 @4xl:row-start-2 @6xl:col-start-2 @6xl:row-start-1',
-    figures: '@4xl:col-start-1 @4xl:row-start-3 @6xl:col-start-2 @6xl:row-start-2',
-    footer: '@4xl:col-start-2 @4xl:row-start-3 @4xl:self-end @6xl:col-start-1 @6xl:row-start-2',
+    body: '@2xl:grid @2xl:grid-cols-[minmax(0,1fr)_minmax(0,15rem)] @2xl:gap-x-6 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] @4xl:gap-x-8 @6xl:grid-cols-[minmax(0,1fr)_minmax(0,17rem)_minmax(0,21rem)]',
+    identity: '@2xl:col-start-1',
+    // nothing due: the name takes the due panel's zone as well
+    identityAlone: '@2xl:col-start-1 @6xl:col-span-2 @6xl:col-start-1',
+    status: '@2xl:col-start-1 @6xl:col-start-2 @6xl:row-span-2 @6xl:row-start-1',
+    progress: '@2xl:col-start-2 @2xl:row-start-1 @6xl:col-start-3',
+    figures: '@2xl:col-start-2 @2xl:row-start-2 @6xl:col-start-3',
+    footer: '@2xl:col-start-1 @2xl:self-end',
   },
   standard: {
     body: '@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] @4xl:gap-x-8',
     identity: '@4xl:col-start-1 @4xl:row-start-1',
+    identityAlone: '@4xl:col-start-1 @4xl:row-start-1',
     status: '',
     progress: '@4xl:col-start-2 @4xl:row-start-1',
     figures: '@4xl:col-start-2 @4xl:row-start-2',
@@ -216,6 +227,8 @@ export function SubjectCard({
   const hasActions = variant === 'subjects' && Boolean(onEdit || onDelete);
   const meterDelay = `${200 + (index % 3) * 80}ms`;
   const hasDue = stats.dueRevisions > 0;
+  // Only a revisions card with something due carries the "Due now" panel.
+  const hasDuePanel = variant === 'revisions' && hasDue;
   const wide = variant === 'revisions' ? WIDE.revisions : WIDE.standard;
 
   return (
@@ -253,7 +266,7 @@ export function SubjectCard({
             className="pointer-events-none absolute bottom-0 right-0 w-[13rem] max-w-full transition-transform duration-700 ease-out group-hover:-translate-x-1.5 sm:w-[14.5rem]"
           />
 
-          {/* Seal and status sit over the quiet left side of the banner */}
+          {/* The seal (and, for notes, the document count) sits over the quiet left side of the banner */}
           <div className="relative flex min-w-0 flex-1 flex-col-reverse items-start justify-between gap-2 @2xl:flex-none @2xl:flex-row @2xl:items-center @2xl:justify-start @2xl:self-start">
             <SubjectSeal
               icon={subject.icon}
@@ -261,7 +274,6 @@ export function SubjectCard({
               name={subject.name}
               className="bg-surface-solid shadow-sm"
             />
-
 
             {variant === 'notes' && (
               <span className={cn(BANNER_CHIP, 'text-subject-ink')}>
@@ -274,10 +286,12 @@ export function SubjectCard({
           </div>
         </div>
 
-        {/* ── Body ── */}
-        <div className={cn('flex min-w-0 flex-1 flex-col gap-4 p-5 sm:gap-5 sm:p-6', wide.body)}>
+        {/* ── Body ──
+            In a grid row the cards share one height. A card with less to say (no due panel,
+            a shorter name) spreads its blocks evenly instead of leaving one hole above the footer. */}
+        <div className={cn('flex min-w-0 flex-1 flex-col justify-between gap-4 p-5 sm:gap-5 sm:p-6', wide.body)}>
           {/* Identity: the name is the link for the whole card */}
-          <div className={cn('min-w-0', wide.identity)}>
+          <div className={cn('min-w-0', hasDuePanel ? wide.identity : wide.identityAlone)}>
             <h3 className="display text-xl text-ink wrap-anywhere">
               {href ? (
                 <Link href={href} className={STRETCHED}>
@@ -305,7 +319,7 @@ export function SubjectCard({
           </div>
 
           {/* Revisions: what is due is the loudest thing on the card; with nothing due there is no panel */}
-          {variant === 'revisions' && hasDue && (
+          {hasDuePanel && (
             <p className={cn('tone-berry flex min-w-0 items-center gap-3.5 rounded-2xl bg-tone-soft px-4 py-3', wide.status)}>
               <span className="figure shrink-0 text-4xl text-tone-ink">{stats.dueRevisions}</span>
               <span className="min-w-0">
@@ -440,7 +454,7 @@ export function SubjectCard({
           </dl>
 
           {/* Footer: where the card leads, and the subject's own controls */}
-          <div className={cn('mt-auto flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2', wide.footer)}>
+          <div className={cn('flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2', wide.footer)}>
             {/* The whole card is the link; this only says where it leads. */}
             <p aria-hidden="true" className="min-w-0">
               {variant === 'revisions' ? (

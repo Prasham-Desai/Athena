@@ -29,7 +29,7 @@ export default function Error({
           <RefreshCw className="h-4 w-4" />
           Try again
         </button>
-        <Link href="/" className="btn btn-outline">
+        <Link href="/dashboard" className="btn btn-outline">
           Go to Dashboard
           <ArrowRight className="h-4 w-4" />
         </Link>

@@ -589,9 +589,10 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id: 
       />
 
       {/* Papers, search and topic filter. Stays under the site header while the chapters scroll
-          (except on very short screens, where it would crowd them out). */}
+          (except on very short screens, where it would crowd them out). Kept tight on phones,
+          where every sticky line costs reading room. */}
       <Reveal delay={0.08} className="sticky top-header z-20 [@media(max-height:34rem)]:static">
-        <div className="card bg-surface-solid p-2.5 sm:p-4">
+        <div className="card bg-surface-solid p-2 sm:p-4">
           {/* Paper tabs — paper-wise bifurcation following the subjects page convention */}
           {hasPapers && (
             <UnderlineTabs
@@ -600,11 +601,11 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id: 
               options={availablePapers.map((paper) => ({ value: paper, label: paper }))}
               layoutId="revisionPaperTab"
               ariaLabel="Subject papers"
-              className="mb-2.5 px-2 sm:mb-3"
+              className="mb-2 px-2 sm:mb-3"
             />
           )}
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             {/* Search topics */}
             <div className="search min-w-0 grow basis-52 lg:max-w-md">
               <Search aria-hidden="true" />
@@ -656,7 +657,7 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id: 
           transition={{ duration: 0.25, ease: EASE }}
           style={subjectStyle(subject.color)}
           // keyboard focus scrolls a control clear of the sticky toolbar, not under it
-          className="space-y-4 gpu-smooth sm:space-y-5 [&_button]:scroll-mt-48 lg:[&_button]:scroll-mt-32"
+          className="space-y-4 gpu-smooth sm:space-y-5 [&_button]:scroll-mt-44 md:[&_button]:scroll-mt-48 lg:[&_button]:scroll-mt-36"
         >
           {filteredChapters.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-14 text-center sm:py-16">

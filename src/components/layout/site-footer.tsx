@@ -10,7 +10,7 @@ const GROUPS: { title: string; links: { href: string; label: string }[] }[] = [
   {
     title: 'Study',
     links: [
-      { href: '/', label: 'Dashboard' },
+      { href: '/dashboard', label: 'Dashboard' },
       { href: '/subjects', label: 'Subjects' },
       { href: '/planner', label: 'Daily Planner' },
     ],

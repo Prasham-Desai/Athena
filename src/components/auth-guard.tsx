@@ -5,8 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth-store';
 import { useHydration } from '@/hooks/use-hydration';
 
-// TEMP(art-preview): the illustration review route is public in development only. Removed before hand-off.
-const PUBLIC_ROUTES = process.env.NODE_ENV === 'development' ? ['/login', '/art-preview'] : ['/login'];
+const PUBLIC_ROUTES = ['/login'];
 
 /**
  * AuthGuard
@@ -15,7 +14,7 @@ const PUBLIC_ROUTES = process.env.NODE_ENV === 'development' ? ['/login', '/art-
  * The `returnTo` query parameter carries the originally requested path so the
  * user is returned there after a successful login.
  *
- * On public routes (e.g. /login), renders only `{children}` — without the
+ * On public routes (the landing page at `/` and /login), renders only `{children}` — without the
  * sidebar, DataSeeder, or other app-shell components — so the login page gets
  * a clean, full-screen canvas.
  *
@@ -30,7 +29,8 @@ export function AuthGuard({ children, shell }: { children: React.ReactNode; shel
   const pathname = usePathname();
   const router = useRouter();
 
-  const isPublic = PUBLIC_ROUTES.some(
+  // The site root is the public landing page; everything under it is the app.
+  const isPublic = pathname === '/' || PUBLIC_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(route + '/')
   );
 
