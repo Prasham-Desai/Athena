@@ -5,6 +5,7 @@ import { Logo } from '@/components/brand/logo';
 import { FooterArt } from '@/components/brand/art';
 import { Reveal } from '@/components/ui/reveal';
 import { useActiveYearLabel } from './academic-year-selector';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
 
 const GROUPS: { title: string; links: { href: string; label: string }[] }[] = [
   {
@@ -18,7 +19,7 @@ const GROUPS: { title: string; links: { href: string; label: string }[] }[] = [
   {
     title: 'Review',
     links: [
-      { href: '/notes', label: 'Notes' },
+      ...(FEATURE_FLAGS.notes ? [{ href: '/notes', label: 'Notes' }] : []),
       { href: '/revisions', label: 'Revisions' },
       { href: '/exams', label: 'Exams' },
     ],

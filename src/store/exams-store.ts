@@ -20,7 +20,8 @@ const inFlightExamsMap = new Map<string, Promise<any>>();
 export const useExamsStore = create<ExamsState>((set, get) => ({
   exams: [],
   cacheByYear: {},
-  isLoading: false,
+  // Its pages fetch on mount; start loading so they never flash "no exams" first.
+  isLoading: true,
   error: null,
 
   fetchExams: async (academicYearId?: string, force?: boolean) => {

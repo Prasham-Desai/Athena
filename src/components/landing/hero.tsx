@@ -36,7 +36,7 @@ export function Hero() {
 
           <p className="mt-5 max-w-[34rem] animate-rise text-lg text-ink-soft [animation-delay:160ms] sm:mt-6 md:max-lg:mx-auto">
             Athena is a private study tracker for the BAMS years. The whole syllabus lives here, subject by subject
-            and topic by topic, beside a daily planner, a focus timer, counted revisions and annotated notes.
+            and topic by topic, beside a daily planner, a focus timer, counted revisions and exam countdowns.
           </p>
 
           <div className="mt-7 flex animate-rise flex-wrap items-center gap-x-7 gap-y-4 [animation-delay:240ms] sm:mt-8 md:max-lg:justify-center">

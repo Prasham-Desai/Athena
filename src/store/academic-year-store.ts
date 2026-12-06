@@ -5,6 +5,7 @@ import { useTasksStore } from './tasks-store';
 import { usePlannerStore } from './planner-store';
 import { useActivityStore } from './activity-store';
 import { useExamsStore } from './exams-store';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
 
 // ---------------------------------------------------------------------------
 // localStorage key and helpers
@@ -169,14 +170,19 @@ export const useAcademicYearStore = create<AcademicYearState>((set, get) => ({
     });
 
     try {
-      const { useNotesStore } = await import('./notes-store');
-      const cachedNotes = useNotesStore.getState().cacheByYear?.[yearId];
-      useNotesStore.setState({
-        notes: cachedNotes || [],
-        activeSubjectId: null,
-        isLoading: !cachedNotes,
-        error: null,
-      });
+      // Notes only reloads while the section is switched on (lib/feature-flags.ts).
+      let reloadNotes: Promise<unknown> = Promise.resolve();
+      if (FEATURE_FLAGS.notes) {
+        const { useNotesStore } = await import('./notes-store');
+        const cachedNotes = useNotesStore.getState().cacheByYear?.[yearId];
+        useNotesStore.setState({
+          notes: cachedNotes || [],
+          activeSubjectId: null,
+          isLoading: !cachedNotes,
+          error: null,
+        });
+        reloadNotes = useNotesStore.getState().fetchNotes(yearId);
+      }
 
       // Fetch or revalidate in background without blocking interaction
       await Promise.allSettled([
@@ -186,7 +192,7 @@ export const useAcademicYearStore = create<AcademicYearState>((set, get) => ({
         useActivityStore.getState().fetchActivities(yearId),
         useActivityStore.getState().fetchDailyLogs(yearId),
         useExamsStore.getState().fetchExams(yearId),
-        useNotesStore.getState().fetchNotes(yearId),
+        reloadNotes,
       ]);
     } catch (error) {
       console.error('Failed to reload data for academic year', yearId, error);

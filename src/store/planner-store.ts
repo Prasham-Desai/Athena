@@ -37,7 +37,8 @@ const inFlightBlocksMap = new Map<string, Promise<any>>();
 export const usePlannerStore = create<PlannerState>()((set, get) => ({
   studyBlocks: [],
   cacheByYear: {},
-  isLoading: false,
+  // The shell fetches on mount; start loading so pages never flash an empty state first.
+  isLoading: true,
 
   fetchStudyBlocks: async (academicYearId?: string, force?: boolean) => {
     const activeYearStore = (await import('./academic-year-store')).useAcademicYearStore;

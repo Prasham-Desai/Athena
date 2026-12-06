@@ -91,16 +91,20 @@ function Blank({ icon: Icon, title, children }: { icon: IconType; title: string;
 }
 
 /** One statistic in the row under the greeting; the whole card is a link. */
-function StatLink({ href, icon: Icon, tone, value, unit, label, delay }: { href: string; icon: IconType; tone: Tone; value: React.ReactNode; unit?: string; label: string; delay: number }) {
+function StatLink({ href, icon: Icon, tone, value, unit, label, delay, loading = false }: { href: string; icon: IconType; tone: Tone; value: React.ReactNode; unit?: string; label: string; delay: number; loading?: boolean }) {
   return (
     <Reveal delay={delay} className="min-w-0">
       <Link href={href} className={cn('card card-lift group flex h-full min-w-0 items-center gap-4 p-4 sm:p-5', `tone-${tone}`)}>
         <span className="orb" aria-hidden="true"><Icon weight="fill" /></span>
         <span className="min-w-0">
-          <span className="flex flex-wrap items-baseline gap-x-1.5">
-            <span className="figure text-3xl text-ink">{value}</span>
-            {unit && <span className="text-sm font-semibold text-ink-soft">{unit}</span>}
-          </span>
+          {loading ? (
+            <Skeleton className="my-1 h-7 w-16" />
+          ) : (
+            <span className="flex flex-wrap items-baseline gap-x-1.5">
+              <span className="figure text-3xl text-ink">{value}</span>
+              {unit && <span className="text-sm font-semibold text-ink-soft">{unit}</span>}
+            </span>
+          )}
           <span className="mt-0.5 block text-sm font-semibold text-ink-soft">{label}</span>
         </span>
       </Link>
@@ -116,7 +120,7 @@ export default function DashboardPage() {
   const { tasks, isLoading: tasksLoading, addTask, updateTask } = useTasksStore();
   const { studyBlocks, isLoading: blocksLoading } = usePlannerStore();
   const { activities, isLoadingActivities: activitiesLoading, dailyLogs, isLoadingDailyLogs: logsLoading, addActivity } = useActivityStore();
-  const { exams, fetchExams } = useExamsStore();
+  const { exams, fetchExams, isLoading: examsLoading } = useExamsStore();
   const { settings } = useSettingsStore();
   // Select only these fields: the store's idle tick changes `lastTick` every second.
   const { isMainRunning, mainSeconds, activeTarget, startTargetSession, toggleMain } = useTimerStore(
@@ -147,6 +151,8 @@ export default function DashboardPage() {
   const todayMetrics = useMemo(() => calculateDayStudyMetrics({ date: today, studyBlocks, sessions: todaySessions, tasks }), [today, studyBlocks, todaySessions, tasks]);
   const studyMinutes = todayMetrics.actualStudyMinutes;
   const goalMinutes = Math.max(0, Number(settings.dailyStudyGoalHours) || 0) * 60;
+  // Today's study time comes from the logs and the planner blocks; hold the figures until both are in.
+  const studyLoading = logsLoading || blocksLoading;
   const goalPercent = goalMinutes ? Math.min(100, Math.round((studyMinutes / goalMinutes) * 100)) : 0;
   const focusTasks = useMemo(() => tasks.filter((task) => !task.completed && task.date === today), [tasks, today]);
   const completedToday = useMemo(() => tasks.filter((task) => task.completed && task.completedAt?.slice(0, 10) === today).length, [tasks, today]);
@@ -293,33 +299,45 @@ export default function DashboardPage() {
           <div className="card card-lift grid min-w-0 items-center gap-6 p-6 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-7">
           <div className="justify-self-center">
             <ProgressRing
-              value={goalMinutes ? goalPercent : 0}
+              value={goalMinutes && !studyLoading ? goalPercent : 0}
               size={176}
               strokeWidth={12}
-              label={goalMinutes ? `${goalPercent}%` : '—'}
+              label={goalMinutes && !studyLoading ? `${goalPercent}%` : '—'}
               sublabel="of daily goal"
             />
           </div>
           <div className="min-w-0 text-center sm:text-left">
             <p className="eyebrow">Daily study goal</p>
-            <p className="display mt-2 text-2xl text-ink sm:text-[1.7rem]">
-              <span className="num">{formatDurationHuman(studyMinutes)}</span> of{' '}
-              <span className="num">{goalMinutes ? formatDurationHuman(goalMinutes) : 'not set'}</span>
-            </p>
-            <p className="mt-1.5 text-sm text-ink-soft">
-              {goalMinutes
-                ? goalPercent >= 100
-                  ? 'Daily goal reached. Great work.'
-                  : `${formatDurationHuman(goalMinutes - studyMinutes)} left to reach your goal`
-                : 'Set your daily target in settings to track goal progress.'}
-            </p>
+            {studyLoading ? (
+              <div role="status" className="mt-2 space-y-2.5">
+                <span className="sr-only">Loading today&apos;s study time</span>
+                <Skeleton className="mx-auto h-8 w-40 sm:mx-0" />
+                <Skeleton className="mx-auto h-4 w-52 sm:mx-0" />
+              </div>
+            ) : (
+              <>
+                <p className="display mt-2 text-2xl text-ink sm:text-[1.7rem]">
+                  <span className="num">{formatDurationHuman(studyMinutes)}</span> of{' '}
+                  <span className="num">{goalMinutes ? formatDurationHuman(goalMinutes) : 'not set'}</span>
+                </p>
+                <p className="mt-1.5 text-sm text-ink-soft">
+                  {goalMinutes
+                    ? goalPercent >= 100
+                      ? 'Daily goal reached. Great work.'
+                      : `${formatDurationHuman(goalMinutes - studyMinutes)} left to reach your goal`
+                    : 'Set your daily target in settings to track goal progress.'}
+                </p>
+              </>
+            )}
             <dl className="mt-5 grid grid-cols-2 gap-2.5 text-left">
               <div className="well px-3.5 py-3">
-                <dd className="figure text-2xl text-ink">{completedToday}</dd>
+                <dd className="figure text-2xl text-ink">{tasksLoading ? <Skeleton className="my-1 h-6 w-10" /> : completedToday}</dd>
                 <dt className="mt-0.5 text-xs font-semibold text-ink-soft">Tasks done today</dt>
               </div>
               <div className="well px-3.5 py-3">
-                <dd className="figure text-2xl text-ink">{completionPercent}<span className="text-[0.65em] text-ink-soft">%</span></dd>
+                <dd className="figure text-2xl text-ink">
+                  {subjectsLoading ? <Skeleton className="my-1 h-6 w-12" /> : <>{completionPercent}<span className="text-[0.65em] text-ink-soft">%</span></>}
+                </dd>
                 <dt className="mt-0.5 text-xs font-semibold text-ink-soft">Syllabus complete</dt>
               </div>
             </dl>
@@ -333,17 +351,18 @@ export default function DashboardPage() {
       {/* Four numbers that matter                                            */}
       {/* ------------------------------------------------------------------ */}
       <section aria-label="Overview" className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 sm:gap-5 lg:grid-cols-4">
-        <StatLink href="/analytics" icon={Flame} tone="gold" value={streak} unit="days" label="Study streak" delay={0} />
-        <StatLink href="/subjects" icon={CheckCircle2} tone="sage" value={completedTopics} unit={`/ ${totalTopics}`} label="Topics complete" delay={0.06} />
+        <StatLink href="/analytics" icon={Flame} tone="gold" value={streak} unit="days" label="Study streak" delay={0} loading={logsLoading} />
+        <StatLink href="/subjects" icon={CheckCircle2} tone="sage" value={completedTopics} unit={`/ ${totalTopics}`} label="Topics complete" delay={0.06} loading={subjectsLoading} />
         <StatLink
           href="/exams"
           icon={Exam}
           tone="berry"
           value={nextExam ? getRelativeDate(nextExam.date) : '—'}
-          label={nextExam ? `Next exam · ${nextExam.title}` : 'No upcoming exam'}
+          label={examsLoading && !exams.length ? 'Next exam' : nextExam ? `Next exam · ${nextExam.title}` : 'No upcoming exam'}
           delay={0.12}
+          loading={examsLoading && !exams.length}
         />
-        <StatLink href="/revisions" icon={RotateCcw} tone="iris" value={revisionQueue.length} unit={revisionQueue.length === 1 ? 'topic' : 'topics'} label="Revisions due" delay={0.18} />
+        <StatLink href="/revisions" icon={RotateCcw} tone="iris" value={revisionQueue.length} unit={revisionQueue.length === 1 ? 'topic' : 'topics'} label="Revisions due" delay={0.18} loading={subjectsLoading} />
       </section>
 
       {/* ------------------------------------------------------------------ */}
@@ -378,6 +397,9 @@ export default function DashboardPage() {
                     </button>
                     <div className="min-w-0 flex-1 basis-[12rem]">
                       <p className={cn('text-base font-semibold wrap-anywhere', task.completed ? 'text-ink-faint line-through' : 'text-ink')}>{task.title}</p>
+                      {task.description && (
+                        <p className="mt-0.5 line-clamp-2 text-sm text-ink-soft wrap-anywhere">{task.description}</p>
+                      )}
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink-soft">
                         {subject && (
                           <span className="flex items-center gap-1.5" style={subjectStyle(subject.color)}>
@@ -550,18 +572,21 @@ export default function DashboardPage() {
           {tasksLoading || subjectsLoading ? <SectionLoader rows={3} /> : attentionItems.length ? (
             <ul className="ledger">
               {attentionItems.map((item) => (
-                <li key={item.key} className={cn('ledger-row group', item.urgent ? 'tone-berry' : 'tone-gold')}>
-                  <span className="orb orb-sm" aria-hidden="true">
+                <li key={item.key} className={cn('ledger-row group flex-wrap gap-y-2.5 sm:flex-nowrap', item.urgent ? 'tone-berry' : 'tone-gold')}>
+                  <span className="orb orb-sm self-start" aria-hidden="true">
                     {item.urgent ? <TriangleAlert weight="fill" /> : <RotateCcw weight="bold" />}
                   </span>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 basis-0">
                     <p className="text-base font-semibold text-ink wrap-anywhere">{item.title}</p>
                     <p className="mt-0.5 text-sm text-ink-soft wrap-anywhere">{item.detail}</p>
                   </div>
+                  {/* Phones: the Complete action takes its own line under the text, so the title keeps the width */}
                   {item.task && (
-                    <button type="button" onClick={() => void toggleComplete(item.task!)} className="btn btn-outline btn-sm shrink-0">Complete</button>
+                    <div className="order-last w-full pl-[3.5rem] sm:order-none sm:w-auto sm:shrink-0 sm:pl-0">
+                      <button type="button" onClick={() => void toggleComplete(item.task!)} className="btn btn-outline btn-sm">Complete</button>
+                    </div>
                   )}
-                  <Link href={item.href} aria-label={`Open ${item.title}`} className="btn btn-ghost btn-icon btn-sm shrink-0">
+                  <Link href={item.href} aria-label={`Open ${item.title}`} className="btn btn-ghost btn-icon btn-sm shrink-0 self-start sm:self-center">
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </li>
@@ -602,8 +627,10 @@ export default function DashboardPage() {
                       <p className="mt-0.5 text-sm text-ink-soft wrap-anywhere">
                         {subject ? `${getSubjectDisplayName(subject)} · ` : ''}{getRelativeDate(task.date)}{task.estimatedMinutes ? ` · ${task.estimatedMinutes} min` : ''}
                       </p>
+                      {/* Phones: the priority sits under the details so the title keeps the width */}
+                      <span className={cn('tag mt-1.5 sm:hidden', `tag-${priority?.tone || 'neutral'}`)}>{priority?.label || task.priority}</span>
                     </div>
-                    <span className={cn('tag shrink-0', `tag-${priority?.tone || 'neutral'}`)}>{priority?.label || task.priority}</span>
+                    <span className={cn('tag hidden shrink-0 sm:inline-flex', `tag-${priority?.tone || 'neutral'}`)}>{priority?.label || task.priority}</span>
                     <button type="button" onClick={() => setEditingTask(task)} aria-label={`Edit ${task.title}`} className="btn btn-ghost btn-icon btn-sm shrink-0">
                       <ArrowRight className="h-4 w-4" />
                     </button>

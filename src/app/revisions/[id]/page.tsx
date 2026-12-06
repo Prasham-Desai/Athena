@@ -316,19 +316,19 @@ function ChapterAccordion({ chapter, subjectId, number, defaultOpen = false }: C
     <div className="card min-w-0">
       {/*
         Chapter header.
-        Phones: number, name and caret on the first line; the figures and the
-        whole-chapter counter each get a full line beneath.
-        From tablet width: number · name over figures · counter · caret, in one row.
+        Phones: number, figures and caret on the first line; the name gets the full
+        width beneath, then the progress meter and the whole-chapter counter.
+        From tablet width: number · name over figures and meter · counter · caret, in one row.
       */}
-      <div className="group/chapter grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-3.5 p-4 sm:p-5 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:gap-x-5 md:gap-y-2">
+      <div className="group/chapter grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 p-4 sm:p-5 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:gap-x-5 md:gap-y-2">
         <span
           aria-hidden="true"
-          className="num col-start-1 row-start-1 flex h-9 w-9 items-center justify-center rounded-full bg-subject-soft text-xs font-bold text-subject-ink transition-transform duration-500 ease-out group-hover/chapter:-rotate-6 group-hover/chapter:scale-110 md:row-span-2 md:row-start-1"
+          className="num col-start-1 row-start-1 flex h-9 w-9 items-center justify-center rounded-full bg-subject-soft text-xs font-bold text-subject-ink transition-transform duration-500 ease-out group-hover/chapter:-rotate-6 group-hover/chapter:scale-110 md:row-span-3 md:self-start"
         >
           {String(number).padStart(2, '0')}
         </span>
 
-        <h3 className="col-start-2 row-start-1 min-w-0 self-center md:self-end">
+        <h3 className="col-span-3 col-start-1 row-start-2 min-w-0 md:col-span-1 md:col-start-2 md:row-start-1 md:self-end">
           <button
             type="button"
             onClick={() => setIsOpen((prev) => !prev)}
@@ -343,8 +343,20 @@ function ChapterAccordion({ chapter, subjectId, number, defaultOpen = false }: C
         </h3>
 
         {/* Figures for the topics listed: how many, how many revised, how many due */}
-        <div className="col-span-3 row-start-2 min-w-0 md:col-span-1 md:col-start-2 md:self-start">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
+        <div className="col-start-2 row-start-1 min-w-0 md:row-start-2 md:self-start">
+          {/* Phones: one short line beside the number; the due count only when something is due */}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft sm:hidden">
+            <span>
+              <span className="num">{revisedCount}/{topicCount}</span> revised
+            </span>
+            {dueCount > 0 && (
+              <span className="tag tag-berry">
+                <AlertCircle weight="fill" aria-hidden="true" />
+                <span className="num">{dueCount} due</span>
+              </span>
+            )}
+          </p>
+          <p className="hidden flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft sm:flex">
             <span>
               <span className="num">{topicCount}</span> topic{topicCount === 1 ? '' : 's'}
             </span>
@@ -366,28 +378,29 @@ function ChapterAccordion({ chapter, subjectId, number, defaultOpen = false }: C
               </>
             )}
           </p>
+        </div>
 
-          <div className="mt-3 flex items-center gap-3 md:max-w-sm">
-            <div
-              className="meter min-w-10 flex-1"
-              role="progressbar"
-              aria-label={`${revisedCount} of ${topicCount} topics revised in ${chapter.name}`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={revisedPercent}
-            >
-              <div className="meter-fill meter-fill-subject animate-grow" style={{ width: `${revisedPercent}%` }} />
-            </div>
-            <span className="num w-10 shrink-0 text-right text-xs font-bold text-ink-soft">{revisedPercent}%</span>
+        <div className="col-span-3 col-start-1 row-start-3 flex min-w-0 items-center gap-3 md:col-span-1 md:col-start-2 md:row-start-3 md:mt-1 md:max-w-sm">
+          <div
+            className="meter min-w-10 flex-1"
+            role="progressbar"
+            aria-label={`${revisedCount} of ${topicCount} topics revised in ${chapter.name}`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={revisedPercent}
+          >
+            <div className="meter-fill meter-fill-subject animate-grow" style={{ width: `${revisedPercent}%` }} />
           </div>
+          <span className="num w-10 shrink-0 text-right text-xs font-bold text-ink-soft">{revisedPercent}%</span>
         </div>
 
         {/* Whole-chapter revisions */}
-        <div className="col-span-3 row-start-3 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:grid-cols-[auto_auto] md:justify-items-end md:self-center">
-          <p className="eyebrow md:col-span-2">Chapter revisions</p>
+        <div className="col-span-3 col-start-1 row-start-4 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 md:col-span-1 md:col-start-3 md:row-span-3 md:row-start-1 md:grid-cols-[auto_auto] md:justify-items-end md:self-center">
+          {/* Under 360px the label takes its own line so it never breaks in two */}
+          <p className="eyebrow max-[22.5rem]:col-span-2 md:col-span-2">Chapter revisions</p>
           <RevisionPips count={chapterRevisionCount} className="col-start-1 row-start-2" />
           <RevisionCounter
-            className="col-start-2 row-span-2 row-start-1 md:row-span-1 md:row-start-2"
+            className="col-start-2 row-span-2 row-start-1 max-[22.5rem]:row-span-1 max-[22.5rem]:row-start-2 md:row-span-1 md:row-start-2"
             label={chapter.name}
             revisionCount={chapterRevisionCount}
             onRevisionChange={(count) => {
@@ -399,7 +412,7 @@ function ChapterAccordion({ chapter, subjectId, number, defaultOpen = false }: C
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="btn btn-ghost btn-icon btn-sm col-start-3 row-start-1 md:col-start-4 md:row-span-2 md:row-start-1 md:self-center"
+          className="btn btn-ghost btn-icon btn-sm col-start-3 row-start-1 md:col-start-4 md:row-span-3 md:self-center"
           aria-label={isOpen ? 'Collapse chapter' : 'Expand chapter'}
           aria-expanded={isOpen}
           aria-controls={isOpen ? panelId : undefined}
@@ -612,7 +625,7 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id: 
               <input
                 type="text"
                 aria-label="Search topics or subtopics"
-                placeholder={`Search ${hasPapers ? `${currentPaper} ` : ''}topics or subtopics...`}
+                placeholder="Search topics & subtopics"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className={cn('field', searchQuery && 'pr-11')}

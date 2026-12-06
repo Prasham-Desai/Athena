@@ -1,10 +1,13 @@
 import { NextRequest } from 'next/server';
-import { getEnv, successResponse, errorResponse, generateId } from '@/api/helpers';
+import { getEnv, successResponse, errorResponse, generateId, featureDisabledResponse } from '@/api/helpers';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { Database } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  if (!FEATURE_FLAGS.notes) return featureDisabledResponse();
+
   try {
     const env = await getEnv(request);
     if (!env.DB) return errorResponse('D1 Database binding not found', 500);
@@ -48,6 +51,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!FEATURE_FLAGS.notes) return featureDisabledResponse();
+
   try {
     const env = await getEnv(request);
     if (!env.DB) return errorResponse('D1 Database binding not found', 500);

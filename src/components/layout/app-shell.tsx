@@ -25,6 +25,7 @@ import { AcademicYearMenu, AcademicYearNavSection } from './academic-year-select
 import { useTimerStore } from '@/store/timer-store';
 import { useAuthStore } from '@/store/auth-store';
 import { cn } from '@/lib/utils';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
 
 interface NavItem {
   href: string;
@@ -36,7 +37,7 @@ interface NavItem {
   icon: IconType;
 }
 
-export const NAV_ITEMS: NavItem[] = [
+const ALL_NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', dock: 'Today', icon: SquaresFour },
   { href: '/subjects', label: 'Subjects', icon: BookOpen },
   { href: '/planner', label: 'Daily Planner', short: 'Planner', icon: CalendarDays },
@@ -46,6 +47,9 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
+
+/** Every destination, less any section switched off in lib/feature-flags.ts. */
+export const NAV_ITEMS = ALL_NAV_ITEMS.filter((item) => item.href !== '/notes' || FEATURE_FLAGS.notes);
 
 /** The four destinations reached for most; the rest live under "More" in the dock. */
 const DOCK_HREFS = ['/dashboard', '/subjects', '/planner', '/revisions'];

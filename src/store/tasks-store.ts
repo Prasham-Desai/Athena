@@ -20,7 +20,8 @@ const inFlightTasksMap = new Map<string, Promise<any>>();
 export const useTasksStore = create<TasksState>((set, get) => ({
   tasks: [],
   cacheByYear: {},
-  isLoading: false,
+  // The shell fetches on mount; start loading so pages never flash an empty state first.
+  isLoading: true,
 
   fetchTasks: async (academicYearId?: string, force?: boolean) => {
     const activeYearStore = (await import('./academic-year-store')).useAcademicYearStore;

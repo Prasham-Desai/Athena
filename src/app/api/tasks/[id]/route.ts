@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { getEnv, successResponse, errorResponse } from '@/api/helpers';
 import { Database } from '@/db/client';
+import { cleanDescription, tasksHaveDescription } from '@/api/task-columns';
 
 export async function PUT(
   request: NextRequest,
@@ -23,6 +24,10 @@ export async function PUT(
     if (body.actualMinutes !== undefined) { updates.push('actual_minutes = ?'); values.push(body.actualMinutes); }
     if (body.completed !== undefined) { updates.push('completed = ?'); values.push(body.completed ? 1 : 0); }
     if (body.completedAt !== undefined) { updates.push('completed_at = ?'); values.push(body.completedAt); }
+    if (body.description !== undefined && (await tasksHaveDescription(db))) {
+      updates.push('description = ?');
+      values.push(cleanDescription(body.description));
+    }
 
     if (updates.length > 0) {
       values.push(id);

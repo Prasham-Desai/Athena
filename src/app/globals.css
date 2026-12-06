@@ -941,9 +941,12 @@
     border-radius: var(--radius-lg);
     transition: padding 400ms var(--ease-out), background-color 300ms;
   }
-  .ledger-row-hover:hover {
-    padding-left: 0.75rem;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--rose) 7%, transparent), transparent);
+  /* Mouse only: on touch screens a tap would leave the row shifted */
+  @media (hover: hover) {
+    .ledger-row-hover:hover {
+      padding-left: 0.75rem;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--rose) 7%, transparent), transparent);
+    }
   }
 
   /* A round pastel badge holding an icon */
@@ -1266,6 +1269,8 @@
 
   /* ---- Skeleton --------------------------------------------------------- */
   .skeleton {
+    /* A placeholder bar never outgrows the box it sits in, however narrow */
+    max-width: 100%;
     border-radius: var(--radius-md);
     background: linear-gradient(100deg, var(--well) 30%, transparent 50%, var(--well) 70%), var(--well);
     background-size: 220% 100%, 100% 100%;

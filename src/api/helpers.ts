@@ -17,6 +17,14 @@ export function errorResponse(error: string, status = 400) {
 }
 
 /**
+ * For routes of a section switched off in lib/feature-flags.ts: answer as if
+ * the route did not exist, before touching the database.
+ */
+export function featureDisabledResponse() {
+  return errorResponse('Not found', 404);
+}
+
+/**
  * Safely extracts environment variables in Next.js Cloudflare contexts.
  * Uses the async version so it works with both `next dev` (via initOpenNextCloudflareForDev)
  * and the deployed Cloudflare worker environment.

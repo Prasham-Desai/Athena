@@ -43,8 +43,9 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
   dailyLogs: [],
   activitiesByYear: {},
   dailyLogsByYear: {},
-  isLoadingActivities: false,
-  isLoadingDailyLogs: false,
+  // The shell fetches on mount; start loading so pages never flash an empty state first.
+  isLoadingActivities: true,
+  isLoadingDailyLogs: true,
 
   fetchActivities: async (academicYearId?: string, force?: boolean) => {
     const activeYearStore = (await import('./academic-year-store')).useAcademicYearStore;

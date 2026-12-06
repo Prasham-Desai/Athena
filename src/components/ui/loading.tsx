@@ -22,13 +22,14 @@ function Rows({ rows, className }: { rows: number; className?: string }) {
   );
 }
 
+/** Same shape as StatCard: badge over figure on phones, side by side from `sm`. */
 function StatRow({ count }: { count: number }) {
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="card flex items-center gap-4 p-5">
+        <div key={index} className="card flex min-w-0 flex-col items-start gap-3 overflow-hidden p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5">
           <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
-          <div className="min-w-0 flex-1 space-y-2">
+          <div className="w-full min-w-0 flex-1 space-y-2">
             <Skeleton className="h-6 w-16" />
             <Skeleton className="h-3 w-24" />
           </div>

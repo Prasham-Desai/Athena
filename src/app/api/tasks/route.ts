@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { getEnv, successResponse, errorResponse } from '@/api/helpers';
 import { Database } from '@/db/client';
 import { generateId } from '@/api/helpers';
+import { cleanDescription, tasksHaveDescription } from '@/api/task-columns';
 
 export async function GET(request: NextRequest) {
   try {
@@ -43,21 +44,28 @@ export async function POST(request: NextRequest) {
     const id = body.id || generateId();
     const academicYearId = body.academicYearId || body.academic_year_id || 'year_3';
     
+    const columns = ['id', 'title', 'category', 'priority', 'date', 'estimated_minutes', 'actual_minutes', 'completed', 'completed_at', 'created_at', 'academic_year_id'];
+    const values: unknown[] = [
+      id,
+      body.title,
+      body.category,
+      body.priority,
+      body.date || null,
+      body.estimatedMinutes || null,
+      body.actualMinutes || null,
+      body.completed ? 1 : 0,
+      body.completedAt || null,
+      body.createdAt || new Date().toISOString(),
+      academicYearId,
+    ];
+    if (await tasksHaveDescription(db)) {
+      columns.push('description');
+      values.push(cleanDescription(body.description));
+    }
+
     await db.run(
-      'INSERT INTO tasks (id, title, category, priority, date, estimated_minutes, actual_minutes, completed, completed_at, created_at, academic_year_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [
-        id, 
-        body.title, 
-        body.category, 
-        body.priority, 
-        body.date || null,
-        body.estimatedMinutes || null,
-        body.actualMinutes || null,
-        body.completed ? 1 : 0, 
-        body.completedAt || null,
-        body.createdAt || new Date().toISOString(),
-        academicYearId
-      ]
+      `INSERT INTO tasks (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
+      values
     );
     
     const task = await db.get('SELECT * FROM tasks WHERE id = ?', [id]);

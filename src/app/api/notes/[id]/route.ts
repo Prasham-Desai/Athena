@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
-import { getEnv, successResponse, errorResponse } from '@/api/helpers';
+import { getEnv, successResponse, errorResponse, featureDisabledResponse } from '@/api/helpers';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { Database } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
@@ -8,6 +9,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!FEATURE_FLAGS.notes) return featureDisabledResponse();
+
   try {
     const { id } = await params;
     const env = await getEnv(request);
@@ -30,6 +33,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!FEATURE_FLAGS.notes) return featureDisabledResponse();
+
   try {
     const { id } = await params;
     const env = await getEnv(request);
@@ -97,6 +102,8 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!FEATURE_FLAGS.notes) return featureDisabledResponse();
+
   try {
     const { id } = await params;
     const env = await getEnv(request);

@@ -25,6 +25,7 @@ import { useSubjectsStore } from '@/store/subjects-store';
 import { useResolvedSubject } from '@/hooks/use-resolved-subject';
 import { getSubjectDisplayName, getSubjectEnglishTitle, subjectStyle } from '@/lib/subject-display';
 import { subjectNotesHref } from '@/lib/routes';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { useActivityStore } from '@/store/activity-store';
 import { useAudioStore } from '@/store/audio-store';
 import { useHydration } from '@/hooks/use-hydration';
@@ -828,29 +829,35 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealInde
       className={cn('min-w-0', !isVisible && 'hidden')}
     >
       <div style={subjectStyle(subjectColor)} className="card min-w-0">
-        {/* Chapter header */}
-        <div className="group/chapter flex min-w-0 flex-wrap items-center gap-x-3 gap-y-3 p-4 sm:p-5 md:flex-nowrap md:gap-x-4">
+        {/*
+          Chapter header.
+          Phones: number, topic count and caret on the first line; the name gets the
+          full width beneath, then progress and the chapter actions.
+          From tablet width: number · name over count · progress and actions · caret, in one row.
+        */}
+        <div className="group/chapter grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 p-4 sm:p-5 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:gap-x-4 md:gap-y-1">
           <span
             aria-hidden="true"
-            className="num flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full bg-subject-soft text-xs font-bold text-subject-ink transition-transform duration-500 ease-out group-hover/chapter:-rotate-6 group-hover/chapter:scale-110"
+            className="num col-start-1 row-start-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subject-soft text-xs font-bold text-subject-ink transition-transform duration-500 ease-out group-hover/chapter:-rotate-6 group-hover/chapter:scale-110 md:row-span-2 md:self-start"
           >
             {String(number).padStart(2, '0')}
           </span>
 
-          <div className="min-w-0 flex-1 text-left">
+          <div className="col-span-3 col-start-1 row-start-2 min-w-0 text-left md:col-span-1 md:col-start-2 md:row-start-1 md:self-end">
             <InlineEdit
               value={chapter.name}
               onSave={(v) => updateChapter(subjectId, chapter.id, { name: v })}
-              className="display text-lg text-ink"
+              className="display text-lg leading-snug text-ink"
               inputClassName="display w-full text-lg"
             />
-            <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-soft">
-              <span>
-                <span className="num">{chapterStats.done}/{chapterStats.total}</span> topics
-              </span>
-              {chapterStats.allDone && <span className="tag tag-sage">Complete</span>}
-            </p>
           </div>
+
+          <p className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-soft md:row-start-2 md:self-start">
+            <span>
+              <span className="num">{chapterStats.done}/{chapterStats.total}</span> topics
+            </span>
+            {chapterStats.allDone && <span className="tag tag-sage">Complete</span>}
+          </p>
 
           <button
             type="button"
@@ -858,7 +865,7 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealInde
             aria-expanded={isOpen}
             aria-controls={`chapter-content-${chapter.id}`}
             aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${chapter.name}`}
-            className="btn btn-ghost btn-icon btn-sm shrink-0 self-start md:order-last md:self-center"
+            className="btn btn-ghost btn-icon btn-sm col-start-3 row-start-1 shrink-0 md:col-start-4 md:row-span-2"
           >
             <motion.span
               animate={{ rotate: isOpen ? 180 : 0 }}
@@ -870,8 +877,8 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealInde
           </button>
 
           {/* Progress and chapter actions: their own line on phones */}
-          <div className="flex w-full min-w-0 flex-wrap items-center gap-3 md:w-auto md:shrink-0 md:flex-nowrap">
-            <div className="flex min-w-0 grow basis-32 items-center gap-3 md:w-44 md:flex-none">
+          <div className="col-span-3 col-start-1 row-start-3 flex min-w-0 items-center gap-3 md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1">
+            <div className="flex min-w-0 flex-1 items-center gap-3 md:w-44 md:flex-none">
               <div
                 className="meter min-w-10 flex-1"
                 role="progressbar"
@@ -1183,10 +1190,12 @@ export default function SubjectDetailPage() {
           </>
         }
       >
-        <Link href={subjectNotesHref(subject.id, subjectYearId)} className="btn btn-outline">
-          <FileText className="h-4 w-4" aria-hidden="true" />
-          Subject notes
-        </Link>
+        {FEATURE_FLAGS.notes && (
+          <Link href={subjectNotesHref(subject.id, subjectYearId)} className="btn btn-outline">
+            <FileText className="h-4 w-4" aria-hidden="true" />
+            Subject notes
+          </Link>
+        )}
       </PageHeader>
 
       {/* Subject at a glance */}
@@ -1228,7 +1237,8 @@ export default function SubjectDetailPage() {
               type="search"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder={`Search ${currentPaper} chapters and topics`}
+              // The paper tab above already says which paper is searched; short enough for a 320px phone.
+              placeholder="Search chapters & topics"
               className="field"
             />
           </label>

@@ -3,6 +3,7 @@ import { ArrowRight, Clock, ListTodo, Target, Timer, type IconType } from '@/com
 import { PageArt, type ArtName } from '@/components/brand/art';
 import { Reveal } from '@/components/ui/reveal';
 import { cn, PRIORITY_CONFIG, STATUS_CONFIG, type Tone } from '@/lib/utils';
+import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { SECTION, SHELL, STRETCHED_LINK } from './content';
 
 interface Feature {
@@ -130,7 +131,8 @@ const FEATURES: Feature[] = [
     tone: 'iris',
     title: 'Analytics',
     body: 'The record of the work: study hours, a heatmap of the year, streaks and how far along each subject is.',
-    span: 'lg:col-span-8',
+    // Without the Notes tile, Analytics closes the grid at full width.
+    span: FEATURE_FLAGS.notes ? 'lg:col-span-8' : 'md:col-span-2 lg:col-span-12',
     extra: <AnalyticsViews />,
   },
 ];
@@ -184,7 +186,12 @@ function FeatureTile({ feature, index }: { feature: Feature; index: number }) {
   );
 }
 
-/** What's inside: the six sections of the app as a bento, each tile a way in. */
+/** Sections switched off in lib/feature-flags.ts are left out of the bento. */
+const VISIBLE_FEATURES = FEATURES.filter((feature) => feature.href !== '/notes' || FEATURE_FLAGS.notes);
+
+const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
+
+/** What's inside: the sections of the app as a bento, each tile a way in. */
 export function Features() {
   return (
     <section id="features" tabIndex={-1} aria-labelledby="features-title" className={SECTION}>
@@ -193,7 +200,7 @@ export function Features() {
           <div className="min-w-0">
             <p className="eyebrow text-gold-ink">What&apos;s inside</p>
             <h2 id="features-title" className="display mt-3 text-title text-ink">
-              Six sections, <span className="display-italic text-brand inline-block">one study routine.</span>
+              {COUNT_WORDS[VISIBLE_FEATURES.length] ?? VISIBLE_FEATURES.length} sections, <span className="display-italic text-brand inline-block">one study routine.</span>
             </h2>
           </div>
           <p className="max-w-xl text-lg text-ink-soft">
@@ -202,7 +209,7 @@ export function Features() {
         </Reveal>
 
         <ul className="mt-9 grid gap-4 sm:mt-11 sm:gap-5 md:grid-cols-2 lg:grid-cols-12">
-          {FEATURES.map((feature, index) => (
+          {VISIBLE_FEATURES.map((feature, index) => (
             <FeatureTile key={feature.href} feature={feature} index={index} />
           ))}
         </ul>

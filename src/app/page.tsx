@@ -3,7 +3,7 @@ import { LandingPage } from '@/components/landing/landing-page';
 
 const TITLE = 'Athena — Wisdom in every session';
 const DESCRIPTION =
-  'Athena is a private study tracker built around the BAMS (Ayurveda) syllabus: subjects, chapters and topics, a daily planner with a focus timer, counted revisions, annotated notes, exams and analytics.';
+  'Athena is a private study tracker built around the BAMS (Ayurveda) syllabus: subjects, chapters and topics, a daily planner with a focus timer, counted revisions, exams and analytics.';
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },

@@ -293,8 +293,8 @@ export function TasksSection({
                     exit={{ opacity: 0, scale: 0.98 }}
                     transition={ROW_TRANSITION}
                     // The right padding gives back what the hover slide adds on the left,
-                    // so wrapped titles never re-flow under the pointer.
-                    className="ledger-row ledger-row-hover flex-wrap gap-x-4 gap-y-2.5 pr-3 [&:hover]:pr-1"
+                    // so wrapped titles never re-flow under the pointer (mouse only; touch has no hover slide).
+                    className="ledger-row ledger-row-hover flex-wrap gap-x-4 gap-y-3 pr-3 hover:pr-1"
                   >
                     {/* Check, title and details */}
                     <div className="flex min-w-0 flex-1 basis-60 items-start gap-4">
@@ -321,7 +321,9 @@ export function TasksSection({
                         </p>
 
                         {task.description && (
-                          <p className="mt-0.5 line-clamp-2 text-sm text-ink-soft wrap-anywhere">{task.description}</p>
+                          <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-ink-soft wrap-anywhere sm:line-clamp-2">
+                            {task.description}
+                          </p>
                         )}
 
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-soft">
@@ -365,8 +367,12 @@ export function TasksSection({
                       </div>
                     </div>
 
-                    {/* Priority and actions: drop under the text when the row is narrow */}
-                    <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
+                    {/*
+                      Priority and actions. Phones: a full line under the text, lined up with the
+                      title, Start on the left and edit/delete on the right. Wider: a cluster on
+                      the right that drops under the text only when the row runs out of room.
+                    */}
+                    <div className="flex w-full min-w-0 items-center gap-1.5 pl-[2.65rem] sm:ml-auto sm:w-auto sm:max-w-full sm:flex-wrap sm:justify-end sm:pl-0">
                       <span className="mr-1 hidden sm:inline-flex">{priorityTag}</span>
 
                       {!task.completed && (
@@ -398,7 +404,7 @@ export function TasksSection({
                         onClick={() => onEditTask(task)}
                         title="Edit task"
                         aria-label={`Edit ${task.title}`}
-                        className="btn btn-ghost btn-icon btn-sm shrink-0"
+                        className="btn btn-ghost btn-icon btn-sm ml-auto shrink-0 sm:ml-0"
                       >
                         <Edit2 className="h-4 w-4" aria-hidden="true" />
                       </button>
