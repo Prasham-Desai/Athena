@@ -12,7 +12,7 @@ import {
 import { useSubjectsStore } from '@/store/subjects-store';
 import { useHydration } from '@/hooks/use-hydration';
 import { PageHeader } from '@/components/shared/page-header';
-import { CardGridLoader, PageLoader } from '@/components/ui/loading';
+import { CardGridLoader, PageLoader, Skeleton } from '@/components/ui/loading';
 import { EmptyState } from '@/components/shared/empty-state';
 import { Modal } from '@/components/ui/modal';
 import { Reveal } from '@/components/ui/reveal';
@@ -317,7 +317,7 @@ export default function SubjectsPage() {
 
   // Loading skeleton
   if (!hydrated) {
-    return <PageLoader label="Loading subjects" variant="cards" />;
+    return <PageLoader page="subjects" />;
   }
 
   return (
@@ -337,21 +337,21 @@ export default function SubjectsPage() {
       <Reveal as="section" aria-label="Syllabus overview" delay={0.08} className="card p-5 sm:p-7">
         <div className="flex flex-wrap items-end gap-x-10 gap-y-5 sm:gap-x-14">
           <div className="min-w-0">
-            <p className="figure text-4xl text-ink">
+            {subjectsLoading ? <Skeleton className="h-10 w-20" /> : <p className="figure text-4xl text-ink">
               {syllabusStats.percent}
               <span className="ml-0.5 text-xl text-ink-soft">%</span>
-            </p>
+            </p>}
             <p className="mt-1.5 text-sm font-semibold text-ink-soft">syllabus complete</p>
           </div>
           <div className="min-w-0">
-            <p className="figure text-3xl text-ink">{subjects.length}</p>
+            {subjectsLoading ? <Skeleton className="h-8 w-10" /> : <p className="figure text-3xl text-ink">{subjects.length}</p>}
             <p className="mt-1.5 text-sm font-semibold text-ink-soft">subjects</p>
           </div>
           <div className="min-w-0">
-            <p className="figure text-3xl text-ink">
+            {subjectsLoading ? <Skeleton className="h-8 w-32" /> : <p className="figure text-3xl text-ink">
               {syllabusStats.completed}
               <span className="ml-1.5 text-lg text-ink-soft">of {syllabusStats.total}</span>
-            </p>
+            </p>}
             <p className="mt-1.5 text-sm font-semibold text-ink-soft">topics complete</p>
           </div>
         </div>
@@ -398,7 +398,7 @@ export default function SubjectsPage() {
       </Reveal>
 
       {subjectsLoading ? (
-        <CardGridLoader cards={6} className="lg:grid-cols-2 xl:grid-cols-3" />
+        <CardGridLoader cards={6} />
       ) : subjects.length === 0 ? (
         <EmptyState
           icon={FolderOpen}

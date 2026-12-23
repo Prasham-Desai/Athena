@@ -1,10 +1,11 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { ArrowLeft } from '@/components/ui/icons';
 import { PageArt, type ArtName } from '@/components/brand/art';
 import { useActiveYearLabel } from '@/components/layout/academic-year-selector';
+import { isLoaderShowing } from '@/lib/loader-presence';
 import { cn } from '@/lib/utils';
 
 interface PageHeaderProps {
@@ -31,14 +32,11 @@ export function PageHeader({ title, description, children, className, eyebrow, b
   const yearLabel = useActiveYearLabel();
   const label = eyebrow === undefined ? yearLabel : eyebrow;
   const hasArt = Boolean(art || artSlot);
+  // The page's loading screen already shows this banner, so it takes over in place.
+  const [isInPlace] = useState(isLoaderShowing);
 
   return (
-    <motion.header
-      initial={{ opacity: 0, y: 22 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-      className={cn('card relative mb-6 overflow-hidden sm:mb-8', className)}
-    >
+    <header className={cn('card relative mb-6 overflow-clip sm:mb-8', !isInPlace && 'animate-rise', className)}>
       {/* a wash of brand light from the art side */}
       <div
         aria-hidden="true"
@@ -60,16 +58,11 @@ export function PageHeader({ title, description, children, className, eyebrow, b
         </div>
 
         {hasArt && (
-          <motion.div
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 1, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-            className="hidden min-w-0 md:block"
-          >
-            {artSlot ?? (art && <PageArt name={art} />)}
-          </motion.div>
+          <div className="banner-art hidden min-w-0 md:block">
+            {artSlot ?? (art && <PageArt name={art} className={cn(!isInPlace && 'art-in')} />)}
+          </div>
         )}
       </div>
-    </motion.header>
+    </header>
   );
 }

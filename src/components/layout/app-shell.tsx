@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/icons';
 import { Logo } from '@/components/brand/logo';
 import { SiteFooter } from '@/components/layout/site-footer';
+import { PAGE_FRAME, RouteOverlay, useRouteMotion } from '@/components/ui/route-loader';
 import { AcademicYearMenu, AcademicYearNavSection } from './academic-year-selector';
 import { useTimerStore } from '@/store/timer-store';
 import { useAuthStore } from '@/store/auth-store';
@@ -159,9 +160,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   // The header tucks away while scrolling down and returns on the way up.
-  // It always stays while the menu sheet is open.
+  // It always stays while the menu sheet is open or a page is loading.
   const { hidden: scrolledAway, scrolled } = useHeaderScroll();
-  const headerHidden = scrolledAway && !moreOpen;
+  const { phase, move, slowPath } = useRouteMotion(pathname);
+  const headerHidden = scrolledAway && !moreOpen && slowPath === null;
 
   // Sticky toolbars and toasts move up with the header (see `data-header` rules in globals.css).
   useEffect(() => {
@@ -179,7 +181,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const moreActive = moreItems.some((item) => isActive(item.href));
 
   return (
-    <div className="relative flex min-h-dvh flex-col">
+    <div data-phase={phase} data-move={move} className="relative flex min-h-dvh flex-col">
       {/* Soft light behind every page */}
       <div className="wash" aria-hidden="true"><i /><i /><i /></div>
 
@@ -289,11 +291,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Page                                                                */}
       {/* ------------------------------------------------------------------ */}
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
-        <div className="mx-auto w-full max-w-[87.5rem] px-4 pb-10 pt-7 sm:px-6 sm:pt-9 lg:px-9 lg:pt-11">
+        <div className={cn(PAGE_FRAME, 'page-stage')}>
           {children}
           <SiteFooter />
         </div>
       </main>
+
+      {/* Stands in for a page that is slow to open */}
+      <RouteOverlay path={slowPath} />
 
       {/* Spacer so content clears the floating dock */}
       <div aria-hidden="true" className="h-[var(--bottom-nav-height)] shrink-0 nav:hidden" />

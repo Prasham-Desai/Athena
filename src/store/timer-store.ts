@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { endOfStudyDay, studyDay } from '@/lib/day';
+import type { StudySession } from '@/types';
 
 export interface ActiveTimerTarget {
   type: 'general' | 'task' | 'study-block';
@@ -36,6 +38,37 @@ interface TimerState {
   
   // Tick action to be called regularly (e.g. from a global provider)
   tick: () => void;
+}
+
+/**
+ * The running segment, if it began on an earlier study day than `now`: the part
+ * up to that day's midnight, ready to be saved to that day. Null otherwise.
+ * Paused time is not included; it was saved when the timer was paused.
+ */
+export function takeSegmentFromEarlierDay(
+  { isMainRunning, segmentStartTime, activeTarget }: Pick<TimerState, 'isMainRunning' | 'segmentStartTime' | 'activeTarget'>,
+  now = Date.now(),
+): { date: string; session: Omit<StudySession, 'id'> } | null {
+  if (!isMainRunning || !segmentStartTime) return null;
+  const date = studyDay(segmentStartTime);
+  if (!date || date >= studyDay(now)) return null;
+
+  const end = endOfStudyDay(segmentStartTime);
+  const durationMinutes = Math.round((end - Date.parse(segmentStartTime)) / 60000);
+  if (durationMinutes < 1) return null;
+
+  return {
+    date,
+    session: {
+      startTime: segmentStartTime,
+      endTime: new Date(end).toISOString(),
+      durationMinutes,
+      type: !activeTarget || activeTarget.type === 'general' ? 'timer' : activeTarget.type,
+      title: activeTarget?.title || 'Stopwatch Session',
+      taskId: activeTarget?.taskId,
+      studyBlockId: activeTarget?.studyBlockId,
+    },
+  };
 }
 
 export const useTimerStore = create<TimerState>()(
@@ -93,15 +126,8 @@ export const useTimerStore = create<TimerState>()(
       tick: () => {
         const now = Date.now();
         set((state) => {
-          // IST is UTC + 5:30 (5.5 hours)
-          const IST_OFFSET = 5.5 * 60 * 60 * 1000;
-          const nowIST = new Date(now + IST_OFFSET);
-          const lastTickIST = new Date(state.lastTick + IST_OFFSET);
-          
-          const isNewDay = 
-            nowIST.getUTCFullYear() !== lastTickIST.getUTCFullYear() ||
-            nowIST.getUTCMonth() !== lastTickIST.getUTCMonth() ||
-            nowIST.getUTCDate() !== lastTickIST.getUTCDate();
+          // The timer starts over at midnight in India.
+          const isNewDay = studyDay(now) !== studyDay(state.lastTick);
 
           if (isNewDay) {
             return {

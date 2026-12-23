@@ -33,6 +33,7 @@ import { getSubjectDisplayName, subjectStyle } from '@/lib/subject-display';
 import type { StudyBlock, Task, DailyLog, StudySession } from '@/types';
 import { useTimerStore, type ActiveTimerTarget } from '@/store/timer-store';
 import { Skeleton } from '@/components/ui/loading';
+import { useSettle } from '@/hooks/use-settle';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 
@@ -79,6 +80,8 @@ export function StudyLogsSection({
   onStartFocus,
 }: StudyLogsSectionProps) {
   // Calendar and date selection state
+  const settle = useSettle(isLoading);
+
   const initialDate = useMemo(() => {
     // If today has logs, default to today. Otherwise, if there are blocks, we can still default to today but calendar lets user click any dot!
     return new Date((initialDateStr || todayStr) + 'T00:00:00');
@@ -222,7 +225,7 @@ export function StudyLogsSection({
           <Skeleton className="h-72 rounded-2xl" />
         </div>
       ) : (
-        <div className={cn(BODY_GRID, 'items-start')}>
+        <div className={cn(BODY_GRID, 'items-start', settle)}>
           {/* ------------------------------------------------------------------ */}
           {/* Calendar: pick the date whose logs are listed                        */}
           {/* ------------------------------------------------------------------ */}

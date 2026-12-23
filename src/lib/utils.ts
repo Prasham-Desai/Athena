@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { DAY_MS, studyDay } from "./day";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -21,20 +22,17 @@ export function formatTime(time: string): string {
   return `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`;
 }
 
+/** Today's date in India; it changes at midnight IST (see lib/day.ts). */
 export function getToday(): string {
-  return new Date().toISOString().split('T')[0];
+  return studyDay();
 }
 
 export function getTomorrow(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().split('T')[0];
+  return getDaysFromNow(1);
 }
 
 export function getDaysFromNow(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().split('T')[0];
+  return studyDay(Date.now() + days * DAY_MS);
 }
 
 export function isOverdue(date: string | null): boolean {
@@ -82,11 +80,11 @@ export function getStreakCount(dailyLogs: { date: string; studyMinutes: number }
   if (sorted.length === 0) return 0;
   
   let streak = 0;
-  const checkDate = new Date(today);
+  const checkDate = new Date(today); // midnight UTC, stepped in UTC: plain calendar days
   
   // Check if today has a log, if not start from yesterday
   if (sorted[0]?.date !== today) {
-    checkDate.setDate(checkDate.getDate() - 1);
+    checkDate.setUTCDate(checkDate.getUTCDate() - 1);
     if (sorted[0]?.date !== checkDate.toISOString().split('T')[0]) {
       return 0;
     }
@@ -96,7 +94,7 @@ export function getStreakCount(dailyLogs: { date: string; studyMinutes: number }
     const expected = checkDate.toISOString().split('T')[0];
     if (log.date === expected) {
       streak++;
-      checkDate.setDate(checkDate.getDate() - 1);
+      checkDate.setUTCDate(checkDate.getUTCDate() - 1);
     } else if (log.date < expected) {
       break;
     }

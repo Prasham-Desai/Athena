@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import { Fragment, useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
@@ -23,7 +23,8 @@ import {
 } from '@/components/ui/icons';
 import { useSubjectsStore } from '@/store/subjects-store';
 import { useResolvedSubject } from '@/hooks/use-resolved-subject';
-import { getSubjectDisplayName, getSubjectEnglishTitle, subjectStyle } from '@/lib/subject-display';
+import { getChapterNumber, getSubjectDisplayName, getSubjectEnglishTitle, subjectStyle } from '@/lib/subject-display';
+import { getChapterWeightage, type ChapterWeightage } from '@/lib/exam-weightage';
 import { subjectNotesHref } from '@/lib/routes';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { useActivityStore } from '@/store/activity-store';
@@ -33,6 +34,7 @@ import { PageHeader } from '@/components/shared/page-header';
 import { StatCard } from '@/components/shared/stat-card';
 import { EmptyState } from '@/components/shared/empty-state';
 import { SubjectSeal } from '@/components/shared/subject-glyph';
+import { SharedElement } from '@/components/ui/shared-element';
 import { SubjectBanner } from '@/components/brand/subject-art';
 import { PageLoader } from '@/components/ui/loading';
 import { Reveal } from '@/components/ui/reveal';
@@ -40,6 +42,7 @@ import { UnderlineTabs } from '@/components/ui/segmented-control';
 import { AudioRecorder, AudioNotesList } from '@/components/shared/audio-recorder';
 import { AudioAutoplayBar } from '@/components/shared/audio-autoplay-bar';
 import { ConfirmModal } from '@/components/shared/confirm-modal';
+import { MarksDivider, QuestionTypeTags } from '@/components/shared/exam-weightage';
 import { cn, STATUS_CONFIG, getToday, type Tone } from '@/lib/utils';
 import type { TopicStatus, Topic, Chapter } from '@/types';
 
@@ -371,6 +374,21 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true,
   })();
   const isCompleted = topic.status === 'completed' || topic.status === 'revised';
 
+  const completeTopic = async () => {
+    try {
+      // The day's totals are read back from the server, so the save has to land first.
+      await setTopicStatus(subjectId, chapterId, topic.id, 'completed');
+      await addActivity({
+        type: 'topic-completed',
+        description: `Completed "${topic.name}" in ${subjectName}`,
+        subjectId,
+        color: subjectColor,
+      });
+    } catch {
+      // The store has already undone the change and told the user.
+    }
+  };
+
   const handleToggleComplete = () => {
     if (isCompleted) {
       setTopicStatus(subjectId, chapterId, topic.id, 'not-started');
@@ -378,13 +396,7 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true,
         new CustomEvent('add-toast', { detail: { message: `"${topic.name}" unmarked`, type: 'info' } })
       );
     } else {
-      setTopicStatus(subjectId, chapterId, topic.id, 'completed');
-      addActivity({
-        type: 'topic-completed',
-        description: `Completed "${topic.name}" in ${subjectName}`,
-        subjectId,
-        color: subjectColor,
-      });
+      void completeTopic();
       window.dispatchEvent(
         new CustomEvent('add-toast', { detail: { message: `"${topic.name}" completed!`, type: 'success' } })
       );
@@ -392,15 +404,8 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true,
   };
 
   const handleStatusChange = (newStatus: TopicStatus) => {
-    setTopicStatus(subjectId, chapterId, topic.id, newStatus);
-    if (newStatus === 'completed') {
-      addActivity({
-        type: 'topic-completed',
-        description: `Completed "${topic.name}" in ${subjectName}`,
-        subjectId,
-        color: subjectColor,
-      });
-    }
+    if (newStatus === 'completed') void completeTopic();
+    else setTopicStatus(subjectId, chapterId, topic.id, newStatus);
     window.dispatchEvent(
       new CustomEvent('add-toast', { detail: { message: `Status updated to "${STATUS_CONFIG[newStatus].label}"`, type: 'success' } })
     );
@@ -440,11 +445,10 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true,
 
   return (
     <motion.li
-      layout="position"
-      initial={{ opacity: 0, x: -10 }}
-      animate={{ opacity: 1, x: 0 }}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: 10, height: 0, paddingTop: 0, paddingBottom: 0, overflow: 'hidden' }}
-      transition={{ duration: 0.4, ease: EASE }}
+      transition={{ duration: 0.3, ease: EASE }}
       className={cn('min-w-0 py-4 first:border-t first:border-line', !isVisible && 'hidden')}
     >
       {/* Row 1: completion check + topic name (full width) */}
@@ -649,6 +653,8 @@ interface ChapterAccordionProps {
   subjectColor: string;
   /** The chapter's place in its paper, shown on the badge. */
   number: number;
+  /** Theory exam question types, for subjects whose syllabus lists them. */
+  weightage?: ChapterWeightage | null;
   /** Position in the list as rendered, used to stagger the entrance. */
   revealIndex?: number;
   defaultOpen?: boolean;
@@ -661,7 +667,7 @@ interface ChapterAccordionProps {
   onPlayAll?: (playlist: any[], startIndex?: number) => void;
 }
 
-function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealIndex = 0, defaultOpen = false, searchQuery = '', statusFilter = 'all', importanceFilter = 'all', revisionFilter = 'all', hasTopicFilters = false, isVisible = true, onPlayAll }: ChapterAccordionProps) {
+function ChapterAccordion({ chapter, subjectId, subjectColor, number, weightage = null, revealIndex = 0, defaultOpen = false, searchQuery = '', statusFilter = 'all', importanceFilter = 'all', revisionFilter = 'all', hasTopicFilters = false, isVisible = true, onPlayAll }: ChapterAccordionProps) {
   const [open, setOpen] = useState(defaultOpen);
   const isOpen = open;
   const [newTopicName, setNewTopicName] = useState('');
@@ -775,14 +781,15 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealInde
       );
     } else {
       // Check all — mark as completed
-      setAllChapterTopicsStatus(subjectId, chapter.id, 'completed');
-      addActivity({
-        type: 'topic-completed',
-        description: `Completed all topics in "${chapter.name}" (${subjectName})`,
-        subjectId,
-        color: subjectColor,
-        count: chapter.topics.length,
-      });
+      setAllChapterTopicsStatus(subjectId, chapter.id, 'completed')
+        .then(() => addActivity({
+          type: 'topic-completed',
+          description: `Completed all topics in "${chapter.name}" (${subjectName})`,
+          subjectId,
+          color: subjectColor,
+          count: chapter.topics.length,
+        }))
+        .catch(() => { /* The store has already undone the change and told the user. */ });
       window.dispatchEvent(
         new CustomEvent('add-toast', { detail: { message: `All ${chapter.topics.length} topics in "${chapter.name}" completed!`, type: 'success' } })
       );
@@ -812,38 +819,31 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealInde
   };
 
   const isPartlyDone = !chapterStats.allDone && chapterStats.done > 0;
+  const topicCount = (
+    <span className={cn(chapterStats.allDone && 'text-sage-ink')}>
+      <span className="num">{chapterStats.done}/{chapterStats.total}</span> {chapterStats.allDone ? 'complete' : 'topics'}
+    </span>
+  );
 
   return (
-    <motion.div
-      layout="position"
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10, height: 0 }}
-      viewport={{ once: true, margin: '0px 0px -6% 0px' }}
-      transition={{
-        duration: 0.7,
-        delay: Math.min(revealIndex, 5) * 0.06,
-        ease: EASE,
-        layout: { duration: 0.4, ease: EASE },
-      }}
-      className={cn('min-w-0', !isVisible && 'hidden')}
-    >
+    <Reveal delay={revealIndex < 6 ? revealIndex * 0.05 : 0} className={cn('min-w-0', !isVisible && 'hidden')}>
       <div style={subjectStyle(subjectColor)} className="card min-w-0">
         {/*
-          Chapter header.
-          Phones: number, topic count and caret on the first line; the name gets the
-          full width beneath, then progress and the chapter actions.
-          From tablet width: number · name over count · progress and actions · caret, in one row.
+          Chapter header, in the same frame however many question types it has.
+          Phones: number, question types and caret on one line, the name in full width
+          beneath, then progress. From tablet width: the name over its question types,
+          with progress and the chapter actions in fixed columns on the right.
+          Where the syllabus gives no question types, phones show the topic count there instead.
         */}
-        <div className="group/chapter grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 p-4 sm:p-5 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:gap-x-4 md:gap-y-1">
+        <div className="group/chapter grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 p-4 sm:p-5 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:gap-x-4 md:gap-y-2">
           <span
             aria-hidden="true"
-            className="num col-start-1 row-start-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subject-soft text-xs font-bold text-subject-ink transition-transform duration-500 ease-out group-hover/chapter:-rotate-6 group-hover/chapter:scale-110 md:row-span-2 md:self-start"
+            className="num col-start-1 row-start-1 flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full bg-subject-soft text-xs font-bold text-subject-ink transition-transform duration-500 ease-out group-hover/chapter:-rotate-6 group-hover/chapter:scale-110"
           >
             {String(number).padStart(2, '0')}
           </span>
 
-          <div className="col-span-3 col-start-1 row-start-2 min-w-0 text-left md:col-span-1 md:col-start-2 md:row-start-1 md:self-end">
+          <div className={cn('min-w-0 text-left', 'col-span-3 col-start-1 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1', !weightage && 'md:row-span-2')}>
             <InlineEdit
               value={chapter.name}
               onSave={(v) => updateChapter(subjectId, chapter.id, { name: v })}
@@ -852,12 +852,11 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealInde
             />
           </div>
 
-          <p className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-soft md:row-start-2 md:self-start">
-            <span>
-              <span className="num">{chapterStats.done}/{chapterStats.total}</span> topics
-            </span>
-            {chapterStats.allDone && <span className="tag tag-sage">Complete</span>}
-          </p>
+          {weightage ? (
+            <QuestionTypeTags weightage={weightage} className="col-start-2 row-start-1 md:row-start-2" />
+          ) : (
+            <p className="col-start-2 row-start-1 text-sm font-semibold text-ink-soft md:hidden">{topicCount}</p>
+          )}
 
           <button
             type="button"
@@ -876,11 +875,34 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealInde
             </motion.span>
           </button>
 
-          {/* Progress and chapter actions: their own line on phones */}
-          <div className="col-span-3 col-start-1 row-start-3 flex min-w-0 items-center gap-3 md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1">
-            <div className="flex min-w-0 flex-1 items-center gap-3 md:w-44 md:flex-none">
+          {/* Progress and chapter actions: their own line on phones, set apart by a rule */}
+          <div className="col-span-3 col-start-1 row-start-3 flex min-w-0 items-center gap-3 border-t border-line pt-3 md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:border-l md:border-t-0 md:pl-5 md:pt-0">
+            {/* Play all audio: first, so it never moves the columns after it */}
+            {playlist.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onPlayAll?.(playlist)}
+                className="btn btn-ghost btn-icon btn-sm shrink-0 text-rose-ink"
+                aria-label={`Play all ${playlist.length} audio notes in ${chapter.name}`}
+                title={`Play all ${playlist.length} audio notes in this chapter`}
+              >
+                <Headphones className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+
+            <div className="min-w-0 flex-1 md:w-40 md:flex-none">
+              <p className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="font-semibold text-ink-soft">
+                  {!weightage && <span className="md:hidden">Progress</span>}
+                  <span className={cn(!weightage && 'max-md:hidden')}>{topicCount}</span>
+                </span>
+                <span className="figure text-lg leading-none text-ink">
+                  {chapterStats.percent}
+                  <span className="ml-px text-xs text-ink-soft">%</span>
+                </span>
+              </p>
               <div
-                className="meter min-w-10 flex-1"
+                className="meter mt-1.5"
                 role="progressbar"
                 aria-label={`${chapterStats.percent}% complete`}
                 aria-valuemin={0}
@@ -889,10 +911,6 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealInde
               >
                 <div className="meter-fill meter-fill-subject animate-grow" style={{ width: `${chapterStats.percent}%` }} />
               </div>
-              <span className="figure w-12 shrink-0 text-right text-lg text-ink">
-                {chapterStats.percent}
-                <span className="ml-px text-xs text-ink-soft">%</span>
-              </span>
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
@@ -911,19 +929,6 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealInde
                   <Check weight="bold" aria-hidden="true" />
                 )}
               </button>
-
-              {/* Play All Audio */}
-              {playlist.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onPlayAll?.(playlist)}
-                  className="btn btn-ghost btn-icon btn-sm text-rose-ink"
-                  aria-label={`Play all ${playlist.length} audio notes in ${chapter.name}`}
-                  title={`Play all ${playlist.length} audio notes in this chapter`}
-                >
-                  <Headphones className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
 
               {/* Delete */}
               <button
@@ -955,7 +960,7 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealInde
                 <div className="min-w-0 md:ml-4 md:border-l-2 md:border-line md:pl-6">
                   {/* Topic list */}
                   <ul className="ledger">
-                    <AnimatePresence mode="popLayout">
+                    <AnimatePresence initial={false}>
                       {chapter.topics.map((topic) => (
                         <TopicRow
                           key={topic.id}
@@ -1011,7 +1016,7 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, revealInde
         message={`Are you sure you want to delete "${chapter.name}"? All topics inside it will be deleted. This action cannot be undone.`}
         confirmText="Delete"
       />
-    </motion.div>
+    </Reveal>
   );
 }
 
@@ -1100,13 +1105,28 @@ export default function SubjectDetailPage() {
     !hasActiveFilters || chapter.topics.some((topic) => matchesTopicFilters(topic, chapter.name, searchQuery, statusFilter, importanceFilter, revisionFilter, getToday()))
   ).map((chapter) => chapter.id)), [filteredChapters, hasActiveFilters, searchQuery, statusFilter, importanceFilter, revisionFilter]);
 
+  // The first chapter showing in each group of shared marks. Sorting by name or progress mixes
+  // the groups up, so the dividers only appear in the syllabus order.
+  const marksGroupStarts = useMemo(() => {
+    const starts = new Map<string, ChapterWeightage>();
+    if (!subject || chapterSort !== 'custom') return starts;
+    let current: number[] | null = null;
+    for (const chapter of filteredChapters) {
+      const weightage = matchingChapterIds.has(chapter.id) ? getChapterWeightage(subject, chapter) : null;
+      if (!weightage || weightage.chapters === current) continue;
+      current = weightage.chapters;
+      starts.set(chapter.id, weightage);
+    }
+    return starts;
+  }, [subject, chapterSort, filteredChapters, matchingChapterIds]);
+
   // ---------- Loading ----------
   if (!hydrated) {
-    return <PageLoader label="Loading subject details" variant="detail" />;
+    return <PageLoader page="subject" subjectId={id} />;
   }
 
   if (subjectResolving) {
-    return <PageLoader label="Loading subject details" variant="detail" />;
+    return <PageLoader page="subject" subjectId={id} />;
   }
 
   // ---------- Not Found ----------
@@ -1131,11 +1151,8 @@ export default function SubjectDetailPage() {
   const subjectYearId = subject.academicYearId || subject.academic_year_id;
   const englishTitle = getSubjectEnglishTitle(subject);
 
-  // Chapters keep the number of their place in the paper, however the list is sorted.
-  const chapterNumbers = new Map<string, number>();
-  for (const chapter of subject.chapters) {
-    if ((chapter.paper || 'Paper 1') === currentPaper) chapterNumbers.set(chapter.id, chapterNumbers.size + 1);
-  }
+  // Chapters keep their number however the list is sorted.
+  const chapterNumbers = new Map(subject.chapters.map((chapter, index) => [chapter.id, getChapterNumber(chapter, index)]));
 
   const statCards = [
     {
@@ -1172,10 +1189,16 @@ export default function SubjectDetailPage() {
     <div className="space-y-6 sm:space-y-8">
       <PageHeader
         back={{ href: '/subjects', label: 'Back to Subjects' }}
-        artSlot={<SubjectBanner name={subject.name} color={subject.color} />}
+        artSlot={
+          <SharedElement name={`art:${subject.id}`} className="block">
+            <SubjectBanner name={subject.name} color={subject.color} />
+          </SharedElement>
+        }
         title={
           <span className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
-            <SubjectSeal icon={subject.icon} color={subject.color} name={subject.name} size="lg" />
+            <SharedElement name={`seal:${subject.id}`} className="block w-fit shrink-0">
+              <SubjectSeal icon={subject.icon} color={subject.color} name={subject.name} size="lg" />
+            </SharedElement>
             <span className="min-w-0">{getSubjectDisplayName(subject)}</span>
           </span>
         }
@@ -1296,45 +1319,40 @@ export default function SubjectDetailPage() {
         </div>
       </Reveal>
 
-      {/* Chapters list */}
-      <div>
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentPaper}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.3, ease: EASE }}
-            className="flex flex-col gap-4"
-          >
-          {filteredChapters.length === 0 || (hasActiveFilters && matchingChapterIds.size === 0) ? (
-            <EmptyState
-              icon={BookOpen}
-              title={searchQuery || hasTopicFilters ? 'No matching chapters or topics' : `No chapters yet in ${currentPaper}`}
-              description={searchQuery || hasTopicFilters ? 'Try adjusting the search or clearing one of the filters.' : 'Add your first chapter to start organising topics.'}
-            />
-          ) : (
-            filteredChapters.map((ch, idx) => (
-              <ChapterAccordion
-                key={ch.id}
-                chapter={ch}
-                subjectId={subject.id}
-                subjectColor={subject.color}
-                number={chapterNumbers.get(ch.id) ?? idx + 1}
-                revealIndex={idx}
-                defaultOpen={idx === 0 && (!hasActiveFilters || matchingChapterIds.has(ch.id))}
-                searchQuery={searchQuery}
-                statusFilter={statusFilter}
-                importanceFilter={importanceFilter}
-                revisionFilter={revisionFilter}
-                hasTopicFilters={hasTopicFilters}
-                isVisible={matchingChapterIds.has(ch.id)}
-                onPlayAll={handlePlayAll}
-              />
-            ))
-          )}
-          </motion.div>
-        </AnimatePresence>
+      {/* Chapters list. A new key per paper, so its chapters make their own entrance. */}
+      <div key={currentPaper} className="flex flex-col gap-4">
+        {filteredChapters.length === 0 || (hasActiveFilters && matchingChapterIds.size === 0) ? (
+          <EmptyState
+            icon={BookOpen}
+            title={searchQuery || hasTopicFilters ? 'No matching chapters or topics' : `No chapters yet in ${currentPaper}`}
+            description={searchQuery || hasTopicFilters ? 'Try adjusting the search or clearing one of the filters.' : 'Add your first chapter to start organising topics.'}
+          />
+        ) : (
+          filteredChapters.map((ch, idx) => {
+            const marksGroup = marksGroupStarts.get(ch.id);
+            return (
+              <Fragment key={ch.id}>
+                {marksGroup && <Reveal className="mt-4 first:mt-0"><MarksDivider weightage={marksGroup} /></Reveal>}
+                <ChapterAccordion
+                  chapter={ch}
+                  subjectId={subject.id}
+                  subjectColor={subject.color}
+                  number={chapterNumbers.get(ch.id) ?? idx + 1}
+                  weightage={getChapterWeightage(subject, ch)}
+                  revealIndex={idx}
+                  defaultOpen={idx === 0 && (!hasActiveFilters || matchingChapterIds.has(ch.id))}
+                  searchQuery={searchQuery}
+                  statusFilter={statusFilter}
+                  importanceFilter={importanceFilter}
+                  revisionFilter={revisionFilter}
+                  hasTopicFilters={hasTopicFilters}
+                  isVisible={matchingChapterIds.has(ch.id)}
+                  onPlayAll={handlePlayAll}
+                />
+              </Fragment>
+            );
+          })
+        )}
       </div>
 
       {/* Keeps the last chapter clear of the player while it is open */}

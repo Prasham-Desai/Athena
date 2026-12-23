@@ -5,8 +5,9 @@ import { generateId } from '../api/helpers';
 export class TopicService {
   constructor(private db: Database) {}
 
-  async create(data: { chapter_id: string; name: string; order_index: number }): Promise<Topic> {
-    const id = generateId();
+  async create(data: { id?: string; chapter_id: string; name: string; order_index: number }): Promise<Topic> {
+    // The browser already shows and edits the new topic under the id it chose.
+    const id = data.id || generateId();
     await this.db.run(
       'INSERT INTO topics (id, chapter_id, name, order_index) VALUES (?, ?, ?, ?)',
       [id, data.chapter_id, data.name, data.order_index]
@@ -28,6 +29,7 @@ export class TopicService {
     if (d.nextRevisionDue !== undefined) { updates.push('next_revision_due = ?'); values.push(d.nextRevisionDue); }
     if (d.completedAt !== undefined) { updates.push('completed_at = ?'); values.push(d.completedAt); }
     if (d.notes !== undefined) { updates.push('notes = ?'); values.push(d.notes); }
+    if (d.importance !== undefined) { updates.push('importance = ?'); values.push(d.importance); }
 
     if (updates.length === 0) return;
 

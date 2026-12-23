@@ -272,12 +272,30 @@ report — do not edit `icons.tsx` or import from another package.
 
 The owner wants visible, premium motion: entrances, scroll reveals, hover
 transitions.
-- Ease `[0.22, 1, 0.36, 1]` everywhere. Hover/colour ≈ 250–400ms; lifts ≈
-  600ms; entrances ≈ 800–900ms.
-- **Entrance**: above the fold use `animate-rise` with `[animation-delay:80ms]`
-  steps; below the fold wrap each card/section in `<Reveal delay={…}>`
-  (stagger siblings by ~0.08). Lists: reveal the card, not every row (stagger
-  at most the first ~6 items).
+- Ease `[0.22, 1, 0.36, 1]` for hover, colour and fades (≈ 250–400ms; lifts ≈
+  600ms). Things that travel use `--ease-glide` (entrances ≈ 760–900ms, but
+  readable after ≈ 200ms, because the fade is shorter than the movement).
+- **Page changes** (`useRouteMotion` in `ui/route-loader.tsx`): the shell sets
+  `data-phase` and `data-move`, and globals.css does the moving. Along the menu,
+  pages travel sideways; into a detail page, up; going back, they only fade in.
+  A subject's illustration and seal fly between its card and its page: wrap both
+  ends in `<SharedElement name="art:ID">`. Never swap an entrance's
+  `animation-name` when `data-move` clears; it would play twice.
+- **Entrance**: one per element, never nested (a card inside `Reveal` has none of
+  its own). The page banner and anything above the fold use `animate-rise` with
+  `[animation-delay:80ms]` steps; every other card or section goes in
+  `<Reveal delay={…}>` (stagger siblings by 0.05–0.08; it caps long delays).
+- **Scroll**: `Reveal` lifts a card in once it is properly in view, and shows it
+  at once when it is scrolled past quickly. Meters (`animate-grow`) and drawn
+  lines (`draw-line`, `draw-end`) inside it wait for the same moment.
+  Illustrations drift against the scroll where the browser supports it.
+- **Loading**: `BootScreen` (the owl, reading) while Athena starts. A page that is
+  slow to open is covered by its `PageLoader`: the real banner at once, then
+  stand-ins tinted with `tone-*` and one band of light over all of them, never
+  grey blocks. Add new pages to `PAGES` (route-loader) and `PAGE_BANNERS`
+  (loading). Each part of a page shows a loader in its own shape while its data
+  loads, never zeros or an empty state, and the content that replaces it takes
+  the class from `useSettle`.
 - **Hover**: link cards `card-lift`; rows `ledger-row-hover`; `orb`s turn when
   their `group` is hovered; `link-quiet` grows an underline; buttons lift.
 - **Progress**: meters and rings draw themselves (`meter-fill` transitions

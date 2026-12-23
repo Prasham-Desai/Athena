@@ -17,10 +17,11 @@ import { useSettingsStore } from '@/store/settings-store';
 import { useAcademicYearStore } from '@/store/academic-year-store';
 import { getSubjectDisplayName } from '@/lib/subject-display';
 import { useHydration } from '@/hooks/use-hydration';
+import { useSettle } from '@/hooks/use-settle';
 import { cn } from '@/lib/utils';
 
 import { PageHeader } from '@/components/shared/page-header';
-import { PageLoader } from '@/components/ui/loading';
+import { ChartLoader, PageLoader, StatRowLoader } from '@/components/ui/loading';
 import { Reveal } from '@/components/ui/reveal';
 import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
 
@@ -56,15 +57,24 @@ const RANGE_SEGMENT_LAYOUT =
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
+/** One part of the page: its own loader until its data is in, then the content settles in place. */
+function Part({ loading, loader = <ChartLoader />, children }: { loading: boolean; loader?: React.ReactNode; children: React.ReactNode }) {
+  const settle = useSettle(loading);
+  return loading ? loader : <div className={cn('h-full', settle)}>{children}</div>;
+}
+
 export default function AnalyticsPage() {
   const hydrated = useHydration();
 
   // Stores
   const subjects = useSubjectsStore((s) => s.subjects);
+  const subjectsLoading = useSubjectsStore((s) => s.isLoading);
   const fetchSubjects = useSubjectsStore((s) => s.fetchSubjects);
 
-  const { dailyLogs, activities, fetchDailyLogs, fetchActivities } = useActivityStore();
-  const { studyBlocks, fetchStudyBlocks } = usePlannerStore();
+  const { dailyLogs, activities, isLoadingDailyLogs: logsLoading, fetchDailyLogs, fetchActivities } = useActivityStore();
+  const { studyBlocks, isLoading: blocksLoading, fetchStudyBlocks } = usePlannerStore();
+  // Each part waits only for the data it draws, so it never shows zeros that are not real.
+  const summariesLoading = logsLoading || subjectsLoading || blocksLoading;
   const { settings, fetchSettings } = useSettingsStore();
   const activeYearId = useAcademicYearStore((s) => s.activeYearId);
 
@@ -235,7 +245,7 @@ export default function AnalyticsPage() {
   };
 
   if (!hydrated) {
-    return <PageLoader label="Loading study analytics" variant="analytics" />;
+    return <PageLoader page="analytics" />;
   }
 
   // The custom range is in use, or its picker is open
@@ -367,29 +377,35 @@ export default function AnalyticsPage() {
       {/* ------------------------------------------------------------------ */}
       {/* Section B: KPI Summary Cards */}
       {/* ------------------------------------------------------------------ */}
-      <AnalyticsKPICards
-        totalHours={totalHours}
-        topicsCompleted={topicsCompleted}
-        revisionsDone={revisionsDone}
-        avgHoursPerCalendarDay={avgHoursPerCalendarDay}
-        avgHoursPerActiveDay={avgHoursPerActiveDay}
-        activeDaysCount={activeDaysCount}
-        totalCalendarDays={totalCalendarDays}
-        prevPeriodComparison={prevPeriodComparison}
-      />
+      <Reveal>
+        <Part loading={logsLoading} loader={<StatRowLoader />}>
+          <AnalyticsKPICards
+            totalHours={totalHours}
+            topicsCompleted={topicsCompleted}
+            revisionsDone={revisionsDone}
+            avgHoursPerCalendarDay={avgHoursPerCalendarDay}
+            avgHoursPerActiveDay={avgHoursPerActiveDay}
+            activeDaysCount={activeDaysCount}
+            totalCalendarDays={totalCalendarDays}
+            prevPeriodComparison={prevPeriodComparison}
+          />
+        </Part>
+      </Reveal>
 
       {/* ------------------------------------------------------------------ */}
       {/* Section C: GitHub-Style Multi-Year Contribution Heatmap */}
       {/* ------------------------------------------------------------------ */}
       <Reveal className="min-w-0">
-        <ContributionHeatmap
-          dailyLogs={dailyLogs}
-          subjects={subjects}
-          studyBlocks={studyBlocks}
-          dailyGoalHours={settings.dailyStudyGoalHours || 6}
-          onSelectDate={handleSelectDate}
-          selectedDate={selectedDate}
-        />
+        <Part loading={summariesLoading}>
+          <ContributionHeatmap
+            dailyLogs={dailyLogs}
+            subjects={subjects}
+            studyBlocks={studyBlocks}
+            dailyGoalHours={settings.dailyStudyGoalHours || 6}
+            onSelectDate={handleSelectDate}
+            selectedDate={selectedDate}
+          />
+        </Part>
       </Reveal>
 
       {/* ------------------------------------------------------------------ */}
@@ -397,15 +413,19 @@ export default function AnalyticsPage() {
       {/* ------------------------------------------------------------------ */}
       <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-6">
         <Reveal className="min-w-0 lg:col-span-7">
-          <StudyHoursChart
-            dailyLogs={dailyLogs}
-            startDateStr={startDateStr}
-            endDateStr={endDateStr}
-          />
+          <Part loading={logsLoading}>
+            <StudyHoursChart
+              dailyLogs={dailyLogs}
+              startDateStr={startDateStr}
+              endDateStr={endDateStr}
+            />
+          </Part>
         </Reveal>
 
         <Reveal className="min-w-0 lg:col-span-5" delay={0.08}>
-          <StudyConsistencyCard stats={streakStats} dailyLogs={dailyLogs} />
+          <Part loading={logsLoading}>
+            <StudyConsistencyCard stats={streakStats} dailyLogs={dailyLogs} />
+          </Part>
         </Reveal>
       </div>
 
@@ -414,11 +434,15 @@ export default function AnalyticsPage() {
       {/* ------------------------------------------------------------------ */}
       <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-6">
         <Reveal className="min-w-0 lg:col-span-7">
-          <SubjectCompletionChart summaries={subjectSummaries} />
+          <Part loading={summariesLoading}>
+            <SubjectCompletionChart summaries={subjectSummaries} />
+          </Part>
         </Reveal>
 
         <Reveal className="min-w-0 lg:col-span-5" delay={0.08}>
-          <SubjectTimeAllocation summaries={subjectSummaries} />
+          <Part loading={summariesLoading}>
+            <SubjectTimeAllocation summaries={subjectSummaries} />
+          </Part>
         </Reveal>
       </div>
 
@@ -428,18 +452,22 @@ export default function AnalyticsPage() {
       <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-6">
         {/* Daily Activity Stacked Chart */}
         <Reveal className="min-w-0 lg:col-span-7">
-          <DailyActivityChart
-            dailyLogs={dailyLogs}
-            startDateStr={startDateStr}
-            endDateStr={endDateStr}
-          />
+          <Part loading={logsLoading}>
+            <DailyActivityChart
+              dailyLogs={dailyLogs}
+              startDateStr={startDateStr}
+              endDateStr={endDateStr}
+            />
+          </Part>
         </Reveal>
 
         <Reveal className="min-w-0 lg:col-span-5" delay={0.08}>
-          <RevisionAnalytics
-            summaries={subjectSummaries}
-            totalRevisionsCount={revisionsDone || streakStats.totalActiveDays}
-          />
+          <Part loading={summariesLoading}>
+            <RevisionAnalytics
+              summaries={subjectSummaries}
+              totalRevisionsCount={revisionsDone || streakStats.totalActiveDays}
+            />
+          </Part>
         </Reveal>
       </div>
 
@@ -447,12 +475,14 @@ export default function AnalyticsPage() {
       {/* Section G: Detailed Daily History Table */}
       {/* ------------------------------------------------------------------ */}
       <Reveal className="min-w-0">
-        <AnalyticsHistoryTable
-          dailyLogs={dailyLogs}
-          subjects={subjects}
-          studyBlocks={studyBlocks}
-          onSelectDate={handleSelectDate}
-        />
+        <Part loading={summariesLoading}>
+          <AnalyticsHistoryTable
+            dailyLogs={dailyLogs}
+            subjects={subjects}
+            studyBlocks={studyBlocks}
+            onSelectDate={handleSelectDate}
+          />
+        </Part>
       </Reveal>
 
       {/* ------------------------------------------------------------------ */}

@@ -222,7 +222,7 @@ function DayflowContent() {
   }, [confirmDelete, deleteTask, deleteStudyBlock]);
 
   if (!hydrated) {
-    return <PageLoader label="Loading your planner" />;
+    return <PageLoader page="planner" />;
   }
 
   const todayDate = new Date(`${today}T00:00:00`);
@@ -395,7 +395,7 @@ function DayflowContent() {
 
 export default function PlannerPage() {
   return (
-    <Suspense fallback={<PageLoader label="Loading your planner" />}>
+    <Suspense fallback={<PageLoader page="planner" />}>
       <DayflowContent />
     </Suspense>
   );

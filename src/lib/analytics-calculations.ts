@@ -13,6 +13,7 @@ import {
   startOfYear,
   endOfYear,
 } from 'date-fns';
+import { getToday } from '@/lib/utils';
 import type { DailyLog, StudySession, Subject, ActivityEntry, StudyBlock, Task } from '@/types';
 import { getSubjectDisplayName } from '@/lib/subject-display';
 export type { DailyLog, StudySession, Subject, ActivityEntry, StudyBlock, Task };
@@ -161,7 +162,7 @@ export function generateHeatmapGrid({
   filterSubjectId,
   subjects = [],
   studyBlocks = [],
-  todayStr = format(new Date(), 'yyyy-MM-dd'),
+  todayStr = getToday(),
 }: {
   year: number;
   dailyLogs: DailyLog[];
@@ -334,7 +335,7 @@ export function generateHeatmapGrid({
 
 export function calculateStreaks(
   activeDates: string[],
-  todayStr = format(new Date(), 'yyyy-MM-dd')
+  todayStr = getToday()
 ): StreakStats {
   if (!activeDates.length) {
     return {
@@ -439,8 +440,8 @@ export function getDateRangeBounds(
   customEnd?: string,
   allLogs: DailyLog[] = []
 ): { start: string; end: string } {
-  const today = new Date();
-  const todayStr = format(today, 'yyyy-MM-dd');
+  const todayStr = getToday();
+  const today = parseISO(todayStr);
 
   switch (preset) {
     case 'this-week':
@@ -629,7 +630,7 @@ export function exportStudyLogsToCSV(
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.setAttribute('href', url);
-  link.setAttribute('download', `athena-study-history-${format(new Date(), 'yyyy-MM-dd')}.csv`);
+  link.setAttribute('download', `athena-study-history-${getToday()}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

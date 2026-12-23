@@ -9,9 +9,9 @@ import { cn } from '@/lib/utils';
  *
  * `tone="color"` fills the owl with the plum-to-coral brand gradient (for light
  * and dark surfaces); `tone="white"` is the white owl that sits on the gradient
- * tile (see `LogoBadge`).
+ * tile (see `LogoBadge`). `blink` is for loaders.
  */
-export function OwlMark({ className, tone = 'color' }: { className?: string; tone?: 'color' | 'white' }) {
+export function OwlMark({ className, tone = 'color', blink = false }: { className?: string; tone?: 'color' | 'white'; blink?: boolean }) {
   const id = useId();
   const color = tone === 'color';
   const body = color ? `url(#${id})` : '#ffffff';
@@ -44,6 +44,7 @@ export function OwlMark({ className, tone = 'color' }: { className?: string; ton
       <circle cx="30.9" cy="23.3" r="3.6" fill={pupil} />
       <circle cx="18.3" cy="22" r="1.05" fill={glint} />
       <circle cx="32.1" cy="22" r="1.05" fill={glint} />
+      {blink && [15.7, 32.3].map((cx) => <circle key={cx} className="owl-lid" cx={cx} cy={22.6} r={8.1} fill={body} />)}
       {/* One brow sweeping from tuft to tuft */}
       <path
         d="M9.5 9.5C15.2 12.6 20.2 15.6 24 20.4C27.8 15.6 32.8 12.6 38.5 9.5"

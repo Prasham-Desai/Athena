@@ -376,7 +376,7 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
        }
     }
 
-    get().updateTopic(subjectId, chapterId, topicId, updates);
+    await get().updateTopic(subjectId, chapterId, topicId, updates);
   },
 
   markTopicRevised: async (subjectId, chapterId, topicId) => {
@@ -418,9 +418,7 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
     
     if (!chapter) return;
 
-    chapter.topics.forEach((topic) => {
-      get().setTopicStatus(subjectId, chapterId, topic.id, status);
-    });
+    await Promise.all(chapter.topics.map((topic) => get().setTopicStatus(subjectId, chapterId, topic.id, status)));
   },
 
   setChapterTag: async (subjectId, chapterId, tag) => {
