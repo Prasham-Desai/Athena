@@ -6,6 +6,9 @@
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
+	// Off because next-themes sends one of its functions to the browser as text, and
+	// the `__name` calls this option adds to it do not exist there.
+	"keep_names": false,
 	"assets": {
 		"directory": ".open-next/assets",
 		"binding": "ASSETS"
