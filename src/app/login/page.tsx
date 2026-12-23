@@ -8,13 +8,6 @@ import { LogoBadge } from '@/components/brand/logo';
 import { cn } from '@/lib/utils';
 
 // ---------------------------------------------------------------------------
-// The correct password — hard-coded as required.
-// ⚠️  This IS visible in the compiled client bundle; this is a lightweight
-//     access gate, NOT production-grade authentication.
-// ---------------------------------------------------------------------------
-const CORRECT_PASSWORD = 'Trafalgar';
-
-// ---------------------------------------------------------------------------
 // Inner component (needs useSearchParams — must be inside Suspense)
 // ---------------------------------------------------------------------------
 function LoginForm() {
@@ -42,13 +35,13 @@ function LoginForm() {
     e.preventDefault();
     if (loading) return;
 
-    if (password === CORRECT_PASSWORD) {
-      setLoading(true);
-      setError('');
-      login();
-      // Navigation is handled by the useEffect above once isAuthenticated flips.
-    } else {
-      setError('Incorrect password. Please try again.');
+    setLoading(true);
+    setError('');
+    const loginError = await login(password);
+    // On success the useEffect above navigates once isAuthenticated flips.
+    if (loginError) {
+      setLoading(false);
+      setError(loginError);
       setShaking(true);
       setPassword('');
       setTimeout(() => {

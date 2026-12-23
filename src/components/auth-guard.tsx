@@ -18,11 +18,13 @@ const PUBLIC_ROUTES = ['/login'];
  * sidebar, DataSeeder, or other app-shell components — so the login page gets
  * a clean, full-screen canvas.
  *
- * On protected routes, renders `null` until authentication is confirmed,
- * preventing any flash of protected content.
+ * On protected routes, renders `null` until this browser is marked as logged in,
+ * then confirms the session with the server on opening and on returning to the
+ * tab, so an expired session leads to the login page instead of failed requests.
  */
 export function AuthGuard({ children, shell }: { children: React.ReactNode; shell: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const checkSession = useAuthStore((s) => s.checkSession);
   // The auth flag lives in localStorage, so the server always renders the
   // signed-out state. Wait for hydration before trusting it to avoid a mismatch.
   const hydrated = useHydration();
@@ -40,6 +42,17 @@ export function AuthGuard({ children, shell }: { children: React.ReactNode; shel
       router.replace(`/login?returnTo=${encoded}`);
     }
   }, [isAuthenticated, isPublic, pathname, router]);
+
+  useEffect(() => {
+    if (!isAuthenticated || isPublic) return;
+
+    const checkWhenVisible = () => {
+      if (document.visibilityState === 'visible') void checkSession();
+    };
+    checkWhenVisible();
+    document.addEventListener('visibilitychange', checkWhenVisible);
+    return () => document.removeEventListener('visibilitychange', checkWhenVisible);
+  }, [isAuthenticated, isPublic, checkSession]);
 
   // Public route (login): render the page without the app shell.
   if (isPublic) return <>{children}</>;

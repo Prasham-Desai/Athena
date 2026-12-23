@@ -1,19 +1,16 @@
 /**
  * auth-store.ts
  *
- * Lightweight client-side authentication state.
+ * Client-side view of the login state.
  *
- * ⚠️  SECURITY NOTE
- * This is a frontend-only access gate.  The password is checked in the login
- * component and only a boolean flag is persisted here.  Anyone who can inspect
- * the compiled JavaScript bundle or bypass localStorage can access the UI.
- * If the data served by the API must be genuinely protected, a server-side
- * session / token mechanism is required in addition to this gate.
+ * The real session is a signed HttpOnly cookie that scripts cannot read, and
+ * the server checks it on every API call (src/api/auth.ts). The flag kept here
+ * only decides whether to show the app or the login page.
  */
 
 import { create } from 'zustand';
 
-const LS_AUTH_KEY = 'athena_auth';
+const LS_AUTH_KEY = 'athena_logged_in';
 
 function readAuthFlag(): boolean {
   if (typeof window === 'undefined') return false;
@@ -39,21 +36,59 @@ function writeAuthFlag(value: boolean): void {
 
 interface AuthState {
   isAuthenticated: boolean;
-  /** Call only after verifying the password externally. */
-  login: () => void;
-  logout: () => void;
+  /** Resolves to null once logged in, or to the message to show. */
+  login: (password: string) => Promise<string | null>;
+  logout: () => Promise<void>;
+  /** Returns to the login page if the server no longer accepts the session. */
+  checkSession: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
-  isAuthenticated: readAuthFlag(),
+export const useAuthStore = create<AuthState>((set) => {
+  const setAuthenticated = (value: boolean) => {
+    writeAuthFlag(value);
+    set({ isAuthenticated: value });
+  };
 
-  login: () => {
-    writeAuthFlag(true);
-    set({ isAuthenticated: true });
-  },
+  return {
+    isAuthenticated: readAuthFlag(),
 
-  logout: () => {
-    writeAuthFlag(false);
-    set({ isAuthenticated: false });
-  },
-}));
+    login: async (password) => {
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password }),
+        });
+        if (response.ok) {
+          setAuthenticated(true);
+          return null;
+        }
+        const payload: any = await response.json().catch(() => null);
+        return payload?.error || 'Could not log in. Please try again.';
+      } catch {
+        return 'Could not reach the server. Check your connection and try again.';
+      }
+    },
+
+    logout: async () => {
+      const response = await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+      // 401 means the session had already ended, so there is nothing left to clear.
+      if (response?.ok || response?.status === 401) {
+        setAuthenticated(false);
+        return;
+      }
+      // Only the server can clear the cookie, so don't claim to be locked while it still works.
+      window.dispatchEvent(
+        new CustomEvent('add-toast', {
+          detail: { message: 'Could not lock Athena. Check your connection and try again.', type: 'error' },
+        }),
+      );
+    },
+
+    checkSession: async () => {
+      // Being offline is not being logged out: only a 401 ends the session.
+      const response = await fetch('/api/auth/session', { cache: 'no-store' }).catch(() => null);
+      if (response?.status === 401) setAuthenticated(false);
+    },
+  };
+});

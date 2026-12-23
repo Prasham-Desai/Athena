@@ -1,11 +1,12 @@
 import { NextRequest } from 'next/server';
+import { withAuth } from '@/api/auth';
 import { getEnv, successResponse, errorResponse, generateId, featureDisabledResponse } from '@/api/helpers';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { Database } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
+export const GET = withAuth(async function GET(request: NextRequest) {
   if (!FEATURE_FLAGS.notes) return featureDisabledResponse();
 
   try {
@@ -48,9 +49,9 @@ export async function GET(request: NextRequest) {
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = withAuth(async function POST(request: NextRequest) {
   if (!FEATURE_FLAGS.notes) return featureDisabledResponse();
 
   try {
@@ -165,4 +166,4 @@ export async function POST(request: NextRequest) {
     console.error('Failed to upload note:', err);
     return errorResponse(err.message, 500);
   }
-}
+});

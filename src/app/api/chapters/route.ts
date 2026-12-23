@@ -1,9 +1,10 @@
 import { NextRequest } from 'next/server';
+import { withAuth } from '@/api/auth';
 import { getEnv, successResponse, errorResponse } from '@/api/helpers';
 import { Database } from '@/db/client';
 import { generateId } from '@/api/helpers';
 
-export async function POST(request: NextRequest) {
+export const POST = withAuth(async function POST(request: NextRequest) {
   try {
     const env = await getEnv(request);
     const db = new Database(env.DB);
@@ -19,4 +20,4 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});

@@ -1,10 +1,11 @@
 import { NextRequest } from 'next/server';
+import { withAuth } from '@/api/auth';
 import { getEnv, successResponse, errorResponse, generateId } from '@/api/helpers';
 import { Database } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
+export const GET = withAuth(async function GET(request: NextRequest) {
   try {
     const env = await getEnv(request);
     const db = new Database(env.DB);
@@ -25,9 +26,9 @@ export async function GET(request: NextRequest) {
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = withAuth(async function POST(request: NextRequest) {
   try {
     const env = await getEnv(request);
     const db = new Database(env.DB);
@@ -90,4 +91,4 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});

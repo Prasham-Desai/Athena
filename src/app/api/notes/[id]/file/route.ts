@@ -1,11 +1,12 @@
 import { NextRequest } from 'next/server';
+import { withAuth } from '@/api/auth';
 import { getEnv, errorResponse, featureDisabledResponse } from '@/api/helpers';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { Database } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(
+export const GET = withAuth(async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -38,11 +39,11 @@ export async function GET(
         'Content-Type': note.mime_type || 'application/octet-stream',
         'Content-Length': String(arrayBuffer.byteLength),
         'Content-Disposition': `inline; filename="${safeFilename}"`,
-        'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400',
+        'Cache-Control': 'private, max-age=3600, stale-while-revalidate=86400',
         'Accept-Ranges': 'bytes',
       },
     });
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});

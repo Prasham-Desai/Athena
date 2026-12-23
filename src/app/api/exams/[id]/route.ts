@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server';
+import { withAuth } from '@/api/auth';
 import { getEnv, successResponse, errorResponse } from '@/api/helpers';
 
-export async function DELETE(
+export const DELETE = withAuth(async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -17,9 +18,9 @@ export async function DELETE(
     console.error('Error deleting exam:', error);
     return errorResponse(error.message, 500);
   }
-}
+});
 
-export async function PATCH(
+export const PATCH = withAuth(async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -46,4 +47,4 @@ export async function PATCH(
     console.error('Error updating exam:', error);
     return errorResponse(error.message, 500);
   }
-}
+});

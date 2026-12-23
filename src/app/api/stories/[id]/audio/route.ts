@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAuth } from '@/api/auth';
 import { getEnv, successResponse, errorResponse } from '@/api/helpers';
 import { Database } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const GET = withAuth(async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     const env = await getEnv(request);
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const headers = new Headers();
     headers.set('Content-Type', storyAudio.mime_type || 'audio/webm');
     headers.set('Content-Length', audioData.byteLength.toString());
-    headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    headers.set('Cache-Control', 'private, max-age=31536000, immutable');
     headers.set('Accept-Ranges', 'bytes');
 
     return new NextResponse(audioData, {
@@ -40,9 +41,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   } catch (err: any) {
     return new NextResponse(err.message, { status: 500 });
   }
-}
+});
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withAuth(async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     const env = await getEnv(request);
@@ -101,4 +102,4 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});

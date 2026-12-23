@@ -1,9 +1,10 @@
 import { NextRequest } from 'next/server';
+import { withAuth } from '@/api/auth';
 import { getEnv, successResponse, errorResponse } from '@/api/helpers';
 import { Database } from '@/db/client';
 import { TopicService } from '@/services/TopicService';
 
-export async function PUT(
+export const PUT = withAuth(async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -19,9 +20,9 @@ export async function PUT(
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});
 
-export async function DELETE(
+export const DELETE = withAuth(async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -36,4 +37,4 @@ export async function DELETE(
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});

@@ -1,9 +1,10 @@
 import { NextRequest } from 'next/server';
+import { withAuth } from '@/api/auth';
 import { getEnv, successResponse, errorResponse } from '@/api/helpers';
 import type { Exam } from '@/types';
 import { generateId } from '@/lib/utils';
 
-export async function GET(request: NextRequest) {
+export const GET = withAuth(async function GET(request: NextRequest) {
   try {
     const env = await getEnv(request);
     const db = env.DB;
@@ -31,9 +32,9 @@ export async function GET(request: NextRequest) {
     console.error('Error fetching exams:', error);
     return errorResponse(error.message, 500);
   }
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = withAuth(async function POST(request: NextRequest) {
   try {
     const data: any = await request.json();
     const env = await getEnv(request);
@@ -68,4 +69,4 @@ export async function POST(request: NextRequest) {
     console.error('Error creating exam:', error);
     return errorResponse(error.message, 500);
   }
-}
+});

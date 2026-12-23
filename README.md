@@ -36,13 +36,32 @@ Athena uses the "Rosé" design system: a blush page with soft drifting light, wh
    npm install
    ```
 
-2. **Run the development server:**
+2. **Set the login secrets:**
+   Copy `.dev.vars.example` to `.dev.vars` (ignored by Git) and fill in both values. See [Login](#login).
+
+3. **Run the development server:**
    ```bash
    npm run dev
    ```
 
-3. **Open the app:**
+4. **Open the app:**
    Navigate to [http://localhost:3000](http://localhost:3000) in your browser.
+
+## Login
+
+Athena has one password, checked on the server. Logging in sets a signed, HttpOnly session cookie that lasts 30 days and renews itself with use. Every route under `/api` except `/api/auth/login` answers 401 without it: handlers are wrapped in `withAuth` from `src/api/auth.ts`, and ESLint reports any that are not.
+
+Two secrets are required, and login stays switched off until both are set:
+
+| Secret | Value |
+|---|---|
+| `ATHENA_PASSWORD` | The password you type on the login page. Make it long: attempts are not rate limited. |
+| `ATHENA_SESSION_SECRET` | At least 32 random characters. It signs the cookie; you never type it. |
+
+- **Local:** put them in `.dev.vars`. Do not use `.env` files, whose values are copied into the deployed build.
+- **Production:** set them before deploying, with `npx wrangler secret put ATHENA_PASSWORD` and `npx wrangler secret put ATHENA_SESSION_SECRET`.
+
+Changing either one logs out every device.
 
 ## Project Structure
 

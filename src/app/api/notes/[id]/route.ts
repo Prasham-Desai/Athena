@@ -1,11 +1,12 @@
 import { NextRequest } from 'next/server';
+import { withAuth } from '@/api/auth';
 import { getEnv, successResponse, errorResponse, featureDisabledResponse } from '@/api/helpers';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { Database } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(
+export const GET = withAuth(async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -27,9 +28,9 @@ export async function GET(
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});
 
-export async function PATCH(
+export const PATCH = withAuth(async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -96,9 +97,9 @@ export async function PATCH(
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});
 
-export async function DELETE(
+export const DELETE = withAuth(async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -132,4 +133,4 @@ export async function DELETE(
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});

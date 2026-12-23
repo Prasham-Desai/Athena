@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { withAuth } from '@/api/auth';
 import { getEnv, successResponse, errorResponse, generateId } from '@/api/helpers';
 import { Database } from '@/db/client';
 
@@ -38,7 +39,7 @@ async function ensureStudyTrackingTables(db: Database) {
   await db.run('CREATE INDEX IF NOT EXISTS idx_study_sessions_date ON study_sessions(date)');
 }
 
-export async function POST(request: NextRequest) {
+export const POST = withAuth(async function POST(request: NextRequest) {
   try {
     const env = await getEnv(request);
     const db = new Database(env.DB);
@@ -102,9 +103,9 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});
 
-export async function DELETE(request: NextRequest) {
+export const DELETE = withAuth(async function DELETE(request: NextRequest) {
   try {
     const env = await getEnv(request);
     const db = new Database(env.DB);
@@ -137,4 +138,4 @@ export async function DELETE(request: NextRequest) {
   } catch (err: any) {
     return errorResponse(err.message, 500);
   }
-}
+});
