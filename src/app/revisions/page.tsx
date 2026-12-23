@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import { BookOpen, Search, X } from '@/components/ui/icons';
 
 import { useSubjectsStore } from '@/store/subjects-store';
@@ -76,7 +76,7 @@ export default function RevisionsPage() {
   }, [subjects, searchQuery, sortBy]);
 
   if (!hydrated) {
-    return <PageLoader label="Loading revisions" variant="cards" />;
+    return <PageLoader page="revisions" />;
   }
 
   return (
@@ -105,11 +105,8 @@ export default function RevisionsPage() {
           />
 
           {filteredAndSortedSubjects.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-              className="flex flex-col items-center justify-center rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-14 text-center sm:py-16"
+            <div
+              className="flex animate-rise flex-col items-center justify-center rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-14 text-center sm:py-16"
             >
               <span aria-hidden="true" className="orb orb-lg mb-5 animate-float">
                 <Search weight="duotone" />
@@ -122,12 +119,11 @@ export default function RevisionsPage() {
                 <X className="h-4 w-4" />
                 Clear Search
               </button>
-            </motion.div>
+            </div>
           ) : (
-            <motion.div
-              layout
+            <div
               className={cn(
-                'grid gap-4 gpu-smooth sm:gap-5',
+                'grid gap-4 sm:gap-5',
                 viewMode === 'grid'
                   ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
                   : 'grid-cols-1'
@@ -143,7 +139,7 @@ export default function RevisionsPage() {
                   />
                 ))}
               </AnimatePresence>
-            </motion.div>
+            </div>
           )}
         </>
       ) : (

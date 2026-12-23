@@ -17,12 +17,15 @@ import {
 } from '@/components/ui/icons';
 import { cn, getRelativeDate, PRIORITY_CONFIG } from '@/lib/utils';
 import { getSubjectDisplayName, subjectStyle } from '@/lib/subject-display';
+import { studyDay } from '@/lib/day';
 import type { Task, TaskCategory, StudyBlock } from '@/types';
 import { useTimerStore, type ActiveTimerTarget } from '@/store/timer-store';
 import { SectionLoader } from '@/components/ui/loading';
+import { useSettle } from '@/hooks/use-settle';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { EmptyState } from '@/components/shared/empty-state';
+import { TaskDescription } from '@/components/shared/task-description';
 
 type StatusFilter = 'all' | 'active' | 'completed';
 
@@ -85,6 +88,8 @@ export function TasksSection({
   const [searchQuery, setSearchQuery] = useState('');
   const [displayLimit, setDisplayLimit] = useState(15);
 
+  const settle = useSettle(isLoading);
+
   const filteredTasks = useMemo(() => {
     const list = tasks.filter((task) => {
       // Status
@@ -106,8 +111,8 @@ export function TasksSection({
     });
 
     const compareCompletedTasks = (a: TaskWithLegacyFields, b: TaskWithLegacyFields) => {
-      const compDateA = (a.completedAt || a.completed_at || '').slice(0, 10);
-      const compDateB = (b.completedAt || b.completed_at || '').slice(0, 10);
+      const compDateA = studyDay(a.completedAt || a.completed_at || '');
+      const compDateB = studyDay(b.completedAt || b.completed_at || '');
 
       // 1. More recently completed calendar day first (e.g. today before earlier dates)
       const compDateDiff = compDateB.localeCompare(compDateA);
@@ -274,7 +279,7 @@ export function TasksSection({
         />
       ) : (
         <>
-          <ul className="ledger min-w-0">
+          <ul className={cn('ledger min-w-0', settle)}>
             <AnimatePresence initial={false}>
               {displayedTasks.map((task) => {
                 const pCfg = PRIORITY_CONFIG[task.priority || 'medium'] ?? PRIORITY_CONFIG.medium;
@@ -321,9 +326,7 @@ export function TasksSection({
                         </p>
 
                         {task.description && (
-                          <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-ink-soft wrap-anywhere sm:line-clamp-2">
-                            {task.description}
-                          </p>
+                          <TaskDescription text={task.description} taskTitle={task.title} className="mt-1" />
                         )}
 
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-soft">

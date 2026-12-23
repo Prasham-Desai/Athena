@@ -17,6 +17,7 @@ import { isOverdue, isToday } from '@/lib/utils';
 import { getSubjectDisplayName } from '@/lib/subject-display';
 import { revisionSubjectHref } from '@/lib/routes';
 import { Skeleton } from '@/components/ui/loading';
+import { Reveal } from '@/components/ui/reveal';
 
 interface RevisionStatsHeaderProps {
   subjects: Subject[];
@@ -178,22 +179,26 @@ export function RevisionStatsHeader({ subjects, isLoading = false }: RevisionSta
 
       {/* The other figures: today's revisions, the syllabus, and coverage of the whole curriculum */}
       <div className="grid min-w-0 grid-cols-2 gap-4 sm:gap-5 lg:col-span-7">
-        <StatCard
-          title="Revised Today"
-          value={stats.revisedToday}
-          icon={Flame}
-          tone="gold"
-          subtitle={stats.revisedToday > 0 ? 'Keep it up!' : 'Start revising!'}
-          isLoading={isLoading}
-        />
-        <StatCard
-          title="Total Topics"
-          value={stats.totalTopics}
-          icon={BookOpen}
-          tone="iris"
-          subtitle={`${stats.completedTopics} completed`}
-          isLoading={isLoading}
-        />
+        <Reveal delay={0.06} className="min-w-0">
+          <StatCard
+            title="Revised Today"
+            value={stats.revisedToday}
+            icon={Flame}
+            tone="gold"
+            subtitle={stats.revisedToday > 0 ? 'Keep it up!' : 'Start revising!'}
+            isLoading={isLoading}
+          />
+        </Reveal>
+        <Reveal delay={0.12} className="min-w-0">
+          <StatCard
+            title="Total Topics"
+            value={stats.totalTopics}
+            icon={BookOpen}
+            tone="iris"
+            subtitle={`${stats.completedTopics} completed`}
+            isLoading={isLoading}
+          />
+        </Reveal>
 
         {isLoading ? (
           <div

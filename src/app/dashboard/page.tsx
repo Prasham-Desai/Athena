@@ -21,11 +21,13 @@ import { useSettingsStore } from '@/store/settings-store';
 import { useTimerStore } from '@/store/timer-store';
 import { useShallow } from 'zustand/react/shallow';
 import { useHydration } from '@/hooks/use-hydration';
+import { useSettle } from '@/hooks/use-settle';
 import { useToday } from '@/hooks/use-today';
 import { calculateDayStudyMetrics, formatDurationHuman } from '@/lib/study-analytics';
 import { cn, getRelativeDate, getStreakCount, PRIORITY_CONFIG, CHART_COLORS, type Tone } from '@/lib/utils';
 import { getSubjectDisplayName, pigment, subjectStyle } from '@/lib/subject-display';
 import { plannerTasksHref, subjectDetailHref } from '@/lib/routes';
+import { studyDay } from '@/lib/day';
 import { AddTaskModal } from '@/components/planner/modals/add-task-modal';
 import { EditTaskModal } from '@/components/planner/modals/edit-task-modal';
 import { PageLoader, SectionLoader, Skeleton } from '@/components/ui/loading';
@@ -33,6 +35,7 @@ import { SectionHeading } from '@/components/ui/section-heading';
 import { Reveal } from '@/components/ui/reveal';
 import { ProgressRing } from '@/components/shared/progress-ring';
 import { SubjectSeal } from '@/components/shared/subject-glyph';
+import { TaskDescription } from '@/components/shared/task-description';
 import { useActiveYearLabel } from '@/components/layout/academic-year-selector';
 import type { Task } from '@/types';
 
@@ -153,9 +156,14 @@ export default function DashboardPage() {
   const goalMinutes = Math.max(0, Number(settings.dailyStudyGoalHours) || 0) * 60;
   // Today's study time comes from the logs and the planner blocks; hold the figures until both are in.
   const studyLoading = logsLoading || blocksLoading;
+  const settleTasks = useSettle(tasksLoading);
+  const settleSubjects = useSettle(subjectsLoading);
+  const settleAttention = useSettle(tasksLoading || subjectsLoading);
+  const settleActivity = useSettle(activitiesLoading);
+  const settleStudy = useSettle(studyLoading);
   const goalPercent = goalMinutes ? Math.min(100, Math.round((studyMinutes / goalMinutes) * 100)) : 0;
   const focusTasks = useMemo(() => tasks.filter((task) => !task.completed && task.date === today), [tasks, today]);
-  const completedToday = useMemo(() => tasks.filter((task) => task.completed && task.completedAt?.slice(0, 10) === today).length, [tasks, today]);
+  const completedToday = useMemo(() => tasks.filter((task) => task.completed && studyDay(task.completedAt) === today).length, [tasks, today]);
   const finishedFocusTasks = useMemo(() => tasks.filter((task) => task.completed && task.date === today), [tasks, today]);
   const recentActivities = useMemo(() => {
     const seen = new Set<string>();
@@ -250,7 +258,7 @@ export default function DashboardPage() {
     }
   };
 
-  if (!hydrated) return <PageLoader label="Loading your dashboard" />;
+  if (!hydrated) return <PageLoader page="dashboard" />;
 
   const scheduledCount = finishedFocusTasks.length + focusTasks.length;
   const sessionActive = isMainRunning || mainSeconds > 0;
@@ -378,7 +386,7 @@ export default function DashboardPage() {
           />
 
           {tasksLoading ? <SectionLoader rows={3} /> : focusTasks.length || finishedFocusTasks.length ? (
-            <ul className="ledger" aria-labelledby="focus-heading">
+            <ul className={cn('ledger', settleTasks)} aria-labelledby="focus-heading">
               {[...focusTasks, ...finishedFocusTasks].slice(0, 6).map((task) => {
                 const subject = subjectForTask(task);
                 const isActive = activeTarget?.taskId === task.id || (activeTarget?.type === 'task' && activeTarget.id === task.id);
@@ -398,7 +406,7 @@ export default function DashboardPage() {
                     <div className="min-w-0 flex-1 basis-[12rem]">
                       <p className={cn('text-base font-semibold wrap-anywhere', task.completed ? 'text-ink-faint line-through' : 'text-ink')}>{task.title}</p>
                       {task.description && (
-                        <p className="mt-0.5 line-clamp-2 text-sm text-ink-soft wrap-anywhere">{task.description}</p>
+                        <TaskDescription text={task.description} taskTitle={task.title} className="mt-0.5" />
                       )}
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink-soft">
                         {subject && (
@@ -527,7 +535,7 @@ export default function DashboardPage() {
         {subjectsLoading ? (
           <div className="grid gap-x-11 gap-y-2 lg:grid-cols-2">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="my-3 h-14 w-full" />)}</div>
         ) : subjectProgress.length ? (
-          <ul className="grid gap-x-11 lg:grid-cols-2">
+          <ul className={cn('grid gap-x-11 lg:grid-cols-2', settleSubjects)}>
             {subjectProgress.map(({ subject, total, done, remaining, dueRevisions, percent }) => (
               <li key={subject.id} style={subjectStyle(subject.color)} className="min-w-0 border-b border-line">
                 <Link
@@ -570,7 +578,7 @@ export default function DashboardPage() {
             action={<Link href="/revisions" className="link-quiet">Revision queue <ArrowRight className="h-3.5 w-3.5" /></Link>}
           />
           {tasksLoading || subjectsLoading ? <SectionLoader rows={3} /> : attentionItems.length ? (
-            <ul className="ledger">
+            <ul className={cn('ledger', settleAttention)}>
               {attentionItems.map((item) => (
                 <li key={item.key} className={cn('ledger-row group flex-wrap gap-y-2.5 sm:flex-nowrap', item.urgent ? 'tone-berry' : 'tone-gold')}>
                   <span className="orb orb-sm self-start" aria-hidden="true">
@@ -606,7 +614,7 @@ export default function DashboardPage() {
             action={<Link href={plannerTasksHref()} className="link-quiet">All tasks <ArrowRight className="h-3.5 w-3.5" /></Link>}
           />
           {tasksLoading ? <SectionLoader rows={3} /> : upcomingTasks.length ? (
-            <ul className="ledger">
+            <ul className={cn('ledger', settleTasks)}>
               {upcomingTasks.map((task) => {
                 const priority = PRIORITY_CONFIG[task.priority as keyof typeof PRIORITY_CONFIG];
                 const subject = subjectForTask(task);
@@ -662,11 +670,11 @@ export default function DashboardPage() {
             </Blank>
           ) : (
             <>
-              <dl className="mb-4 flex flex-wrap gap-x-10 gap-y-3">
+              <dl className={cn('mb-4 flex flex-wrap gap-x-10 gap-y-3', settleStudy)}>
                 <div><dd className="figure text-3xl text-ink">{formatDurationHuman(weeklyTotal)}</dd><dt className="mt-0.5 text-sm font-semibold text-ink-soft">total this week</dt></div>
                 <div><dd className="figure text-3xl text-ink">{activeDays} <span className="text-[0.6em] text-ink-soft">/ 7</span></dd><dt className="mt-0.5 text-sm font-semibold text-ink-soft">active days</dt></div>
               </dl>
-              <div className="h-48 w-full min-w-0 sm:h-56">
+              <div className={cn('h-48 w-full min-w-0 sm:h-56', settleStudy)}>
                 <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <AreaChart data={chartData} margin={{ top: 10, right: 6, left: -14, bottom: 0 }}>
                     <defs>
@@ -695,7 +703,7 @@ export default function DashboardPage() {
         <Reveal delay={0.08} className="card min-w-0 p-5 sm:p-7 lg:col-span-5">
           <SectionHeading title="Recent activity" description="Latest study milestones and updates" />
           {activitiesLoading ? <SectionLoader rows={4} /> : recentActivities.length ? (
-            <ol>
+            <ol className={settleActivity}>
               {recentActivities.map((activity, index) => (
                 <li key={activity.id} className="flex gap-4">
                   <div className="flex flex-col items-center" aria-hidden="true">

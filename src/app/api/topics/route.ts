@@ -21,6 +21,7 @@ export const POST = withAuth(async function POST(request: NextRequest) {
     }
     
     const topic = await service.create({
+      id: body.id,
       chapter_id: body.chapter_id,
       name: body.name,
       order_index: orderIndex,

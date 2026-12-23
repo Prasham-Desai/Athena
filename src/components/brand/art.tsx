@@ -115,7 +115,7 @@ export function Lotus({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
 }
 
 /** The owl, sitting. Origin is the point between its feet; about 68 × 90 at s = 1. */
-export function Owl({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+export function Owl({ x, y, s = 1, blink = false }: { x: number; y: number; s?: number; blink?: boolean }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       {/* ear tufts */}
@@ -136,6 +136,7 @@ export function Owl({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
       <circle cx={11.5} cy={-60} r={4.8} fill={PUPIL} />
       <circle cx={-10} cy={-62} r={1.6} fill={EYE} />
       <circle cx={13} cy={-62} r={1.6} fill={EYE} />
+      {blink && [-13, 13].map((cx) => <circle key={cx} className="owl-lid" cx={cx} cy={-61} r={11.5} fill={LILAC} {...STROKE} />)}
       {/* brow and beak */}
       <path d="M-27 -75Q-13 -77 0 -65Q13 -77 27 -75" fill="none" {...STROKE} strokeWidth={2.4} />
       <path d="M0 -57-4.6 -49.5h9.2Z" fill="var(--gold)" {...STROKE} strokeWidth={1.5} />
@@ -561,6 +562,41 @@ const PAGE_ART: Record<ArtName, (props: ArtProps) => React.ReactElement> = {
   settings: SettingsArt,
   stories: StoriesArt,
 };
+
+/** The start-up screen: the owl on its books, reading. It blinks and turns the pages (globals.css). */
+export function ReadingOwlArt({ className }: ArtProps) {
+  const id = useId();
+  const brand = `url(#${id}-brand)`;
+  const page = 'M162 125Q141 114 120 126V159Q141 147 162 157Z';
+  return (
+    <Frame viewBox="0 0 240 222" className={className}>
+      <Defs id={id} />
+      <circle cx={120} cy={104} r={92} fill={brand} opacity={0.1} />
+      <g className="boot-orbit">
+        <circle cx={120} cy={104} r={92} stroke={brand} strokeWidth={3} strokeLinecap="round" strokeDasharray="190 388" />
+        <Sparkle x={212} y={104} s={11} />
+      </g>
+
+      <Shadow cx={120} cy={213} rx={92} ry={7} />
+      <g className="boot-sway"><Sprig x={42} y={212} s={0.95} /></g>
+      <g className="boot-sway" style={{ animationDelay: '-1.4s' }}><Sprig x={198} y={212} s={0.95} flip /></g>
+      <Book x={60} y={184} w={120} fill={BLUSH} spine={brand} />
+      <Book x={71} y={156} w={100} fill={LILAC} spine="var(--iris)" />
+      <Owl x={120} y={158} s={1.08} blink />
+
+      {/* the open book, and the page being turned */}
+      <path d="M72 131Q97 119 120 132Q143 119 168 131V165Q143 153 120 166Q97 153 72 165Z" fill={brand} {...STROKE} />
+      <path d={page} fill={PAPER} {...STROKE} strokeWidth={1.8} transform="translate(240 0) scale(-1 1)" />
+      <path d={page} fill={PAPER} {...STROKE} strokeWidth={1.8} />
+      <path d="M80 131Q97 125 112 132M80 139Q97 133 112 140M80 147Q93 142 104 145M128 132Q143 125 160 131M128 140Q143 133 160 139M128 148Q140 143 150 145" stroke={LINE} strokeWidth={1.5} strokeLinecap="round" opacity={0.32} />
+      <path className="boot-page" d={page} fill={PAPER} {...STROKE} strokeWidth={1.8} />
+
+      <g className="twinkle"><Sparkle x={34} y={62} s={9} fill="var(--rose)" /></g>
+      <g className="twinkle" style={{ animationDelay: '-0.8s' }}><Sparkle x={204} y={42} s={8} /></g>
+      <g className="twinkle" style={{ animationDelay: '-1.5s' }}><Sparkle x={56} y={26} s={5.5} /></g>
+    </Frame>
+  );
+}
 
 /** Renders the banner illustration for a page by name. */
 export function PageArt({ name, className }: { name: ArtName; className?: string }) {

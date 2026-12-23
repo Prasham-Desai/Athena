@@ -12,6 +12,7 @@ function mapTopic(row: any, allSubtopics: any[] = []): any {
     name: s.name,
     content: s.content,
     status: s.status || 'not-started',
+    revisionCount: s.revision_count || 0,
     order_index: s.order_index,
     importance: s.importance || row.importance || 'Not Specified',
     created_at: s.created_at,
@@ -104,8 +105,9 @@ export class SubjectService {
     return this.db.get<Subject>('SELECT * FROM subjects WHERE id = ?', [id]);
   }
 
-  async create(data: { name: string; color?: string; icon?: string; academicYearId?: string; academic_year_id?: string }): Promise<Subject> {
-    const id = generateId();
+  async create(data: { id?: string; name: string; color?: string; icon?: string; academicYearId?: string; academic_year_id?: string }): Promise<Subject> {
+    // The browser already shows and edits the new subject under the id it chose.
+    const id = data.id || generateId();
     const yearId = data.academicYearId || data.academic_year_id || 'year_3';
     await this.db.run(
       'INSERT INTO subjects (id, name, color, icon, academic_year_id) VALUES (?, ?, ?, ?, ?)',

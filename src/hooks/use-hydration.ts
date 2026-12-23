@@ -1,17 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+
+const subscribe = () => () => {};
 
 /**
- * Hook to prevent hydration mismatches with Zustand persisted stores.
- * Returns true only after the component has mounted on the client.
+ * False on the server and while the first page hydrates, so persisted stores never cause a
+ * mismatch. After that it is true from the first render: pages opened by a link show their
+ * content straight away instead of flashing a loader.
  */
 export function useHydration() {
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
-    setHydrated(true);
-  }, []);
-
-  return hydrated;
+  return useSyncExternalStore(subscribe, () => true, () => false);
 }

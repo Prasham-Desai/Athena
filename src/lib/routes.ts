@@ -1,3 +1,6 @@
+/** Sent on `window` when a navigation starts, with the new path as its detail. */
+export const ROUTE_START_EVENT = 'athena:route-start';
+
 export const subjectListHref = () => '/subjects';
 
 export const subjectDetailHref = (subjectId: string) => `/subjects/${encodeURIComponent(subjectId)}`;

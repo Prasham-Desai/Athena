@@ -25,7 +25,7 @@ import { Reveal } from '@/components/ui/reveal';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { cn, getToday } from '@/lib/utils';
 import type { Exam, ExamType, ExamSubject } from '@/types';
-import { SectionLoader } from '@/components/ui/loading';
+import { ExamsLoader } from '@/components/ui/loading';
 import { getSubjectDisplayName } from '@/lib/subject-display';
 
 const DAY_MS = 1000 * 60 * 60 * 24;
@@ -278,9 +278,7 @@ export default function ExamsPage() {
       </PageHeader>
 
       {isLoading && exams.length === 0 ? (
-        <div className="card p-5 sm:p-7">
-          <SectionLoader rows={4} />
-        </div>
+        <ExamsLoader />
       ) : (
         <div className="space-y-10 sm:space-y-12">
           <section aria-labelledby="upcoming-exams-heading">

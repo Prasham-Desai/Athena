@@ -21,7 +21,7 @@ interface StoriesState {
 
 export const useStoriesStore = create<StoriesState>((set, get) => ({
   stories: [],
-  loadingStories: false,
+  loadingStories: true,
   loadingStoryIds: [],
 
   fetchStories: async () => {

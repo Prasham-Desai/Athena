@@ -5,6 +5,7 @@ import { useTasksStore } from './tasks-store';
 import { usePlannerStore } from './planner-store';
 import { useActivityStore } from './activity-store';
 import { useExamsStore } from './exams-store';
+import { keepYearCacheInStep } from './year-cache';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 
 // ---------------------------------------------------------------------------
@@ -201,3 +202,11 @@ export const useAcademicYearStore = create<AcademicYearState>((set, get) => ({
     }
   },
 }));
+
+const getActiveYearId = () => useAcademicYearStore.getState().activeYearId;
+keepYearCacheInStep(useSubjectsStore, 'subjects', 'cacheByYear', getActiveYearId);
+keepYearCacheInStep(useTasksStore, 'tasks', 'cacheByYear', getActiveYearId);
+keepYearCacheInStep(usePlannerStore, 'studyBlocks', 'cacheByYear', getActiveYearId);
+keepYearCacheInStep(useExamsStore, 'exams', 'cacheByYear', getActiveYearId);
+keepYearCacheInStep(useActivityStore, 'activities', 'activitiesByYear', getActiveYearId);
+keepYearCacheInStep(useActivityStore, 'dailyLogs', 'dailyLogsByYear', getActiveYearId);

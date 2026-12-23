@@ -319,7 +319,7 @@ export default function NotesPage() {
   }, [subjects, searchQuery, selectedSubjectId]);
 
   if (!isHydrated) {
-    return <PageLoader label="Loading notes workspace" variant="cards" />;
+    return <PageLoader page="notes" />;
   }
 
   const isOverview = !selectedSubjectId;

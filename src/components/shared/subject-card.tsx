@@ -13,6 +13,8 @@ import {
 } from '@/components/ui/icons';
 import { SubjectBanner } from '@/components/brand/subject-art';
 import { SubjectSeal } from '@/components/shared/subject-glyph';
+import { Reveal } from '@/components/ui/reveal';
+import { SharedElement } from '@/components/ui/shared-element';
 import { cn, isOverdue, isToday } from '@/lib/utils';
 import { getSubjectDisplayName, subjectStyle } from '@/lib/subject-display';
 import { revisionSubjectHref, subjectDetailHref } from '@/lib/routes';
@@ -234,18 +236,11 @@ export function SubjectCard({
   return (
     <motion.div
       layout="position"
-      initial={{ opacity: 0, y: 28 }}
-      whileInView={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10, transition: { duration: 0.3, ease: EASE } }}
-      viewport={{ once: true, margin: '0px 0px -6% 0px' }}
-      transition={{
-        duration: 0.8,
-        delay: (index % 3) * 0.08,
-        ease: EASE,
-        layout: { duration: 0.5, ease: EASE },
-      }}
+      transition={{ layout: { duration: 0.4, ease: EASE } }}
       className="@container h-full min-w-0"
     >
+      <Reveal delay={(index % 3) * 0.06} className="h-full">
       <article
         style={subjectStyle(subject.color)}
         className={cn('card card-lift group flex h-full min-w-0 flex-col @2xl:flex-row', className)}
@@ -254,26 +249,24 @@ export function SubjectCard({
         <div
           style={subjectStyle(subject.color)}
           className={cn(
-            'subject-art relative flex min-h-30 shrink-0 overflow-hidden bg-[var(--sa-soft)] p-4 sm:min-h-34',
+            'subject-art relative flex min-h-30 shrink-0 overflow-clip bg-[var(--sa-soft)] p-4 sm:min-h-34',
             // follows the card's own corners (the card has a 1px border)
             'rounded-t-[calc(var(--radius-3xl)_-_1px)]',
             '@2xl:w-56 @2xl:rounded-tr-none @2xl:rounded-bl-[calc(var(--radius-3xl)_-_1px)]',
           )}
         >
-          <SubjectBanner
-            name={subject.name}
-            color={subject.color}
-            className="pointer-events-none absolute bottom-0 right-0 w-[13rem] max-w-full transition-transform duration-700 ease-out group-hover:-translate-x-1.5 sm:w-[14.5rem]"
-          />
+          <SharedElement
+            name={`art:${subject.id}`}
+            className="card-art pointer-events-none absolute bottom-0 right-0 block w-[13rem] max-w-full transition-[translate] duration-700 ease-out group-hover:-translate-x-1.5 sm:w-[14.5rem]"
+          >
+            <SubjectBanner name={subject.name} color={subject.color} />
+          </SharedElement>
 
           {/* The seal (and, for notes, the document count) sits over the quiet left side of the banner */}
           <div className="relative flex min-w-0 flex-1 flex-col-reverse items-start justify-between gap-2 @2xl:flex-none @2xl:flex-row @2xl:items-center @2xl:justify-start @2xl:self-start">
-            <SubjectSeal
-              icon={subject.icon}
-              color={subject.color}
-              name={subject.name}
-              className="bg-surface-solid shadow-sm"
-            />
+            <SharedElement name={`seal:${subject.id}`} className="block shrink-0">
+              <SubjectSeal icon={subject.icon} color={subject.color} name={subject.name} className="bg-surface-solid shadow-sm" />
+            </SharedElement>
 
             {variant === 'notes' && (
               <span className={cn(BANNER_CHIP, 'text-subject-ink')}>
@@ -510,6 +503,7 @@ export function SubjectCard({
           </div>
         </div>
       </article>
+      </Reveal>
     </motion.div>
   );
 }

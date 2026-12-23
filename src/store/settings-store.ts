@@ -37,7 +37,7 @@ let settingsLoaded = false;
 
 export const useSettingsStore = create<SettingsState>()((set, get) => ({
   settings: defaultSettings,
-  isLoading: false,
+  isLoading: true,
 
   fetchSettings: async () => {
     if (settingsLoaded && get().settings !== defaultSettings) {

@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'framer-motion';
 import { Plus, type IconType } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 
@@ -18,12 +17,9 @@ interface EmptyStateProps {
 /** A calm empty state: a soft badge, a serif line, one action. */
 export function EmptyState({ icon: Icon, title, description, actionLabel, onAction, actionIcon: ActionIcon = Plus, className }: EmptyStateProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+    <div
       className={cn(
-        'flex flex-col items-center justify-center rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-14 text-center sm:py-16',
+        'flex animate-rise flex-col items-center justify-center rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-14 text-center sm:py-16',
         className,
       )}
     >
@@ -38,6 +34,6 @@ export function EmptyState({ icon: Icon, title, description, actionLabel, onActi
           {actionLabel}
         </button>
       )}
-    </motion.div>
+    </div>
   );
 }

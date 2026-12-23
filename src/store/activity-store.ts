@@ -21,22 +21,40 @@ interface ActivityState {
   setDailyLogs: (logs: DailyLog[]) => void;
 }
 
-async function refreshDailyLogs(setDailyLogs: (logs: DailyLog[]) => void, academicYearId?: string) {
-  const yearId = academicYearId || (typeof window !== 'undefined' ? (await import('./academic-year-store')).useAcademicYearStore.getState().activeYearId : 'year_3');
-  const url = yearId ? `/api/daily-logs?academic_year_id=${yearId}` : '/api/daily-logs';
-  const response = await fetch(url);
+async function getActiveYearId(): Promise<string> {
+  if (typeof window === 'undefined') return 'year_3';
+  return (await import('./academic-year-store')).useAcademicYearStore.getState().activeYearId || 'year_3';
+}
+
+let dailyLogsRequest = 0;
+const newestDailyLogs = new Map<string, number>();
+
+/**
+ * Loads one year's daily logs and hands them to that year only, so a reply that lands after
+ * a year switch never shows under the wrong year. An older, slower reply is dropped rather
+ * than replacing newer totals.
+ */
+async function refreshDailyLogs(yearId: string) {
+  const request = ++dailyLogsRequest;
+  const response = await fetch(`/api/daily-logs?academic_year_id=${yearId}`);
   if (!response.ok) return;
 
   const payload = (await response.json()) as { data?: DailyLog[] };
-  if (payload?.data) {
-    setDailyLogs(payload.data as DailyLog[]);
-  }
+  const logs = payload?.data;
+  if (!logs || request < (newestDailyLogs.get(yearId) ?? 0)) return;
+  newestDailyLogs.set(yearId, request);
+
+  const activeYearId = await getActiveYearId();
+  useActivityStore.setState((state) => ({
+    dailyLogsByYear: { ...state.dailyLogsByYear, [yearId]: logs },
+    dailyLogs: activeYearId === yearId ? logs : state.dailyLogs,
+  }));
 }
 
 let activitiesFetchId = 0;
 let dailyLogsFetchId = 0;
-const inFlightActivitiesMap = new Map<string, Promise<any>>();
-const inFlightDailyLogsMap = new Map<string, Promise<any>>();
+const inFlightActivitiesMap = new Map<string, Promise<void>>();
+const inFlightDailyLogsMap = new Map<string, Promise<void>>();
 
 export const useActivityStore = create<ActivityState>()((set, get) => ({
   activities: [],
@@ -63,6 +81,9 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
       return;
     }
 
+    // A request already running may have been answered before the latest save, so a forced load
+    // waits for it and then loads again, sharing that newer request with anyone else waiting.
+    if (force) await inFlightActivitiesMap.get(yearId);
     if (inFlightActivitiesMap.has(yearId)) {
       return inFlightActivitiesMap.get(yearId);
     }
@@ -117,6 +138,9 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
       return;
     }
 
+    // A request already running may have been answered before the latest save, so a forced load
+    // waits for it and then loads again, sharing that newer request with anyone else waiting.
+    if (force) await inFlightDailyLogsMap.get(yearId);
     if (inFlightDailyLogsMap.has(yearId)) {
       return inFlightDailyLogsMap.get(yearId);
     }
@@ -128,15 +152,7 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
 
     const promise = (async () => {
       try {
-        await refreshDailyLogs((logs) => {
-          set((state) => {
-            const currentYear = activeYearStore.getState().activeYearId;
-            return {
-              dailyLogsByYear: { ...state.dailyLogsByYear, [yearId]: logs },
-              dailyLogs: (currentYear === yearId || !currentYear) ? logs : state.dailyLogs,
-            };
-          });
-        }, academicYearId);
+        await refreshDailyLogs(yearId);
       } catch (error) {
         console.error('Failed to fetch daily logs', error);
       } finally {
@@ -154,10 +170,10 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
     const isDynamicType = ['topic-completed', 'task-completed', 'study-block-completed'].includes(activity.type);
 
     if (isDynamicType) {
-      // It's a dynamically generated activity. We just refresh the timeline.
-      await get().fetchActivities();
-      // And also refresh daily logs just in case they are tied together in the UI
-      await get().fetchDailyLogs();
+      // The server builds these entries, and the day's counts, from what was just saved. Without
+      // `force` this would put back the copies from page load and lose the minutes logged since.
+      const activeYearId = await getActiveYearId();
+      await Promise.all([get().fetchActivities(activeYearId, true), get().fetchDailyLogs(activeYearId, true)]);
       return;
     }
 
@@ -205,7 +221,7 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
         body: JSON.stringify({ date: log.date, updates: logWithYear, academicYearId: yearId }),
       });
       if (!response.ok) throw new Error('Failed');
-      await refreshDailyLogs((logs) => set({ dailyLogs: logs }), yearId);
+      await refreshDailyLogs(yearId);
     } catch (error) {
       set({ dailyLogs: previousDailyLogs });
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Action failed', type: 'error' } }));
@@ -215,6 +231,7 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
   },
 
   updateDailyLog: async (date, updates) => {
+    const yearId = await getActiveYearId();
     const previousDailyLogs = get().dailyLogs;
     const current = get().dailyLogs.find((entry) => entry.date === date);
     const merged = current
@@ -248,7 +265,7 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
         body: JSON.stringify({ date, updates }),
       });
       if (!response.ok) throw new Error('Failed');
-      await refreshDailyLogs((logs) => set({ dailyLogs: logs }));
+      await refreshDailyLogs(yearId);
     } catch (error) {
       set({ dailyLogs: previousDailyLogs });
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Action failed', type: 'error' } }));
@@ -303,7 +320,7 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
         body: JSON.stringify({ date, session: { ...newSession, academicYearId: yearId }, academicYearId: yearId }),
       });
       if (!response.ok) throw new Error('Failed');
-      await refreshDailyLogs((logs) => set({ dailyLogs: logs }), yearId);
+      await refreshDailyLogs(yearId);
     } catch (error) {
       set({ dailyLogs: previousDailyLogs });
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Action failed', type: 'error' } }));
@@ -313,6 +330,7 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
   },
 
   removeStudySession: async (date, sessionId) => {
+    const yearId = await getActiveYearId();
     const previousDailyLogs = get().dailyLogs;
     const existing = get().dailyLogs.find((entry) => entry.date === date);
     const sessionToRemove = existing?.sessions?.find((session) => session.id === sessionId);
@@ -344,7 +362,7 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
         throw new Error('Failed to delete study session');
       }
 
-      await refreshDailyLogs((logs) => set({ dailyLogs: logs }));
+      await refreshDailyLogs(yearId);
     } catch (error) {
       set({ dailyLogs: previousDailyLogs });
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Action failed', type: 'error' } }));

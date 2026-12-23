@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'framer-motion';
 import { cn, type Tone } from '@/lib/utils';
 import type { IconType } from '@/components/ui/icons';
 import { Skeleton } from '@/components/ui/loading';
@@ -21,18 +20,11 @@ interface StatCardProps {
 
 /**
  * A statistic: a pastel icon badge, one serif figure and its label.
- * The card lifts on hover and its badge turns a little.
+ * The card lifts on hover and its badge turns a little. Wrap it in Reveal for an entrance.
  */
 export function StatCard({ title, value, subtitle, icon: Icon, tone = 'rose', trend, className, isLoading = false }: StatCardProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-      className="h-full min-w-0"
-    >
-      {/* The entrance animates the wrapper; the card itself stays free to lift on hover. */}
-      <div className={cn('card card-lift group flex h-full min-w-0 flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5', `tone-${tone}`, className)}>
+    <div className={cn('card card-lift group flex h-full min-w-0 flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5', `tone-${tone}`, className)}>
       <span className="orb" aria-hidden="true">
         <Icon weight="fill" />
       </span>
@@ -54,7 +46,6 @@ export function StatCard({ title, value, subtitle, icon: Icon, tone = 'rose', tr
           </p>
         )}
       </div>
-      </div>
-    </motion.div>
+    </div>
   );
 }

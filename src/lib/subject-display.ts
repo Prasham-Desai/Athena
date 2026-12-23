@@ -42,3 +42,8 @@ export function pigmentWash(color: string | null | undefined, amount = 14): stri
 export function subjectStyle(color: string | null | undefined): CSSProperties {
   return { '--subject': color || 'var(--rose)' } as CSSProperties;
 }
+
+/** The number in the chapter's own name ("Chapter 12: …"), or else its place in the subject. */
+export function getChapterNumber(chapter: { name: string }, index: number): number {
+  return Number(/^\s*chapter\s+(\d+)\b/i.exec(chapter.name)?.[1]) || index + 1;
+}

@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/icons';
 import { useSubjectsStore } from '@/store/subjects-store';
 import { useResolvedSubject } from '@/hooks/use-resolved-subject';
-import { getSubjectEnglishTitle, subjectStyle } from '@/lib/subject-display';
+import { getChapterNumber, getSubjectEnglishTitle, subjectStyle } from '@/lib/subject-display';
 import { useHydration } from '@/hooks/use-hydration';
 import { RevisionSubjectHeader } from '@/components/revisions/revision-subject-header';
 import { RevisionFilterTabs } from '@/components/revisions/revision-filter-tabs';
@@ -566,7 +566,7 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id: 
   }, [paperChapters, searchQuery, topicFilter]);
 
   if (!hydrated || subjectResolving) {
-    return <PageLoader label="Loading revision details" variant="detail" />;
+    return <PageLoader page="revision" subjectId={id} />;
   }
 
   if (!subject) {
@@ -588,9 +588,8 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id: 
   const filtersActive = Boolean(searchQuery) || topicFilter !== 'all';
   const hasPapers = availablePapers.length > 1;
 
-  // Chapters keep the number of their place in the paper, whatever the filter shows.
-  const chapterNumbers = new Map<string, number>();
-  for (const chapter of paperChapters) chapterNumbers.set(chapter.id, chapterNumbers.size + 1);
+  // Chapters keep their number, whatever the filter shows.
+  const chapterNumbers = new Map(subject.chapters.map((chapter, index) => [chapter.id, getChapterNumber(chapter, index)]));
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -661,56 +660,50 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id: 
       </Reveal>
 
       {/* Chapters & topics */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={`${currentPaper}-${topicFilter}`}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.25, ease: EASE }}
-          style={subjectStyle(subject.color)}
-          // keyboard focus scrolls a control clear of the sticky toolbar, not under it
-          className="space-y-4 gpu-smooth sm:space-y-5 [&_button]:scroll-mt-44 md:[&_button]:scroll-mt-48 lg:[&_button]:scroll-mt-36"
-        >
-          {filteredChapters.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-14 text-center sm:py-16">
-              <span aria-hidden="true" className="orb orb-lg mb-5 animate-float">
-                <Search weight="duotone" />
-              </span>
-              <h2 className="display text-2xl text-ink">No topics found</h2>
-              <p className="mt-2 max-w-sm text-sm text-ink-soft wrap-anywhere">
-                {filtersActive
-                  ? 'Try adjusting your search query or topic filter.'
-                  : `No chapters or topics found in ${currentPaper}.`}
-              </p>
-              {filtersActive && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setTopicFilter('all');
-                  }}
-                  className="btn btn-outline mt-6"
-                >
-                  <X className="h-4 w-4" />
-                  Reset filters
-                </button>
-              )}
-            </div>
-          ) : (
-            filteredChapters.map((chapter, index) => (
-              <Reveal key={chapter.id} delay={Math.min(index, 5) * 0.06}>
-                <ChapterAccordion
-                  chapter={chapter}
-                  subjectId={subject.id}
-                  number={chapterNumbers.get(chapter.id) ?? index + 1}
-                  defaultOpen={filteredChapters.length === 1 || searchQuery.length > 0 || topicFilter !== 'all'}
-                />
-              </Reveal>
-            ))
-          )}
-        </motion.div>
-      </AnimatePresence>
+      <div
+        key={`${currentPaper}-${topicFilter}`}
+        style={subjectStyle(subject.color)}
+        // keyboard focus scrolls a control clear of the sticky toolbar, not under it
+        className="space-y-4 sm:space-y-5 [&_button]:scroll-mt-44 md:[&_button]:scroll-mt-48 lg:[&_button]:scroll-mt-36"
+      >
+        {filteredChapters.length === 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-14 text-center sm:py-16">
+            <span aria-hidden="true" className="orb orb-lg mb-5 animate-float">
+              <Search weight="duotone" />
+            </span>
+            <h2 className="display text-2xl text-ink">No topics found</h2>
+            <p className="mt-2 max-w-sm text-sm text-ink-soft wrap-anywhere">
+              {filtersActive
+                ? 'Try adjusting your search query or topic filter.'
+                : `No chapters or topics found in ${currentPaper}.`}
+            </p>
+            {filtersActive && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setTopicFilter('all');
+                }}
+                className="btn btn-outline mt-6"
+              >
+                <X className="h-4 w-4" />
+                Reset filters
+              </button>
+            )}
+          </div>
+        ) : (
+          filteredChapters.map((chapter, index) => (
+            <Reveal key={chapter.id} delay={Math.min(index, 5) * 0.06}>
+              <ChapterAccordion
+                chapter={chapter}
+                subjectId={subject.id}
+                number={chapterNumbers.get(chapter.id) ?? index + 1}
+                defaultOpen={filteredChapters.length === 1 || searchQuery.length > 0 || topicFilter !== 'all'}
+              />
+            </Reveal>
+          ))
+        )}
+      </div>
     </div>
   );
 }

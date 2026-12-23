@@ -231,7 +231,7 @@ export default function SettingsPage() {
 
   // Loading skeleton
   if (!hydrated) {
-    return <PageLoader label="Loading settings" variant="settings" />;
+    return <PageLoader page="settings" />;
   }
 
   // The theme in use, falling back to the saved setting until next-themes resolves.

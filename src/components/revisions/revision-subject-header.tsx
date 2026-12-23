@@ -1,16 +1,16 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { ArrowLeft } from '@/components/ui/icons';
 import { SubjectBanner } from '@/components/brand/subject-art';
 import { ProgressRing } from '@/components/shared/progress-ring';
 import { SubjectSeal } from '@/components/shared/subject-glyph';
+import { SharedElement } from '@/components/ui/shared-element';
+import { isLoaderShowing } from '@/lib/loader-presence';
 import { getSubjectDisplayName } from '@/lib/subject-display';
 import { cn } from '@/lib/utils';
 import type { Subject } from '@/types';
-
-const EASE = [0.22, 1, 0.36, 1] as const;
 
 export interface RevisionSubjectCounts {
   all: number;
@@ -57,13 +57,11 @@ function Figure({
 export function RevisionSubjectHeader({ subject, englishTitle, counts, paperLabel }: RevisionSubjectHeaderProps) {
   const revisedPercent = counts.all > 0 ? Math.round((counts.revised / counts.all) * 100) : 0;
 
+  // The page's loading screen already shows this banner, so it takes over in place.
+  const [isInPlace] = useState(isLoaderShowing);
+
   return (
-    <motion.header
-      initial={{ opacity: 0, y: 22 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.8, ease: EASE }}
-      className="card relative overflow-hidden"
-    >
+    <header className={cn('card relative overflow-clip', !isInPlace && 'animate-rise')}>
       {/* a wash of brand light from the art side */}
       <div
         aria-hidden="true"
@@ -88,13 +86,9 @@ export function RevisionSubjectHeader({ subject, englishTitle, counts, paperLabe
 
             <h1 className="display text-title text-ink wrap-anywhere">
               <span className="group flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
-                <SubjectSeal
-                  icon={subject.icon}
-                  color={subject.color}
-                  name={subject.name}
-                  size="md"
-                  className="xl:mt-1"
-                />
+                <SharedElement name={`seal:${subject.id}`} className="block w-fit shrink-0 xl:mt-1">
+                  <SubjectSeal icon={subject.icon} color={subject.color} name={subject.name} size="md" />
+                </SharedElement>
                 <span className="min-w-0">{getSubjectDisplayName(subject)}</span>
               </span>
             </h1>
@@ -109,14 +103,11 @@ export function RevisionSubjectHeader({ subject, englishTitle, counts, paperLabe
           </div>
 
           {/* The subject's own illustration, beside the text from tablet width */}
-          <motion.div
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 1, delay: 0.15, ease: EASE }}
-            className="hidden min-w-0 md:block"
-          >
-            <SubjectBanner name={subject.name} color={subject.color} className="w-full" />
-          </motion.div>
+          <div className="banner-art hidden min-w-0 md:block">
+            <SharedElement name={`art:${subject.id}`} className="block">
+              <SubjectBanner name={subject.name} color={subject.color} className="w-full" />
+            </SharedElement>
+          </div>
         </div>
 
         {/* How far revision has come, from the same counts as the filter below */}
@@ -141,6 +132,6 @@ export function RevisionSubjectHeader({ subject, englishTitle, counts, paperLabe
           </dl>
         </div>
       </div>
-    </motion.header>
+    </header>
   );
 }

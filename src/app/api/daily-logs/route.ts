@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { withAuth } from '@/api/auth';
 import { getEnv, successResponse, errorResponse } from '@/api/helpers';
 import { Database } from '@/db/client';
+import { IST_SQL_OFFSET } from '@/lib/day';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,20 +59,20 @@ export const GET = withAuth(async function GET(request: NextRequest) {
         : db.query('SELECT * FROM study_sessions'),
       academicYearId
         ? db.query(`
-            SELECT date(completed_at) as dt, COUNT(*) as cnt 
+            SELECT date(completed_at, ${IST_SQL_OFFSET}) as dt, COUNT(*) as cnt 
             FROM tasks 
             WHERE (completed = 1 OR completed = '1' OR completed = 'true') AND completed_at IS NOT NULL AND academic_year_id = ?
             GROUP BY dt
           `, [academicYearId])
         : db.query(`
-            SELECT date(completed_at) as dt, COUNT(*) as cnt 
+            SELECT date(completed_at, ${IST_SQL_OFFSET}) as dt, COUNT(*) as cnt 
             FROM tasks 
             WHERE (completed = 1 OR completed = '1' OR completed = 'true') AND completed_at IS NOT NULL 
             GROUP BY dt
           `),
       academicYearId
         ? db.query(`
-            SELECT date(topics.completed_at) as dt, COUNT(*) as cnt 
+            SELECT date(topics.completed_at, ${IST_SQL_OFFSET}) as dt, COUNT(*) as cnt 
             FROM topics 
             JOIN chapters ON topics.chapter_id = chapters.id 
             JOIN subjects ON chapters.subject_id = subjects.id 
@@ -79,20 +80,20 @@ export const GET = withAuth(async function GET(request: NextRequest) {
             GROUP BY dt
           `, [academicYearId])
         : db.query(`
-            SELECT date(completed_at) as dt, COUNT(*) as cnt 
+            SELECT date(completed_at, ${IST_SQL_OFFSET}) as dt, COUNT(*) as cnt 
             FROM topics 
             WHERE status IN ('completed', 'revised') AND completed_at IS NOT NULL 
             GROUP BY dt
           `),
       academicYearId
         ? db.query(`
-            SELECT date(timestamp) as dt, COUNT(*) as cnt 
+            SELECT date(timestamp, ${IST_SQL_OFFSET}) as dt, COUNT(*) as cnt 
             FROM activities 
             WHERE type = 'topic-revised' AND academic_year_id = ?
             GROUP BY dt
           `, [academicYearId])
         : db.query(`
-            SELECT date(timestamp) as dt, COUNT(*) as cnt 
+            SELECT date(timestamp, ${IST_SQL_OFFSET}) as dt, COUNT(*) as cnt 
             FROM activities 
             WHERE type = 'topic-revised' 
             GROUP BY dt

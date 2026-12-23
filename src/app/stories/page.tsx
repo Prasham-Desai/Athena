@@ -57,7 +57,7 @@ export default function StoriesPage() {
     setIsModalOpen(true);
   };
 
-  if (!hydrated) return <PageLoader label="Loading stories" variant="cards" />;
+  if (!hydrated) return <PageLoader page="stories" />;
 
   // Counts for the tab labels, using the same rule as the list (untyped entries are stories).
   const hasStories = stories.length > 0;
@@ -98,7 +98,7 @@ export default function StoriesPage() {
 
         {/* Stories Grid */}
         {loadingStories && stories.length === 0 ? (
-          <CardGridLoader cards={3} className="lg:grid-cols-2 xl:grid-cols-3" />
+          <CardGridLoader cards={3} />
         ) : displayedStories.length === 0 ? (
           <EmptyState
             icon={Moon}

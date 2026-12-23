@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth-store';
 import { useHydration } from '@/hooks/use-hydration';
+import { BootScreen } from '@/components/ui/loading';
 
 const PUBLIC_ROUTES = ['/login'];
 
@@ -57,9 +58,9 @@ export function AuthGuard({ children, shell }: { children: React.ReactNode; shel
   // Public route (login): render the page without the app shell.
   if (isPublic) return <>{children}</>;
 
-  // Protected route but not yet authenticated → show nothing (blank screen)
-  // while the redirect is happening to prevent content flash.
-  if (!hydrated || !isAuthenticated) return null;
+  // Protected route but not yet authenticated → show the start-up screen, never
+  // the content, while the app starts or the redirect is happening.
+  if (!hydrated || !isAuthenticated) return <BootScreen />;
 
   // Authenticated: render the full app shell + current page.
   return <>{shell}</>;

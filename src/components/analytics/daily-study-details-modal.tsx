@@ -16,6 +16,7 @@ import type { DailyLog, Subject, StudyBlock, ActivityEntry, StudySession } from 
 import { cn, type Tone } from '@/lib/utils';
 import Link from 'next/link';
 import { plannerDateHref } from '@/lib/routes';
+import { studyDay } from '@/lib/day';
 import { Modal } from '@/components/ui/modal';
 import { SubjectChip } from '@/components/analytics/analytics-ui';
 
@@ -86,7 +87,7 @@ export function DailyStudyDetailsModal({
   const dayActivities = useMemo(() => {
     if (!dateStr) return [];
     return activities.filter((act) => {
-      const actDate = act.timestamp ? format(parseISO(act.timestamp), 'yyyy-MM-dd') : '';
+      const actDate = studyDay(act.timestamp);
       return actDate === dateStr;
     });
   }, [activities, dateStr]);

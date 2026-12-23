@@ -2,10 +2,10 @@
 
 import { useMemo } from 'react';
 import { Flame, Trophy, CalendarCheck2, Activity, type IconType } from '@/components/ui/icons';
-import { format, subDays } from 'date-fns';
+import { format, parseISO, subDays } from 'date-fns';
 import type { StreakStats } from '@/lib/analytics-calculations';
 import type { DailyLog } from '@/types';
-import { cn, type Tone } from '@/lib/utils';
+import { cn, getToday, type Tone } from '@/lib/utils';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { ProgressRing } from '@/components/shared/progress-ring';
 
@@ -28,7 +28,7 @@ interface ConsistencyStat {
 export function StudyConsistencyCard({ stats, dailyLogs }: StudyConsistencyCardProps) {
   // Generate last 14 days activity pills
   const recentDays = useMemo(() => {
-    const today = new Date();
+    const today = parseISO(getToday());
     const activeDates = new Set(
       dailyLogs.filter((l) => l.studyMinutes > 0 || l.topicsCompleted > 0).map((l) => l.date)
     );
