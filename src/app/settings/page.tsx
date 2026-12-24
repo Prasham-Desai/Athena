@@ -263,7 +263,6 @@ export default function SettingsPage() {
             setTheme(value);
           }}
           options={themeOptions}
-          layoutId="settings-theme"
           ariaLabel="Theme"
           className="[&>button]:px-3 sm:[&>button]:px-4"
         />
@@ -285,7 +284,6 @@ export default function SettingsPage() {
           value={settings.fontSize}
           onChange={(value) => updateSettings({ fontSize: value })}
           options={fontSizeOptions}
-          layoutId="settings-font-size"
           ariaLabel="Text size"
           className="grid w-full grid-cols-2 rounded-3xl sm:inline-flex sm:w-auto sm:rounded-full"
         />

@@ -95,7 +95,6 @@ export default function AnatomyPage() {
             value={selectedGender}
             onChange={handleGenderSwitch}
             options={GENDER_OPTIONS}
-            layoutId="anatomy-gender-active"
             ariaLabel="Anatomy Gender Selection"
           />
 
@@ -107,7 +106,6 @@ export default function AnatomyPage() {
                 value={activeSystem.id}
                 onChange={setActiveSystemId}
                 options={genderConfig.systems.map((sys) => ({ value: sys.id, label: sys.name }))}
-                layoutId="anatomy-system-active"
                 ariaLabel="Body system"
                 className="min-w-0"
               />

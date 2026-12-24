@@ -3,7 +3,7 @@
 import { Fragment, useState, useMemo, useCallback, useRef, useEffect, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
   Plus,
@@ -1280,15 +1280,12 @@ export default function SubjectDetailPage() {
 
       {/* Paper Tabs */}
       {availablePapers.length > 1 && (
-        <LayoutGroup id="subject-paper-tabs">
-          <UnderlineTabs
-            value={currentPaper}
-            onChange={setActivePaper}
-            options={availablePapers.map((paper) => ({ value: paper, label: paper }))}
-            layoutId="paperTab"
-            ariaLabel="Subject papers"
-          />
-        </LayoutGroup>
+        <UnderlineTabs
+          value={currentPaper}
+          onChange={setActivePaper}
+          options={availablePapers.map((paper) => ({ value: paper, label: paper }))}
+          ariaLabel="Subject papers"
+        />
       )}
 
       {/* Search, filters and sort for the chapters below */}

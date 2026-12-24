@@ -51,6 +51,12 @@ function LoginForm() {
     }
   };
 
+  // The password is always typed: it can't be copied, cut or pasted by keyboard or menu.
+  const blockClipboard = (e: React.ClipboardEvent) => {
+    e.preventDefault();
+    if (e.type === 'paste') setError('Pasting is turned off. Please type your password.');
+  };
+
   return (
     // One screen, never scrolled: the sign-in sits in the middle of the viewport.
     // Only a very short window (a phone on its side) may scroll, so the button stays reachable.
@@ -81,6 +87,9 @@ function LoginForm() {
                   setPassword(e.target.value);
                   if (error) setError('');
                 }}
+                onCopy={blockClipboard}
+                onCut={blockClipboard}
+                onPaste={blockClipboard}
                 autoComplete="current-password"
                 autoFocus
                 required

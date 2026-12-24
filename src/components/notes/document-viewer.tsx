@@ -1773,7 +1773,6 @@ export function DocumentViewer({ note, onClose, onUpdate }: DocumentViewerProps)
                 { value: 'single', label: 'Single', icon: BookOpen },
                 { value: 'double', label: 'Two Pages', icon: Columns2 },
               ]}
-              layoutId="doc-viewer-view-mode"
               ariaLabel="Page layout"
               className="hidden shrink-0 md:inline-flex"
             />

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ReadingOwlArt, Lotus, Sprig, Frame, type ArtName } from '@/components/brand/art';
+import { PageArt, ReadingOwlArt, Lotus, Sprig, Frame, type ArtName } from '@/components/brand/art';
 import { OwlMark } from '@/components/brand/logo';
 import { SubjectBanner } from '@/components/brand/subject-art';
 import { PageHeader } from '@/components/shared/page-header';
@@ -203,7 +203,7 @@ function Chapters({ count }: { count: number }) {
 
 /** The pages that have a loading screen: what each says, and the banner it opens with. */
 const PAGE_BANNERS = {
-  dashboard: { label: 'Getting your day ready' },
+  dashboard: { label: 'Getting your day ready', title: 'Dashboard' },
   subjects: { label: 'Loading your subjects', title: 'Subjects', art: 'subjects', hasAction: true },
   subject: { label: 'Opening the syllabus' },
   planner: { label: 'Laying out your day', title: 'Daily Planner', art: 'planner', hasAction: true },
@@ -389,6 +389,31 @@ export function PageLoader({ page, subjectId, className }: { page: PageLoaderNam
         <PageShape page={page} subjectId={subjectId} />
       </div>
       <Sheen />
+    </div>
+  );
+}
+
+/** What the cover between two pages shows: the page it is opening. */
+export function CoverScreen({ page, subjectId }: { page: PageLoaderName; subjectId?: string }) {
+  const subject = useSubjectsStore((state) => state.subjects.find((item) => item.id === subjectId));
+  const { label, title, art }: { label: string; title?: string; art?: ArtName } = PAGE_BANNERS[page];
+  return (
+    <div role="status" className="flex w-full max-w-xl flex-col items-center px-6 text-center">
+      <div aria-hidden="true" className="cover-part w-64 sm:w-80">
+        {subject ? (
+          <SubjectBanner name={subject.name} color={subject.color} />
+        ) : art ? (
+          <PageArt name={art} className="w-full" />
+        ) : (
+          <ReadingOwlArt className="mx-auto w-52 sm:w-60" />
+        )}
+      </div>
+      <p className="cover-part display mt-6 text-4xl text-ink wrap-anywhere sm:text-5xl">
+        <span className="sr-only">Opening </span>
+        {subject ? getSubjectDisplayName(subject) : title}
+      </p>
+      <p aria-hidden="true" className="cover-part display-italic mt-2.5 text-lg text-ink-soft">{label}</p>
+      <span aria-hidden="true" className="cover-part boot-line mt-7" />
     </div>
   );
 }

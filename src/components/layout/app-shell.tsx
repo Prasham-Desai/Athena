@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { motion, LayoutGroup } from 'framer-motion';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   SquaresFour,
@@ -21,7 +20,9 @@ import {
 } from '@/components/ui/icons';
 import { Logo } from '@/components/brand/logo';
 import { SiteFooter } from '@/components/layout/site-footer';
-import { PAGE_FRAME, RouteOverlay, useRouteMotion } from '@/components/ui/route-loader';
+import { VisitCounter } from '@/components/visit-counter';
+import { SlidingHighlight } from '@/components/ui/sliding-highlight';
+import { PAGE_FRAME, PageCover, RouteOverlay, usePageCover, useRouteMotion } from '@/components/ui/route-loader';
 import { AcademicYearMenu, AcademicYearNavSection } from './academic-year-selector';
 import { useTimerStore } from '@/store/timer-store';
 import { useAuthStore } from '@/store/auth-store';
@@ -54,8 +55,6 @@ export const NAV_ITEMS = ALL_NAV_ITEMS.filter((item) => item.href !== '/notes' |
 
 /** The four destinations reached for most; the rest live under "More" in the dock. */
 const DOCK_HREFS = ['/dashboard', '/subjects', '/planner', '/revisions'];
-
-const SPRING = { type: 'spring', stiffness: 380, damping: 34, mass: 0.9 } as const;
 
 function formatClock(totalSeconds: number) {
   const hours = Math.floor(totalSeconds / 3600);
@@ -146,24 +145,22 @@ function SessionChip() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [optimisticPath, setOptimisticPath] = useState(pathname);
   const [moreOpen, setMoreOpen] = useState(false);
   const logout = useAuthStore((state) => state.logout);
 
-  // Follow real navigation (back/forward, redirects) after an optimistic highlight,
-  // and close the menu sheet when the route changes.
+  // Close the menu sheet when the route changes.
   const [syncedPath, setSyncedPath] = useState(pathname);
   if (syncedPath !== pathname) {
     setSyncedPath(pathname);
-    setOptimisticPath(pathname);
     setMoreOpen(false);
   }
 
   // The header tucks away while scrolling down and returns on the way up.
   // It always stays while the menu sheet is open or a page is loading.
   const { hidden: scrolledAway, scrolled } = useHeaderScroll();
-  const { phase, move, slowPath } = useRouteMotion(pathname);
-  const headerHidden = scrolledAway && !moreOpen && slowPath === null;
+  const { onClickCapture, onLifted, coverPath, isCovered, isLifting } = usePageCover(pathname);
+  const { phase, move, slowPath } = useRouteMotion(pathname, isCovered);
+  const headerHidden = scrolledAway && !moreOpen && slowPath === null && !isCovered;
 
   // Sticky toolbars and toasts move up with the header (see `data-header` rules in globals.css).
   useEffect(() => {
@@ -175,13 +172,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [headerHidden]);
 
-  const isActive = (href: string) => matches(optimisticPath, href);
+  // The highlight sets off with the cover, whichever link was used, instead of waiting for the page
+  const isActive = (href: string) => matches(coverPath ?? pathname, href);
   const dockItems = NAV_ITEMS.filter((item) => DOCK_HREFS.includes(item.href));
   const moreItems = NAV_ITEMS.filter((item) => !DOCK_HREFS.includes(item.href));
   const moreActive = moreItems.some((item) => isActive(item.href));
 
   return (
-    <div data-phase={phase} data-move={move} className="relative flex min-h-dvh flex-col">
+    <div
+      data-phase={phase}
+      data-move={move}
+      data-cover={isLifting ? 'lifting' : undefined}
+      onClickCapture={onClickCapture}
+      className="relative flex min-h-dvh flex-col"
+    >
+      <VisitCounter />
       {/* Soft light behind every page */}
       <div className="wash" aria-hidden="true"><i /><i /><i /></div>
 
@@ -219,7 +224,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <Link
             href="/dashboard"
-            onClick={() => setOptimisticPath('/dashboard')}
             aria-label="Athena — Dashboard"
             className="flex shrink-0 items-center rounded-full pr-2 transition-transform duration-300 ease-out hover:-rotate-2 hover:scale-[1.03]"
           >
@@ -227,48 +231,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           <nav aria-label="Primary" className="mx-auto hidden min-w-0 overflow-x-auto scrollbar-none nav:block">
-            <LayoutGroup id="header-nav">
-              {/* An inset track; the current page is a raised gradient pill that glides between items. */}
-              <ul className="flex w-max items-center gap-0.5 rounded-full bg-well p-1 ring-1 ring-inset ring-line">
-                {NAV_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  const active = isActive(item.href);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        onClick={() => setOptimisticPath(item.href)}
-                        aria-current={active ? 'page' : undefined}
+            {/* An inset track; the current page is a raised gradient pill that glides between items. */}
+            <ul data-highlight-track className="flex w-max items-center gap-0.5 rounded-full bg-well p-1 ring-1 ring-inset ring-line">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(item.href);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'group/nav relative flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold transition-colors duration-300',
+                        active
+                          ? 'text-[var(--on-brand)]'
+                          : 'text-ink-soft hover:bg-surface-solid hover:text-ink hover:shadow-[0_4px_12px_-6px_rgba(var(--shadow-rgb),0.45)]',
+                      )}
+                    >
+                      {active && (
+                        <SlidingHighlight className="absolute inset-0 rounded-full bg-[image:var(--grad-action)] shadow-[0_10px_20px_-10px_rgba(208,69,123,0.9)]" />
+                      )}
+                      <Icon
+                        weight={active ? 'fill' : 'regular'}
+                        aria-hidden="true"
                         className={cn(
-                          'group/nav relative flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold transition-colors duration-300',
-                          active
-                            ? 'text-[var(--on-brand)]'
-                            : 'text-ink-soft hover:bg-surface-solid hover:text-ink hover:shadow-[0_4px_12px_-6px_rgba(var(--shadow-rgb),0.45)]',
+                          'relative z-10 h-[1.05rem] w-[1.05rem] shrink-0 transition-transform duration-300 ease-out group-hover/nav:-translate-y-px group-hover/nav:scale-110',
+                          // Below 1440px only the current page shows its icon, so eight labels still fit.
+                          !active && 'hidden min-[90rem]:block',
                         )}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="header-active"
-                            className="absolute inset-0 rounded-full bg-[image:var(--grad-action)] shadow-[0_10px_20px_-10px_rgba(208,69,123,0.9)]"
-                            transition={SPRING}
-                          />
-                        )}
-                        <Icon
-                          weight={active ? 'fill' : 'regular'}
-                          aria-hidden="true"
-                          className={cn(
-                            'relative z-10 h-[1.05rem] w-[1.05rem] shrink-0 transition-transform duration-300 ease-out group-hover/nav:-translate-y-px group-hover/nav:scale-110',
-                            // Below 1440px only the current page shows its icon, so eight labels still fit.
-                            !active && 'hidden min-[90rem]:block',
-                          )}
-                        />
-                        <span className="relative z-10">{item.short ?? item.label}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </LayoutGroup>
+                      />
+                      <span className="relative z-10">{item.short ?? item.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </nav>
 
           <div className="ml-auto flex min-w-0 items-center gap-1.5 nav:ml-0">
@@ -297,7 +294,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </main>
 
-      {/* Stands in for a page that is slow to open */}
+      {/* Comes over the old page on the way to another section */}
+      <PageCover path={coverPath} onLifted={onLifted} />
+
+      {/* Stands in for a page inside this section that is slow to open */}
       <RouteOverlay path={slowPath} />
 
       {/* Spacer so content clears the floating dock */}
@@ -310,47 +310,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Primary"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-[var(--z-navigation)] flex justify-center px-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] nav:hidden"
       >
-        <LayoutGroup id="dock-nav">
-          <ul className="pointer-events-auto grid h-[4.25rem] w-full max-w-[30rem] grid-cols-5 items-stretch rounded-full border border-[var(--surface-border)] bg-surface-solid/90 p-1.5 shadow-[0_20px_44px_-16px_rgba(var(--shadow-rgb),0.6)] backdrop-blur-xl">
-            {dockItems.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.href);
-              return (
-                <li key={item.href} className="min-w-0">
-                  <Link
-                    href={item.href}
-                    onClick={() => setOptimisticPath(item.href)}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'relative flex h-full select-none flex-col items-center justify-center gap-0.5 rounded-full transition-colors duration-300',
-                      active ? 'text-rose-ink' : 'text-ink-soft',
-                    )}
-                  >
-                    {active && <motion.span layoutId="dock-active" className="absolute inset-0 rounded-full bg-rose-soft" transition={SPRING} />}
-                    <Icon weight={active ? 'fill' : 'regular'} className="relative z-10 h-[1.4rem] w-[1.4rem]" />
-                    <span className="relative z-10 truncate text-2xs font-bold leading-none">{item.dock ?? item.short ?? item.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-            <li className="min-w-0">
-              <button
-                type="button"
-                onClick={() => setMoreOpen(true)}
-                aria-haspopup="dialog"
-                aria-expanded={moreOpen}
-                className={cn(
-                  'relative flex h-full w-full select-none flex-col items-center justify-center gap-0.5 rounded-full transition-colors duration-300',
-                  moreActive ? 'text-rose-ink' : 'text-ink-soft',
-                )}
-              >
-                {moreActive && <motion.span layoutId="dock-active" className="absolute inset-0 rounded-full bg-rose-soft" transition={SPRING} />}
-                <DotsThree weight="bold" className="relative z-10 h-[1.4rem] w-[1.4rem]" />
-                <span className="relative z-10 text-2xs font-bold leading-none">More</span>
-              </button>
-            </li>
-          </ul>
-        </LayoutGroup>
+        <ul data-highlight-track className="pointer-events-auto grid h-[4.25rem] w-full max-w-[30rem] grid-cols-5 items-stretch rounded-full border border-[var(--surface-border)] bg-surface-solid/90 p-1.5 shadow-[0_20px_44px_-16px_rgba(var(--shadow-rgb),0.6)] backdrop-blur-xl">
+          {dockItems.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
+            return (
+              <li key={item.href} className="min-w-0">
+                <Link
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'relative flex h-full select-none flex-col items-center justify-center gap-0.5 rounded-full transition-colors duration-300',
+                    active ? 'text-rose-ink' : 'text-ink-soft',
+                  )}
+                >
+                  {active && <SlidingHighlight className="absolute inset-0 rounded-full bg-rose-soft" />}
+                  <Icon weight={active ? 'fill' : 'regular'} className="relative z-10 h-[1.4rem] w-[1.4rem]" />
+                  <span className="relative z-10 truncate text-2xs font-bold leading-none">{item.dock ?? item.short ?? item.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+          <li className="min-w-0">
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+              className={cn(
+                'relative flex h-full w-full select-none flex-col items-center justify-center gap-0.5 rounded-full transition-colors duration-300',
+                moreActive ? 'text-rose-ink' : 'text-ink-soft',
+              )}
+            >
+              {moreActive && <SlidingHighlight className="absolute inset-0 rounded-full bg-rose-soft" />}
+              <DotsThree weight="bold" className="relative z-10 h-[1.4rem] w-[1.4rem]" />
+              <span className="relative z-10 text-2xs font-bold leading-none">More</span>
+            </button>
+          </li>
+        </ul>
       </nav>
 
       {/* ------------------------------------------------------------------ */}
@@ -378,10 +375,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <li key={item.href}>
                       <Link
                         href={item.href}
-                        onClick={() => {
-                          setOptimisticPath(item.href);
-                          setMoreOpen(false);
-                        }}
+                        onClick={() => setMoreOpen(false)}
                         aria-current={active ? 'page' : undefined}
                         className={cn(
                           'flex min-h-[3.25rem] items-center gap-3 rounded-2xl px-3.5 text-sm font-semibold transition-colors',

@@ -182,7 +182,6 @@ export function StudyHoursChart({
             value={period}
             onChange={setPeriod}
             options={PERIOD_OPTIONS}
-            layoutId="analytics-hours-period"
             ariaLabel="Group study hours by"
           />
         </div>

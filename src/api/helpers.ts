@@ -16,6 +16,11 @@ export function errorResponse(error: string, status = 400) {
   return Response.json({ success: false, error }, { status });
 }
 
+/** For a route's `catch`: a 500 that says what went wrong. */
+export function serverErrorResponse(error: unknown) {
+  return errorResponse(error instanceof Error ? error.message : 'Something went wrong.', 500);
+}
+
 /**
  * For routes of a section switched off in lib/feature-flags.ts: answer as if
  * the route did not exist, before touching the database.

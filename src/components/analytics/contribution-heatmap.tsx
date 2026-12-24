@@ -232,7 +232,6 @@ export function ContributionHeatmap({
             value={metric}
             onChange={setMetric}
             options={METRIC_OPTIONS}
-            layoutId="analytics-heatmap-metric"
             ariaLabel="Heatmap metric"
           />
         </div>

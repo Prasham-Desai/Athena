@@ -117,7 +117,6 @@ export function RevisionControlsBar({
             value={viewMode}
             onChange={onViewModeChange}
             options={VIEW_OPTIONS}
-            layoutId="revision-view-mode-pill"
             ariaLabel="View mode"
             iconOnly
             className="shrink-0"

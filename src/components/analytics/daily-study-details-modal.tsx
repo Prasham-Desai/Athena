@@ -129,13 +129,13 @@ export function DailyStudyDetailsModal({
         studyBlockId: b.id,
       }));
     }
-    // If daily_progress has recorded study minutes, provide a clear session entry
+    // Older days only kept their total, so there are no times to show
     if (totalMinutes > 0) {
       return [
         {
           id: `log-${dateStr}`,
-          startTime: `${dateStr}T09:00:00`,
-          endTime: `${dateStr}T${9 + Math.floor(totalMinutes / 60)}:${totalMinutes % 60}:00`,
+          startTime: '',
+          endTime: '',
           durationMinutes: totalMinutes,
           type: 'manual' as const,
           title: 'Recorded Study Time',
@@ -143,7 +143,7 @@ export function DailyStudyDetailsModal({
       ];
     }
     return [];
-  }, [currentLog, dayBlocks]);
+  }, [currentLog, dayBlocks, totalMinutes, dateStr]);
 
   const handlePrevDay = () => {
     if (!dateStr) return;

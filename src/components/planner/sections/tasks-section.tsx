@@ -228,7 +228,6 @@ export function TasksSection({
             setDisplayLimit(15);
           }}
           options={statusOptions}
-          layoutId="planner-tasks-status"
           ariaLabel="Filter tasks by status"
         />
 

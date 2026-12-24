@@ -611,7 +611,6 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id: 
               value={currentPaper}
               onChange={setActivePaper}
               options={availablePapers.map((paper) => ({ value: paper, label: paper }))}
-              layoutId="revisionPaperTab"
               ariaLabel="Subject papers"
               className="mb-2 px-2 sm:mb-3"
             />
@@ -651,7 +650,6 @@ export default function RevisionSubjectPage({ params }: { params: Promise<{ id: 
                 count: filterCounts[opt.countKey],
                 tone: opt.tone,
               }))}
-              layoutId="revision-topic-filter-active-pill"
               ariaLabel="Filter topics by revision status"
               className="lg:ml-auto"
             />

@@ -88,7 +88,6 @@ export default function StoriesPage() {
         <UnderlineTabs
           value={activeTab}
           onChange={setActiveTab}
-          layoutId="stories-active-tab"
           ariaLabel="Story type"
           options={[
             { value: 'story', label: 'Stories', icon: Moon, count: hasStories ? storyCount : undefined },

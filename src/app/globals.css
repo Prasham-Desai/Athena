@@ -1476,6 +1476,34 @@
   pointer-events: none;
   animation: page-leave 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
+/* Between two sections (usePageCover): a sheet that is taller than the screen by its rounded
+   corners, so only its moving edge shows them. */
+.page-cover {
+  position: fixed;
+  inset: -3rem 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-block: 5px solid var(--rose);
+  border-radius: 3rem;
+  background: var(--paper);
+  box-shadow: 0 0 5rem -1rem rgba(var(--shadow-rgb), 0.55);
+}
+.cover-part { animation: cover-part 520ms var(--ease-out) 140ms backwards; }
+.cover-part:nth-child(2) { animation-delay: 200ms; }
+.cover-part:nth-child(n + 3) { animation-delay: 250ms; }
+@keyframes cover-part {
+  from { opacity: 0; transform: translateY(1.75rem); }
+}
+/* The new page follows the cover up into place */
+[data-cover="lifting"] .page-stage { animation: cover-follow 760ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+@keyframes cover-follow {
+  from { transform: translateY(5rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover-part, [data-cover="lifting"] .page-stage { animation: none; }
+}
 /* A page's illustration comes from a little further away than its banner */
 .art-in {
   animation: art-in 1s var(--ease-glide) 60ms backwards;

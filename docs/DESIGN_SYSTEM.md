@@ -275,12 +275,20 @@ transitions.
 - Ease `[0.22, 1, 0.36, 1]` for hover, colour and fades (≈ 250–400ms; lifts ≈
   600ms). Things that travel use `--ease-glide` (entrances ≈ 760–900ms, but
   readable after ≈ 200ms, because the fade is shorter than the movement).
-- **Page changes** (`useRouteMotion` in `ui/route-loader.tsx`): the shell sets
-  `data-phase` and `data-move`, and globals.css does the moving. Along the menu,
-  pages travel sideways; into a detail page, up; going back, they only fade in.
+- **Another section** (`usePageCover` in `ui/route-loader.tsx`): from any link, a
+  cover comes up over the old page, shows the new page's illustration and name,
+  and lifts once that page is ready, however fast it was. The page swaps only
+  while it is fully covered, and nothing else moves under it.
+- **Within a section, and Back** (`useRouteMotion`, same file): the shell sets
+  `data-phase` and `data-move`, and globals.css does the moving. Into a detail
+  page, up; going back, pages only fade in, at the old scroll position.
   A subject's illustration and seal fly between its card and its page: wrap both
   ends in `<SharedElement name="art:ID">`. Never swap an entrance's
   `animation-name` when `data-move` clears; it would play twice.
+- **Tab highlights**: render `<SlidingHighlight>` inside the current item and put
+  `data-highlight-track` on the row. It only ever slides sideways. Don't use
+  Framer's `layoutId` for this: it counts the page's scroll as movement, so the
+  highlight flies in from above or below.
 - **Entrance**: one per element, never nested (a card inside `Reveal` has none of
   its own). The page banner and anything above the fold use `animate-rise` with
   `[animation-delay:80ms]` steps; every other card or section goes in
