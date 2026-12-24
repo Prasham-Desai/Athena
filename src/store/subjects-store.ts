@@ -1,7 +1,6 @@
 import { create } from 'zustand';
-import type { Subject, Chapter, Topic, TopicStatus, ImportanceTag } from '@/types';
+import type { Subject, Chapter, Topic, Subtopic, TopicStatus, ImportanceTag } from '@/types';
 import { generateId, getSpacedRepetitionDate, getToday } from '@/lib/utils';
-import { INITIAL_SUBJECTS } from '@/lib/curriculum-data';
 
 interface SubjectsState {
   subjects: Subject[];
@@ -31,7 +30,7 @@ interface SubjectsState {
 }
 
 let subjectsFetchId = 0;
-const inFlightSubjectsMap = new Map<string, Promise<any>>();
+const inFlightSubjectsMap = new Map<string, Promise<void>>();
 
 export const useSubjectsStore = create<SubjectsState>((set, get) => ({
   subjects: [],
@@ -71,7 +70,7 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
         const url = yearId ? `/api/subjects?academic_year_id=${yearId}` : '/api/subjects';
         const response = await fetch(url);
         if (response.ok) {
-          const { data } = (await response.json()) as any;
+          const { data } = (await response.json()) as { data?: Subject[] };
           const loaded = data || [];
           set((state) => {
             const currentYear = activeYearStore.getState().activeYearId;
@@ -107,7 +106,7 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
       createdAt: new Date().toISOString(),
       order: get().subjects.length,
     };
-    set((state) => ({ subjects: [...state.subjects, newSubject as any] }));
+    set((state) => ({ subjects: [...state.subjects, newSubject] }));
     try {
       const response = await fetch('/api/subjects', {
         method: 'POST',
@@ -174,7 +173,7 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
     
     set((state) => ({
       subjects: state.subjects.map((s) =>
-        s.id === subjectId ? { ...s, chapters: [...s.chapters, newChapter as any] } : s
+        s.id === subjectId ? { ...s, chapters: [...s.chapters, newChapter] } : s
       ),
     }));
 
@@ -266,7 +265,7 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
               ...s,
               chapters: s.chapters.map((c) =>
                 c.id === chapterId
-                  ? { ...c, topics: [...c.topics, newTopic as any] }
+                  ? { ...c, topics: [...c.topics, newTopic] }
                   : c
               ),
             }
@@ -431,7 +430,7 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
       subjects: state.subjects.map((s) => s.id === subjectId ? {
         ...s, chapters: s.chapters.map((c) => c.id === chapterId ? {
           ...c, topics: c.topics.map((t) => t.id === topicId ? {
-            ...t, subtopics: t.subtopics?.map((sub: any) => sub.id === subtopicId ? {
+            ...t, subtopics: t.subtopics?.map((sub: Subtopic) => sub.id === subtopicId ? {
               ...sub, status
             } : sub)
           } : t)
@@ -458,7 +457,7 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
       const chapter = subject?.chapters.find((c) => c.id === chapterId);
       const topic = chapter?.topics.find((t) => t.id === topicId);
       if (topic && topic.subtopics) {
-        const allCompleted = topic.subtopics.every((sub: any) => sub.status === 'completed');
+        const allCompleted = topic.subtopics.every((sub: Subtopic) => sub.status === 'completed');
         if (allCompleted && topic.status !== 'completed') {
            get().setTopicStatus(subjectId, chapterId, topicId, 'completed');
         } else if (!allCompleted && topic.status === 'completed') {
@@ -484,12 +483,13 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
     const updates: Partial<Topic> = {
       revisionCount: count,
       lastRevised: count > 0 ? getToday() : null, // keep simple string date
+      nextRevisionDue: getSpacedRepetitionDate(count),
       status: count > 0 ? 'revised' as TopicStatus : 'completed' as TopicStatus,
     };
 
     // Auto update all children
     if (topic && topic.subtopics) {
-      topic.subtopics.forEach((sub: any) => {
+      topic.subtopics.forEach((sub: Subtopic) => {
         if (sub.revisionCount !== count) {
           get().setSubtopicRevisionCount(subjectId, chapterId, topicId, sub.id, count);
         }
@@ -517,7 +517,7 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
       subjects: state.subjects.map((s) => s.id === subjectId ? {
         ...s, chapters: s.chapters.map((c) => c.id === chapterId ? {
           ...c, topics: c.topics.map((t) => t.id === topicId ? {
-            ...t, subtopics: t.subtopics?.map((sub: any) => sub.id === subtopicId ? {
+            ...t, subtopics: t.subtopics?.map((sub: Subtopic) => sub.id === subtopicId ? {
               ...sub, revisionCount: count
             } : sub)
           } : t)
@@ -553,7 +553,7 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
             ...t,
             revisionCount: 0,
             status: t.status === 'revised' ? 'completed' : t.status,
-            subtopics: t.subtopics?.map((sub: any) => ({ ...sub, revisionCount: 0 }))
+            subtopics: t.subtopics?.map((sub: Subtopic) => ({ ...sub, revisionCount: 0 }))
           }))
         }))
       }))
