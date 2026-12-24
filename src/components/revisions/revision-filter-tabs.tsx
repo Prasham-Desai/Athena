@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { SlidingHighlight } from '@/components/ui/sliding-highlight';
 import { cn, type Tone } from '@/lib/utils';
 
 export interface RevisionFilterTab<T extends string> {
@@ -16,13 +16,9 @@ interface RevisionFilterTabsProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   options: RevisionFilterTab<T>[];
-  /** Unique id for the sliding thumb. */
-  layoutId: string;
   ariaLabel: string;
   className?: string;
 }
-
-const SPRING = { type: 'spring', stiffness: 460, damping: 38, mass: 0.8 } as const;
 
 /**
  * Topic filter as a row of roomy tabs, each with its count. An ink thumb slides
@@ -40,12 +36,12 @@ export function RevisionFilterTabs<T extends string>({
   value,
   onChange,
   options,
-  layoutId,
   ariaLabel,
   className,
 }: RevisionFilterTabsProps<T>) {
   return (
     <div
+      data-highlight-track
       role="group"
       aria-label={ariaLabel}
       className={cn(
@@ -69,9 +65,7 @@ export function RevisionFilterTabs<T extends string>({
               active ? 'text-paper' : 'text-ink-soft hover:text-ink',
             )}
           >
-            {active && (
-              <motion.span layoutId={layoutId} className="absolute inset-0 rounded-full bg-ink" transition={SPRING} />
-            )}
+            {active && <SlidingHighlight className="absolute inset-0 rounded-full bg-ink" />}
             <span className="relative">{option.label}</span>
             <span
               className={cn(

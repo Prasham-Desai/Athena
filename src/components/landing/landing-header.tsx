@@ -1,14 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { LayoutGroup, motion } from 'framer-motion';
+import { SlidingHighlight } from '@/components/ui/sliding-highlight';
 import { ArrowRight } from '@/components/ui/icons';
 import { Logo } from '@/components/brand/logo';
 import { cn } from '@/lib/utils';
 import { SECTION_LINKS } from './content';
 import { useActiveSection, useHeaderScroll } from './use-page-scroll';
 
-const SPRING = { type: 'spring', stiffness: 380, damping: 34, mass: 0.9 } as const;
 const SECTION_IDS = SECTION_LINKS.map((link) => link.id);
 
 /**
@@ -52,35 +51,29 @@ export function LandingHeader() {
         </a>
 
         <nav aria-label="On this page" className="mx-auto hidden min-w-0 md:block">
-          <LayoutGroup id="landing-nav">
-            <ul className="flex w-max items-center gap-0.5 rounded-full bg-well p-1 ring-1 ring-inset ring-line">
-              {SECTION_LINKS.map((link, index) => {
-                const current = active === link.id;
-                return (
-                  // The last link waits for a little more room.
-                  <li key={link.id} className={cn(index === SECTION_LINKS.length - 1 && 'hidden lg:block')}>
-                    <a
-                      href={`#${link.id}`}
-                      aria-current={current ? 'location' : undefined}
-                      className={cn(
-                        'relative flex h-9 select-none items-center whitespace-nowrap rounded-full px-3.5 text-sm font-semibold transition-colors duration-300 [@media(pointer:coarse)]:h-10',
-                        current ? 'text-ink' : 'text-ink-soft hover:text-ink',
-                      )}
-                    >
-                      {current && (
-                        <motion.span
-                          layoutId="landing-nav-current"
-                          className="absolute inset-0 rounded-full bg-surface-solid shadow-[0_4px_12px_-6px_rgba(var(--shadow-rgb),0.45)]"
-                          transition={SPRING}
-                        />
-                      )}
-                      <span className="relative z-10">{link.label}</span>
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </LayoutGroup>
+          <ul data-highlight-track className="flex w-max items-center gap-0.5 rounded-full bg-well p-1 ring-1 ring-inset ring-line">
+            {SECTION_LINKS.map((link, index) => {
+              const current = active === link.id;
+              return (
+                // The last link waits for a little more room.
+                <li key={link.id} className={cn(index === SECTION_LINKS.length - 1 && 'hidden lg:block')}>
+                  <a
+                    href={`#${link.id}`}
+                    aria-current={current ? 'location' : undefined}
+                    className={cn(
+                      'relative flex h-9 select-none items-center whitespace-nowrap rounded-full px-3.5 text-sm font-semibold transition-colors duration-300 [@media(pointer:coarse)]:h-10',
+                      current ? 'text-ink' : 'text-ink-soft hover:text-ink',
+                    )}
+                  >
+                    {current && (
+                      <SlidingHighlight className="absolute inset-0 rounded-full bg-surface-solid shadow-[0_4px_12px_-6px_rgba(var(--shadow-rgb),0.45)]" />
+                    )}
+                    <span className="relative z-10">{link.label}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center md:ml-0">

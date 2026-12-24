@@ -156,7 +156,6 @@ export function NotesControlsBar({
               value={viewMode}
               onChange={onViewModeChange}
               options={VIEW_OPTIONS}
-              layoutId="notes-view-mode"
               ariaLabel="Notes layout"
               iconOnly
             />
@@ -255,7 +254,6 @@ export function NotesControlsBar({
             value={typeFilter}
             onChange={onTypeFilterChange}
             options={formatOptions}
-            layoutId="notes-format-filter"
             ariaLabel="Filter by file format"
           />
         </div>

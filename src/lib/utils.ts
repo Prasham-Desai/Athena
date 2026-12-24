@@ -157,6 +157,9 @@ export const IMPORTANCE_TAG_CONFIG: Record<string, { label: string; description:
 };
 
 /** Theme-aware colours for charts (Recharts accepts CSS variables in SVG attributes). */
+/** 5056 as "5,056". */
+export const formatCount = (value: number) => value.toLocaleString('en-IN');
+
 export const CHART_COLORS = {
   ink: 'var(--ink)',
   soft: 'var(--ink-soft)',

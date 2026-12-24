@@ -38,3 +38,8 @@ export function studyDay(at: Date | number | string | null | undefined = Date.no
 export function endOfStudyDay(at: Date | number | string = Date.now()): number {
   return Date.parse(`${studyDay(at)}T00:00:00Z`) - IST_OFFSET_MINUTES * MINUTE_MS + DAY_MS;
 }
+
+/** The hour (0-23) it is in India. */
+export function studyHour(at: number = Date.now()): number {
+  return new Date(at + IST_OFFSET_MINUTES * MINUTE_MS).getUTCHours();
+}

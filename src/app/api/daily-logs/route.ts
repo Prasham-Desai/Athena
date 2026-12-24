@@ -99,8 +99,8 @@ export const GET = withAuth(async function GET(request: NextRequest) {
             GROUP BY dt
           `),
       academicYearId
-        ? db.query('SELECT date FROM daily_progress WHERE academic_year_id = ?', [academicYearId])
-        : db.query('SELECT date FROM daily_progress'),
+        ? db.query('SELECT date, study_minutes FROM daily_progress WHERE academic_year_id = ?', [academicYearId])
+        : db.query('SELECT date, academic_year_id, study_minutes FROM daily_progress'),
     ]);
 
     // We need to merge all dates that appear in any of the above
@@ -164,9 +164,15 @@ export const GET = withAuth(async function GET(request: NextRequest) {
       }
     });
     
-    // Also include any explicitly stored dates in daily_progress just in case they have 0 sessions but are tracked
+    // Days from before sessions were kept only have the day's total: use it, so that study time still counts.
+    // Where a day has sessions, they are the record (read before adding any total: two years can share a date).
+    const daysWithSessions = new Set(sessions.filter((s: any) => s.type !== 'break').map((s: any) => `${s.date} ${s.academic_year_id}`));
     progressRecords.forEach((log: any) => {
-      if (log.date) getOrInitDate(log.date);
+      if (!log.date) return;
+      const entry = getOrInitDate(log.date);
+      if (!daysWithSessions.has(`${log.date} ${academicYearId ?? log.academic_year_id}`)) {
+        entry.studyMinutes += Number(log.study_minutes) || 0;
+      }
     });
 
     const mappedLogs = Array.from(dateMap.values());

@@ -9,23 +9,10 @@ import {
   Edit2,
   Trash2,
   Calendar,
-  ChevronLeft,
-  ChevronRight,
   Link2,
   Timer,
 } from '@/components/ui/icons';
-import {
-  format,
-  startOfMonth,
-  endOfMonth,
-  eachDayOfInterval,
-  isSameMonth,
-  isSameDay,
-  addMonths,
-  subMonths,
-  startOfWeek,
-  endOfWeek,
-} from 'date-fns';
+import { format, isSameMonth, isSameDay } from 'date-fns';
 
 import { cn, PRIORITY_CONFIG } from '@/lib/utils';
 import { formatDurationHuman, calculateMinutesFromRange } from '@/lib/study-analytics';
@@ -36,6 +23,9 @@ import { Skeleton } from '@/components/ui/loading';
 import { useSettle } from '@/hooks/use-settle';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { DayHistory } from '@/components/planner/calendar/day-history';
+import { MonthCalendar } from '@/components/planner/calendar/month-calendar';
+import { useCalendarMarks } from '@/components/planner/calendar/use-calendar-marks';
 
 interface StudyLogsSectionProps {
   studyBlocks: StudyBlock[];
@@ -106,33 +96,10 @@ export function StudyLogsSection({
   const subjectMap = useMemo(() => new Map(subjects.map((s) => [s.id, s])), [subjects]);
   const taskMap = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
 
-  // Sets for quick calendar dot lookups
-  const taskDates = useMemo(() => {
-    const set = new Set<string>();
-    for (const t of tasks) {
-      if (t.date) set.add(t.date);
-    }
-    return set;
-  }, [tasks]);
-
-  const studyDates = useMemo(() => {
-    const set = new Set<string>();
-    for (const b of studyBlocks) {
-      if (b.date) set.add(b.date);
-    }
-    for (const l of dailyLogs) {
-      if (l.sessions && l.sessions.length > 0) set.add(l.date);
-    }
-    return set;
-  }, [studyBlocks, dailyLogs]);
-
-  // Calendar dates computation
-  const monthStart = startOfMonth(viewMonth);
-  const monthEnd = endOfMonth(viewMonth);
-  const calStart = startOfWeek(monthStart, { weekStartsOn: 1 });
-  const calEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
-  const calendarDays = eachDayOfInterval({ start: calStart, end: calEnd });
-  const dayNames = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+  // Every kind of activity on each day, from every academic year
+  const { marks, failed: marksFailed, retry: retryMarks } = useCalendarMarks({ tasks, studyBlocks, dailyLogs });
+  const selectedMarks = marks.get(selectedDateStr);
+  const selectedTasks = useMemo(() => tasks.filter((task) => task.date === selectedDateStr), [tasks, selectedDateStr]);
 
   // Filter study blocks based on viewMode ('selected' vs 'all')
   const displayedBlocks = useMemo(() => {
@@ -147,25 +114,26 @@ export function StudyLogsSection({
       .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
   }, [studyBlocks, viewMode, selectedDateStr]);
 
-  // Additional standalone sessions from dailyLogs on this date
-  const standaloneSessions = useMemo(() => {
-    if (viewMode === 'all') {
-      // Find sessions not already represented as study blocks
-      return dailyLogs
+  // Sessions not already represented as study blocks, newest day first
+  const allSessions = useMemo(
+    () =>
+      dailyLogs
         .flatMap((l) =>
           (l.sessions || [])
             .filter((s) => !studyBlocks.some((b) => b.id === s.id || b.id === s.taskId))
             .map((s) => ({ ...s, date: l.date }))
         )
-        .sort((a, b) => b.date.localeCompare(a.date));
-    }
-
-    const dayLog = dailyLogs.find((l) => l.date === selectedDateStr);
-    if (!dayLog || !dayLog.sessions) return [];
-    return dayLog.sessions
-      .filter((s) => !studyBlocks.some((b) => b.id === s.id || b.id === s.taskId))
-      .map((s) => ({ ...s, date: selectedDateStr }));
-  }, [dailyLogs, studyBlocks, viewMode, selectedDateStr]);
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [dailyLogs, studyBlocks],
+  );
+  const standaloneSessions = useMemo(
+    () => (viewMode === 'all' ? allSessions : allSessions.filter((s) => s.date === selectedDateStr)),
+    [allSessions, viewMode, selectedDateStr],
+  );
+  const recordCount = studyBlocks.length + allSessions.length;
+  const hasLogs = displayedBlocks.length > 0 || standaloneSessions.length > 0;
+  // Other things happened on this day, so it is not empty even without a study log
+  const hasHistory = viewMode === 'selected' && (selectedTasks.length > 0 || Boolean(selectedMarks?.hasMore));
 
   // Total duration in minutes
   const totalRecordedMinutes = useMemo(() => {
@@ -175,8 +143,8 @@ export function StudyLogsSection({
     const sessionMinutes = standaloneSessions.reduce((acc, s) => {
       return acc + (s.durationMinutes || 0);
     }, 0);
-    return blockMinutes + sessionMinutes;
-  }, [displayedBlocks, standaloneSessions]);
+    return blockMinutes + sessionMinutes + (viewMode === 'selected' ? selectedMarks?.minutesElsewhere ?? 0 : 0);
+  }, [displayedBlocks, standaloneSessions, viewMode, selectedMarks]);
 
   // Display only: which study block the focus timer is bound to.
   const activeTarget = useTimerStore((state) => state.activeTarget);
@@ -201,15 +169,8 @@ export function StudyLogsSection({
     <section className="card min-w-0 p-5 sm:p-7" aria-labelledby="planner-logs-heading">
       <SectionHeading
         id="planner-logs-heading"
-        title={
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            Study Blocks &amp; Logs
-            <span className="tag tag-neutral num font-sans tracking-normal">
-              {isLoading ? 'Loading' : `${studyBlocks.length} ${studyBlocks.length === 1 ? 'record' : 'records'}`}
-            </span>
-          </span>
-        }
-        description="Interactive date selector, verified timer sessions, and study history"
+        title="Calendar & Study Logs"
+        description="Study time, tasks, topics, revisions and exams on any day, from every year"
         action={
           <button type="button" onClick={onOpenLogModal} className="btn btn-outline btn-sm">
             <Plus className="h-4 w-4" weight="bold" aria-hidden="true" />
@@ -229,113 +190,16 @@ export function StudyLogsSection({
           {/* ------------------------------------------------------------------ */}
           {/* Calendar: pick the date whose logs are listed                        */}
           {/* ------------------------------------------------------------------ */}
-          <div className="well min-w-0 p-3 sm:p-4">
-            {/* Month Navigation */}
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setViewMonth((m) => subMonths(m, 1))}
-                className="btn btn-ghost btn-icon btn-sm shrink-0"
-                title="Previous Month"
-                aria-label="Previous month"
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <h3 className="display min-w-0 text-center text-lg text-ink" aria-live="polite">
-                {format(viewMonth, 'MMMM yyyy')}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setViewMonth((m) => addMonths(m, 1))}
-                className="btn btn-ghost btn-icon btn-sm shrink-0"
-                title="Next Month"
-                aria-label="Next month"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            {/* Day of Week Headers */}
-            <div className="mb-1 grid grid-cols-7 gap-1 text-center" aria-hidden="true">
-              {dayNames.map((d) => (
-                <div key={d} className="py-1 text-xs font-bold text-ink-soft">
-                  {d}
-                </div>
-              ))}
-            </div>
-
-            {/* Calendar Days Grid */}
-            <div className="grid grid-cols-7 gap-1">
-              {calendarDays.map((day) => {
-                const dayStr = format(day, 'yyyy-MM-dd');
-                const inMonth = isSameMonth(day, viewMonth);
-                const isSelected = isSameDay(day, selectedDate) && viewMode === 'selected';
-                const isTodayDate = isSameDay(day, new Date(todayStr + 'T00:00:00'));
-                const hasTasks = taskDates.has(dayStr);
-                const hasStudy = studyDates.has(dayStr);
-
-                return (
-                  <button
-                    key={day.toISOString()}
-                    type="button"
-                    onClick={() => handleSelectDate(day)}
-                    aria-pressed={isSelected}
-                    aria-current={isTodayDate ? 'date' : undefined}
-                    aria-label={`${format(day, 'EEEE, d MMMM yyyy')}${hasStudy ? ', has study logs' : ''}${hasTasks ? ', has tasks' : ''}`}
-                    className={cn(
-                      'num flex min-h-11 min-w-0 flex-col items-center justify-center rounded-xl text-sm transition-colors duration-300',
-                      isSelected
-                        ? 'bg-ink font-bold text-paper'
-                        : isTodayDate
-                        ? 'bg-rose-soft font-bold text-rose-ink'
-                        : inMonth
-                        ? 'font-medium text-ink hover:bg-surface-solid'
-                        : 'text-ink-soft hover:bg-surface-solid hover:text-ink',
-                    )}
-                  >
-                    <span className="leading-none">{format(day, 'd')}</span>
-
-                    {/* Activity marks: a filled dot for study logs, a ring for tasks */}
-                    <span className="mt-1 flex h-1.5 items-center gap-1" aria-hidden="true">
-                      {hasStudy && (
-                        <span
-                          className={cn('h-1.5 w-1.5 shrink-0 rounded-full', isSelected ? 'bg-paper' : 'bg-rose')}
-                          title="Study logs on this date"
-                        />
-                      )}
-                      {hasTasks && (
-                        <span
-                          className={cn(
-                            'h-1.5 w-1.5 shrink-0 rounded-full border-[1.5px]',
-                            isSelected ? 'border-paper' : 'border-sage',
-                          )}
-                          title="Tasks scheduled on this date"
-                        />
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Calendar Legend & Quick Jump */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-3">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-rose" aria-hidden="true" />
-                  <span>Study Logs</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 shrink-0 rounded-full border-2 border-sage" aria-hidden="true" />
-                  <span>Tasks</span>
-                </span>
-              </div>
-
-              <button type="button" onClick={handleJumpToday} className="btn btn-outline btn-sm shrink-0">
-                Today
-              </button>
-            </div>
-          </div>
+          <MonthCalendar
+            viewMonth={viewMonth}
+            onViewMonth={setViewMonth}
+            selected={viewMode === 'selected' ? selectedDateStr : null}
+            today={todayStr}
+            marks={marks}
+            onRetry={marksFailed ? retryMarks : undefined}
+            onSelect={handleSelectDate}
+            onToday={handleJumpToday}
+          />
 
           {/* ------------------------------------------------------------------ */}
           {/* Records for the chosen date (or every date)                          */}
@@ -351,9 +215,9 @@ export function StudyLogsSection({
                 </h3>
                 <p className="mt-1 text-sm text-ink-soft">
                   {viewMode === 'all'
-                    ? `Showing all historical and active study logs`
+                    ? 'Every study log from this academic year'
                     : isSameDay(selectedDate, new Date(todayStr + 'T00:00:00'))
-                    ? 'Today’s study activities'
+                    ? 'Today, so far'
                     : 'Selected date from calendar'}
                 </p>
               </div>
@@ -364,9 +228,8 @@ export function StudyLogsSection({
                   onChange={setViewMode}
                   options={[
                     { value: 'selected', label: 'Selected Date' },
-                    { value: 'all', label: 'All Dates', count: studyBlocks.length },
+                    { value: 'all', label: 'All Dates', count: recordCount },
                   ]}
-                  layoutId="planner-logs-view"
                   ariaLabel="Study logs shown"
                 />
 
@@ -375,7 +238,7 @@ export function StudyLogsSection({
             </div>
 
             {/* Records List */}
-            {displayedBlocks.length === 0 && standaloneSessions.length === 0 ? (
+            {!hasLogs ? (hasHistory ? null : (
               <div className="flex flex-col items-center justify-center rounded-[var(--radius-3xl)] border border-dashed border-line-strong px-6 py-12 text-center">
                 <span aria-hidden="true" className="orb orb-lg mb-5 animate-float">
                   <BookOpen weight="duotone" />
@@ -386,16 +249,16 @@ export function StudyLogsSection({
                     : `No study logs for ${format(selectedDate, 'MMM d, yyyy')}`}
                 </h4>
                 <p className="mt-2 max-w-sm text-sm text-ink-soft">
-                  {studyBlocks.length > 0 && viewMode === 'selected'
-                    ? `You have ${studyBlocks.length} study ${studyBlocks.length === 1 ? 'log' : 'logs'} on other dates. Click any date with a dot on the calendar or view all.`
+                  {recordCount > 0 && viewMode === 'selected'
+                    ? `You have ${recordCount} study ${recordCount === 1 ? 'log' : 'logs'} on other dates. Click any marked date on the calendar or view all.`
                     : 'Add a retrospective study log if you studied without starting the timer, or focus on a topic now.'}
                 </p>
 
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-                  {studyBlocks.length > 0 && viewMode === 'selected' && (
+                  {recordCount > 0 && viewMode === 'selected' && (
                     <button type="button" onClick={() => setViewMode('all')} className="btn btn-outline">
                       <Calendar className="h-4 w-4" aria-hidden="true" />
-                      View All {studyBlocks.length} Logs
+                      View All {recordCount} Logs
                     </button>
                   )}
                   <button type="button" onClick={onOpenLogModal} className="btn btn-primary">
@@ -404,7 +267,7 @@ export function StudyLogsSection({
                   </button>
                 </div>
               </div>
-            ) : (
+            )) : (
               <ul className="ledger min-w-0">
                 <AnimatePresence initial={false}>
                   {/* 1. Study Blocks */}
@@ -592,6 +455,15 @@ export function StudyLogsSection({
                   ))}
                 </AnimatePresence>
               </ul>
+            )}
+
+            {viewMode === 'selected' && (
+              <DayHistory
+                date={selectedDateStr}
+                marks={selectedMarks}
+                tasks={selectedTasks}
+                className={hasLogs ? 'mt-7 border-t border-line pt-6' : 'mt-6'}
+              />
             )}
           </div>
         </div>

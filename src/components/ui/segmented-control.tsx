@@ -1,7 +1,7 @@
 'use client';
 
-import { motion } from 'framer-motion';
 import type { IconType } from '@/components/ui/icons';
+import { SlidingHighlight } from '@/components/ui/sliding-highlight';
 import { cn } from '@/lib/utils';
 
 export interface SegmentOption<T extends string> {
@@ -19,14 +19,10 @@ interface SegmentedProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   options: SegmentOption<T>[];
-  /** Unique id for the sliding indicator (must be unique per control on a page). */
-  layoutId: string;
   ariaLabel: string;
   iconOnly?: boolean;
   className?: string;
 }
-
-const SPRING = { type: 'spring', stiffness: 460, damping: 38, mass: 0.8 } as const;
 
 /**
  * Segmented control for mutually exclusive views and filters
@@ -36,13 +32,12 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   options,
-  layoutId,
   ariaLabel,
   iconOnly = false,
   className,
 }: SegmentedProps<T>) {
   return (
-    <div role="group" aria-label={ariaLabel} className={cn('seg', className)}>
+    <div data-highlight-track role="group" aria-label={ariaLabel} className={cn('seg', className)}>
       {options.map((option) => {
         const active = option.value === value;
         const Icon = option.icon;
@@ -57,7 +52,7 @@ export function SegmentedControl<T extends string>({
             disabled={option.disabled}
             className={cn('seg-item', iconOnly && 'px-2.5')}
           >
-            {active && <motion.span layoutId={layoutId} className="seg-thumb" transition={SPRING} />}
+            {active && <SlidingHighlight className="seg-thumb" />}
             {Icon && <Icon className="h-4 w-4 shrink-0" weight={active ? 'fill' : 'regular'} />}
             {!iconOnly && <span>{option.label}</span>}
             {!iconOnly && option.count !== undefined && <span className="count">{option.count}</span>}
@@ -76,12 +71,11 @@ export function UnderlineTabs<T extends string>({
   value,
   onChange,
   options,
-  layoutId,
   ariaLabel,
   className,
 }: SegmentedProps<T>) {
   return (
-    <div role="tablist" aria-label={ariaLabel} className={cn('tabs', className)}>
+    <div data-highlight-track role="tablist" aria-label={ariaLabel} className={cn('tabs', className)}>
       {options.map((option) => {
         const active = option.value === value;
         const Icon = option.icon;
@@ -98,7 +92,7 @@ export function UnderlineTabs<T extends string>({
             {Icon && <Icon className="h-4 w-4 shrink-0" weight={active ? 'fill' : 'regular'} />}
             <span>{option.label}</span>
             {option.count !== undefined && <span className="count">{option.count}</span>}
-            {active && <motion.span layoutId={layoutId} className="tab-indicator" transition={SPRING} />}
+            {active && <SlidingHighlight className="tab-indicator" />}
           </button>
         );
       })}

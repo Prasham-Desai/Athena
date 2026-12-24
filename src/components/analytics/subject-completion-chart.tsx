@@ -97,7 +97,6 @@ export function SubjectCompletionChart({ summaries }: SubjectCompletionChartProp
             value={viewMode}
             onChange={setViewMode}
             options={VIEW_OPTIONS}
-            layoutId="analytics-completion-view"
             ariaLabel="Completion view"
           />
         </div>

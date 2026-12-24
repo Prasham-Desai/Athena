@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Calendar as CalendarIcon, Download } from '@/components/ui/icons';
 import {
@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/page-header';
 import { ChartLoader, PageLoader, StatRowLoader } from '@/components/ui/loading';
 import { Reveal } from '@/components/ui/reveal';
-import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
+import { SegmentedControl, UnderlineTabs, type SegmentOption } from '@/components/ui/segmented-control';
 
 import {
   DateRangePreset,
@@ -33,6 +33,8 @@ import {
   exportStudyLogsToCSV,
 } from '@/lib/analytics-calculations';
 
+import { AllYearsView } from '@/components/analytics/all-years/all-years-view';
+import { TrafficView } from '@/components/analytics/traffic-view';
 import { ContributionHeatmap } from '@/components/analytics/contribution-heatmap';
 import { DailyStudyDetailsModal } from '@/components/analytics/daily-study-details-modal';
 import { AnalyticsKPICards } from '@/components/analytics/analytics-kpi-cards';
@@ -57,6 +59,8 @@ const RANGE_SEGMENT_LAYOUT =
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
+type AnalyticsView = 'year' | 'all' | 'traffic';
+
 /** One part of the page: its own loader until its data is in, then the content settles in place. */
 function Part({ loading, loader = <ChartLoader />, children }: { loading: boolean; loader?: React.ReactNode; children: React.ReactNode }) {
   const settle = useSettle(loading);
@@ -77,6 +81,17 @@ export default function AnalyticsPage() {
   const summariesLoading = logsLoading || subjectsLoading || blocksLoading;
   const { settings, fetchSettings } = useSettingsStore();
   const activeYearId = useAcademicYearStore((s) => s.activeYearId);
+  const activeYear = useAcademicYearStore((s) => s.activeYear);
+
+  // The open year in detail, every year together, or visits to the app itself
+  const [view, setView] = useState<AnalyticsView>('year');
+  // The tab highlight moves at once; the heavier view behind it follows
+  const shownView = useDeferredValue(view);
+  const views: SegmentOption<AnalyticsView>[] = [
+    { value: 'year', label: activeYear?.name ?? 'This year' },
+    { value: 'all', label: 'All years' },
+    { value: 'traffic', label: 'Traffic' },
+  ];
 
   // Initial data fetching scoped to active academic year
   useEffect(() => {
@@ -273,217 +288,225 @@ export default function AnalyticsPage() {
         </button>
       </PageHeader>
 
-      {/* Filters: date range and subject */}
-      <section aria-label="Analytics filters" className="card animate-rise p-3 [animation-delay:80ms] sm:p-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Date Range Selector */}
-          <SegmentedControl
-            value={showCustomPicker ? 'custom' : rangePreset}
-            onChange={(preset) => {
-              setRangePreset(preset);
-              setShowCustomPicker(false);
-            }}
-            options={RANGE_OPTIONS}
-            layoutId="analytics-range"
-            ariaLabel="Date range"
-            className={RANGE_SEGMENT_LAYOUT}
-          />
+      <UnderlineTabs value={view} onChange={setView} options={views} ariaLabel="Analytics shown" />
 
-          <button
-            type="button"
-            onClick={() => setShowCustomPicker(!showCustomPicker)}
-            aria-pressed={customActive}
-            aria-expanded={showCustomPicker}
-            aria-controls="analytics-custom-range"
-            className={cn('btn btn-sm', customActive ? 'btn-ink' : 'btn-outline')}
-            title="Custom date range"
-          >
-            <CalendarIcon className="h-4 w-4" aria-hidden="true" />
-            <span>Custom</span>
-          </button>
+      {shownView === 'all' && <AllYearsView />}
+      {shownView === 'traffic' && <TrafficView />}
 
-          {/* Subject Filter */}
-          <select
-            aria-label="Filter entire analytics by subject"
-            value={selectedSubjectId}
-            onChange={(e) => setSelectedSubjectId(e.target.value)}
-            className="field field-sm min-w-0 flex-1 basis-40 sm:w-auto sm:max-w-64 sm:flex-none sm:basis-auto lg:ml-auto"
-          >
-            <option value="all">All Subjects</option>
-            {subjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {getSubjectDisplayName(s)}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Custom Date Range Picker Accordion */}
-        {showCustomPicker && (
-          <motion.div
-            id="analytics-custom-range"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.45, ease: EASE }}
-            className="overflow-hidden"
-          >
-            <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-line px-1 pb-1 pt-4">
-              <div className="min-w-0 flex-1 basis-40 sm:max-w-52">
-                <label htmlFor="analytics-range-from" className="field-label">
-                  From
-                </label>
-                <input
-                  id="analytics-range-from"
-                  type="date"
-                  value={customStart || startDateStr}
-                  onChange={(e) => {
-                    setCustomStart(e.target.value);
-                    setRangePreset('custom');
-                  }}
-                  className="field field-sm num"
-                />
-              </div>
-              <div className="min-w-0 flex-1 basis-40 sm:max-w-52">
-                <label htmlFor="analytics-range-to" className="field-label">
-                  To
-                </label>
-                <input
-                  id="analytics-range-to"
-                  type="date"
-                  value={customEnd || endDateStr}
-                  onChange={(e) => {
-                    setCustomEnd(e.target.value);
-                    setRangePreset('custom');
-                  }}
-                  className="field field-sm num"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setRangePreset('custom');
+      {shownView === 'year' && (
+        <>
+          {/* Filters: date range and subject */}
+          <section aria-label="Analytics filters" className="card animate-rise p-3 [animation-delay:80ms] sm:p-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Date Range Selector */}
+              <SegmentedControl
+                value={showCustomPicker ? 'custom' : rangePreset}
+                onChange={(preset) => {
+                  setRangePreset(preset);
                   setShowCustomPicker(false);
                 }}
-                className="btn btn-primary btn-sm"
+                options={RANGE_OPTIONS}
+                ariaLabel="Date range"
+                className={RANGE_SEGMENT_LAYOUT}
+              />
+
+              <button
+                type="button"
+                onClick={() => setShowCustomPicker(!showCustomPicker)}
+                aria-pressed={customActive}
+                aria-expanded={showCustomPicker}
+                aria-controls="analytics-custom-range"
+                className={cn('btn btn-sm', customActive ? 'btn-ink' : 'btn-outline')}
+                title="Custom date range"
               >
-                Apply Range
+                <CalendarIcon className="h-4 w-4" aria-hidden="true" />
+                <span>Custom</span>
               </button>
+
+              {/* Subject Filter */}
+              <select
+                aria-label="Filter entire analytics by subject"
+                value={selectedSubjectId}
+                onChange={(e) => setSelectedSubjectId(e.target.value)}
+                className="field field-sm min-w-0 flex-1 basis-40 sm:w-auto sm:max-w-64 sm:flex-none sm:basis-auto lg:ml-auto"
+              >
+                <option value="all">All Subjects</option>
+                {subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {getSubjectDisplayName(s)}
+                  </option>
+                ))}
+              </select>
             </div>
-          </motion.div>
-        )}
-      </section>
 
-      {/* ------------------------------------------------------------------ */}
-      {/* Section B: KPI Summary Cards */}
-      {/* ------------------------------------------------------------------ */}
-      <Reveal>
-        <Part loading={logsLoading} loader={<StatRowLoader />}>
-          <AnalyticsKPICards
-            totalHours={totalHours}
-            topicsCompleted={topicsCompleted}
-            revisionsDone={revisionsDone}
-            avgHoursPerCalendarDay={avgHoursPerCalendarDay}
-            avgHoursPerActiveDay={avgHoursPerActiveDay}
-            activeDaysCount={activeDaysCount}
-            totalCalendarDays={totalCalendarDays}
-            prevPeriodComparison={prevPeriodComparison}
-          />
-        </Part>
-      </Reveal>
+            {/* Custom Date Range Picker Accordion */}
+            {showCustomPicker && (
+              <motion.div
+                id="analytics-custom-range"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.45, ease: EASE }}
+                className="overflow-hidden"
+              >
+                <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-line px-1 pb-1 pt-4">
+                  <div className="min-w-0 flex-1 basis-40 sm:max-w-52">
+                    <label htmlFor="analytics-range-from" className="field-label">
+                      From
+                    </label>
+                    <input
+                      id="analytics-range-from"
+                      type="date"
+                      value={customStart || startDateStr}
+                      onChange={(e) => {
+                        setCustomStart(e.target.value);
+                        setRangePreset('custom');
+                      }}
+                      className="field field-sm num"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 basis-40 sm:max-w-52">
+                    <label htmlFor="analytics-range-to" className="field-label">
+                      To
+                    </label>
+                    <input
+                      id="analytics-range-to"
+                      type="date"
+                      value={customEnd || endDateStr}
+                      onChange={(e) => {
+                        setCustomEnd(e.target.value);
+                        setRangePreset('custom');
+                      }}
+                      className="field field-sm num"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRangePreset('custom');
+                      setShowCustomPicker(false);
+                    }}
+                    className="btn btn-primary btn-sm"
+                  >
+                    Apply Range
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </section>
 
-      {/* ------------------------------------------------------------------ */}
-      {/* Section C: GitHub-Style Multi-Year Contribution Heatmap */}
-      {/* ------------------------------------------------------------------ */}
-      <Reveal className="min-w-0">
-        <Part loading={summariesLoading}>
-          <ContributionHeatmap
-            dailyLogs={dailyLogs}
-            subjects={subjects}
-            studyBlocks={studyBlocks}
-            dailyGoalHours={settings.dailyStudyGoalHours || 6}
-            onSelectDate={handleSelectDate}
-            selectedDate={selectedDate}
-          />
-        </Part>
-      </Reveal>
+          {/* ------------------------------------------------------------------ */}
+          {/* Section B: KPI Summary Cards */}
+          {/* ------------------------------------------------------------------ */}
+          <Reveal>
+            <Part loading={logsLoading} loader={<StatRowLoader />}>
+              <AnalyticsKPICards
+                totalHours={totalHours}
+                topicsCompleted={topicsCompleted}
+                revisionsDone={revisionsDone}
+                avgHoursPerCalendarDay={avgHoursPerCalendarDay}
+                avgHoursPerActiveDay={avgHoursPerActiveDay}
+                activeDaysCount={activeDaysCount}
+                totalCalendarDays={totalCalendarDays}
+                prevPeriodComparison={prevPeriodComparison}
+              />
+            </Part>
+          </Reveal>
 
-      {/* ------------------------------------------------------------------ */}
-      {/* Section D: Study Trend & Consistency */}
-      {/* ------------------------------------------------------------------ */}
-      <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-6">
-        <Reveal className="min-w-0 lg:col-span-7">
-          <Part loading={logsLoading}>
-            <StudyHoursChart
-              dailyLogs={dailyLogs}
-              startDateStr={startDateStr}
-              endDateStr={endDateStr}
-            />
-          </Part>
-        </Reveal>
+          {/* ------------------------------------------------------------------ */}
+          {/* Section C: GitHub-Style Multi-Year Contribution Heatmap */}
+          {/* ------------------------------------------------------------------ */}
+          <Reveal className="min-w-0">
+            <Part loading={summariesLoading}>
+              <ContributionHeatmap
+                dailyLogs={dailyLogs}
+                subjects={subjects}
+                studyBlocks={studyBlocks}
+                dailyGoalHours={settings.dailyStudyGoalHours || 6}
+                onSelectDate={handleSelectDate}
+                selectedDate={selectedDate}
+              />
+            </Part>
+          </Reveal>
 
-        <Reveal className="min-w-0 lg:col-span-5" delay={0.08}>
-          <Part loading={logsLoading}>
-            <StudyConsistencyCard stats={streakStats} dailyLogs={dailyLogs} />
-          </Part>
-        </Reveal>
-      </div>
+          {/* ------------------------------------------------------------------ */}
+          {/* Section D: Study Trend & Consistency */}
+          {/* ------------------------------------------------------------------ */}
+          <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-6">
+            <Reveal className="min-w-0 lg:col-span-7">
+              <Part loading={logsLoading}>
+                <StudyHoursChart
+                  dailyLogs={dailyLogs}
+                  startDateStr={startDateStr}
+                  endDateStr={endDateStr}
+                />
+              </Part>
+            </Reveal>
 
-      {/* ------------------------------------------------------------------ */}
-      {/* Section E: Subject Completion & Time Allocation */}
-      {/* ------------------------------------------------------------------ */}
-      <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-6">
-        <Reveal className="min-w-0 lg:col-span-7">
-          <Part loading={summariesLoading}>
-            <SubjectCompletionChart summaries={subjectSummaries} />
-          </Part>
-        </Reveal>
+            <Reveal className="min-w-0 lg:col-span-5" delay={0.08}>
+              <Part loading={logsLoading}>
+                <StudyConsistencyCard stats={streakStats} dailyLogs={dailyLogs} />
+              </Part>
+            </Reveal>
+          </div>
 
-        <Reveal className="min-w-0 lg:col-span-5" delay={0.08}>
-          <Part loading={summariesLoading}>
-            <SubjectTimeAllocation summaries={subjectSummaries} />
-          </Part>
-        </Reveal>
-      </div>
+          {/* ------------------------------------------------------------------ */}
+          {/* Section E: Subject Completion & Time Allocation */}
+          {/* ------------------------------------------------------------------ */}
+          <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-6">
+            <Reveal className="min-w-0 lg:col-span-7">
+              <Part loading={summariesLoading}>
+                <SubjectCompletionChart summaries={subjectSummaries} />
+              </Part>
+            </Reveal>
 
-      {/* ------------------------------------------------------------------ */}
-      {/* Section F: Daily Activity & Revision Intelligence */}
-      {/* ------------------------------------------------------------------ */}
-      <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-6">
-        {/* Daily Activity Stacked Chart */}
-        <Reveal className="min-w-0 lg:col-span-7">
-          <Part loading={logsLoading}>
-            <DailyActivityChart
-              dailyLogs={dailyLogs}
-              startDateStr={startDateStr}
-              endDateStr={endDateStr}
-            />
-          </Part>
-        </Reveal>
+            <Reveal className="min-w-0 lg:col-span-5" delay={0.08}>
+              <Part loading={summariesLoading}>
+                <SubjectTimeAllocation summaries={subjectSummaries} />
+              </Part>
+            </Reveal>
+          </div>
 
-        <Reveal className="min-w-0 lg:col-span-5" delay={0.08}>
-          <Part loading={summariesLoading}>
-            <RevisionAnalytics
-              summaries={subjectSummaries}
-              totalRevisionsCount={revisionsDone || streakStats.totalActiveDays}
-            />
-          </Part>
-        </Reveal>
-      </div>
+          {/* ------------------------------------------------------------------ */}
+          {/* Section F: Daily Activity & Revision Intelligence */}
+          {/* ------------------------------------------------------------------ */}
+          <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-6">
+            {/* Daily Activity Stacked Chart */}
+            <Reveal className="min-w-0 lg:col-span-7">
+              <Part loading={logsLoading}>
+                <DailyActivityChart
+                  dailyLogs={dailyLogs}
+                  startDateStr={startDateStr}
+                  endDateStr={endDateStr}
+                />
+              </Part>
+            </Reveal>
 
-      {/* ------------------------------------------------------------------ */}
-      {/* Section G: Detailed Daily History Table */}
-      {/* ------------------------------------------------------------------ */}
-      <Reveal className="min-w-0">
-        <Part loading={summariesLoading}>
-          <AnalyticsHistoryTable
-            dailyLogs={dailyLogs}
-            subjects={subjects}
-            studyBlocks={studyBlocks}
-            onSelectDate={handleSelectDate}
-          />
-        </Part>
-      </Reveal>
+            <Reveal className="min-w-0 lg:col-span-5" delay={0.08}>
+              <Part loading={summariesLoading}>
+                <RevisionAnalytics
+                  summaries={subjectSummaries}
+                  totalRevisionsCount={revisionsDone || streakStats.totalActiveDays}
+                />
+              </Part>
+            </Reveal>
+          </div>
+
+          {/* ------------------------------------------------------------------ */}
+          {/* Section G: Detailed Daily History Table */}
+          {/* ------------------------------------------------------------------ */}
+          <Reveal className="min-w-0">
+            <Part loading={summariesLoading}>
+              <AnalyticsHistoryTable
+                dailyLogs={dailyLogs}
+                subjects={subjects}
+                studyBlocks={studyBlocks}
+                onSelectDate={handleSelectDate}
+              />
+            </Part>
+          </Reveal>
+        </>
+      )}
 
       {/* ------------------------------------------------------------------ */}
       {/* Clickable Daily Drill-Down Modal */}
