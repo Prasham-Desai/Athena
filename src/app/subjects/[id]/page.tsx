@@ -408,6 +408,11 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true,
   };
 
   const handleStatusChange = (newStatus: TopicStatus) => {
+    if (newStatus === topic.status) return;
+    if (newStatus === 'revised') {
+      handleRevise();
+      return;
+    }
     if (newStatus === 'completed') void completeTopic();
     else setTopicStatus(subjectId, chapterId, topic.id, newStatus);
     window.dispatchEvent(
@@ -415,14 +420,23 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true,
     );
   };
 
+  const reviseTopic = async () => {
+    try {
+      // As above: the save has to land before the day's totals are read back.
+      await markTopicRevised(subjectId, chapterId, topic.id);
+      await addActivity({
+        type: 'topic-revised',
+        description: `Revised "${topic.name}" in ${subjectName} (×${topic.revisionCount + 1})`,
+        subjectId,
+        color: subjectColor,
+      });
+    } catch {
+      // The store has already undone the change and told the user.
+    }
+  };
+
   const handleRevise = () => {
-    markTopicRevised(subjectId, chapterId, topic.id);
-    addActivity({
-      type: 'topic-revised',
-      description: `Revised "${topic.name}" in ${subjectName} (×${topic.revisionCount + 1})`,
-      subjectId,
-      color: subjectColor,
-    });
+    void reviseTopic();
     window.dispatchEvent(
       new CustomEvent('add-toast', { detail: { message: `"${topic.name}" marked as revised!`, type: 'success' } })
     );

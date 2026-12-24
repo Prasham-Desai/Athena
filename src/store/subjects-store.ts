@@ -383,9 +383,12 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
   },
 
   setTopicStatus: async (subjectId, chapterId, topicId, status) => {
+    // "Revised" is a revision: it has to be counted and given its next due date.
+    if (status === 'revised') return get().markTopicRevised(subjectId, chapterId, topicId);
+
     const updates = {
       status,
-      completedAt: status === 'completed' || status === 'revised' ? new Date().toISOString() : null,
+      completedAt: status === 'completed' ? new Date().toISOString() : null,
       nextRevisionDue: status === 'completed' ? getSpacedRepetitionDate(0) : null,
     };
 
@@ -414,13 +417,16 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
     
     if (!topic) return;
 
-    const updates = {
-      status: 'revised' as TopicStatus,
+    const wasFinished = topic.status === 'completed' || topic.status === 'revised';
+    const updates: Partial<Topic> = {
+      status: 'revised',
       revisionCount: (topic.revisionCount || 0) + 1,
       lastRevised: getToday(),
       nextRevisionDue: getSpacedRepetitionDate((topic.revisionCount || 0) + 1),
+      // A finished topic keeps the day it was first finished.
+      ...(wasFinished ? {} : { completedAt: new Date().toISOString() }),
     };
-    get().updateTopic(subjectId, chapterId, topicId, updates);
+    await get().updateTopic(subjectId, chapterId, topicId, updates);
   },
 
   undoRevision: async (subjectId, chapterId, topicId) => {
