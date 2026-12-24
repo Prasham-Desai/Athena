@@ -54,4 +54,14 @@ export class TopicService {
       await this.db.batch(statements);
     }
   }
+
+  async reorderSubtopics(topicId: string, orderedIds: string[]): Promise<void> {
+    const statements = orderedIds.map((id, index) =>
+      this.db.prepare('UPDATE subtopics SET order_index = ? WHERE id = ? AND topic_id = ?').bind(index, id, topicId)
+    );
+
+    if (statements.length > 0) {
+      await this.db.batch(statements);
+    }
+  }
 }

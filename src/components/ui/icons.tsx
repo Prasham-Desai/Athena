@@ -27,6 +27,7 @@ export { ListChecks as ListTodo } from '@phosphor-icons/react/dist/csr/ListCheck
 export { Columns as Columns2 } from '@phosphor-icons/react/dist/csr/Columns';
 export { Stack as Layers } from '@phosphor-icons/react/dist/csr/Stack';
 export { DotsThreeVertical as MoreVertical } from '@phosphor-icons/react/dist/csr/DotsThreeVertical';
+export { DotsSixVertical } from '@phosphor-icons/react/dist/csr/DotsSixVertical';
 export { DotsThree } from '@phosphor-icons/react/dist/csr/DotsThree';
 export { SidebarSimple } from '@phosphor-icons/react/dist/csr/SidebarSimple';
 export { SignOut } from '@phosphor-icons/react/dist/csr/SignOut';

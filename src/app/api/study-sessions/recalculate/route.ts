@@ -39,10 +39,10 @@ export const POST = withAuth(async function POST(request: NextRequest) {
     );
 
     // Step 1: Recalculate all session durations from start_time and end_time
-    const sessions = await db.query('SELECT id, date, start_time, end_time, duration_minutes FROM study_sessions');
+    const sessions = await db.query<{ id: string; start_time: string; end_time: string; duration_minutes: number }>('SELECT id, date, start_time, end_time, duration_minutes FROM study_sessions');
     
     let fixedCount = 0;
-    for (const session of sessions as any[]) {
+    for (const session of sessions) {
       const startMs = new Date(session.start_time).getTime();
       const endMs = new Date(session.end_time).getTime();
       
@@ -60,12 +60,12 @@ export const POST = withAuth(async function POST(request: NextRequest) {
     }
 
     // Step 2: Recalculate daily_progress.study_minutes for all dates
-    const dateSums = await db.query(
+    const dateSums = await db.query<{ date: string; total: number }>(
       "SELECT date, SUM(duration_minutes) as total FROM study_sessions WHERE type != 'break' GROUP BY date"
     );
     
     let datesUpdated = 0;
-    for (const row of dateSums as any[]) {
+    for (const row of dateSums) {
       await db.run(
         `INSERT INTO daily_progress (date, study_minutes) VALUES (?, ?)
          ON CONFLICT(date) DO UPDATE SET study_minutes = ?, updated_at = CURRENT_TIMESTAMP`,
@@ -74,18 +74,15 @@ export const POST = withAuth(async function POST(request: NextRequest) {
       datesUpdated++;
     }
     
-    // Also zero out any dates in daily_progress that have no sessions
-    await db.run(
-      `UPDATE daily_progress SET study_minutes = 0, updated_at = CURRENT_TIMESTAMP
-       WHERE date NOT IN (SELECT DISTINCT date FROM study_sessions)`
-    );
+    // Days with no sessions keep their saved total: for them it is the only
+    // record of the time studied, so there is nothing to recalculate from.
 
     return successResponse({
       fixed: fixedCount,
       totalSessions: sessions.length,
       datesUpdated
     }, 200);
-  } catch (err: any) {
-    return errorResponse(err.message, 500);
+  } catch (err) {
+    return errorResponse(err instanceof Error ? err.message : String(err), 500);
   }
 });

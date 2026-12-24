@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import { Fragment, useState, useMemo, useCallback, useRef, useEffect, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
@@ -38,13 +38,14 @@ import { SharedElement } from '@/components/ui/shared-element';
 import { SubjectBanner } from '@/components/brand/subject-art';
 import { PageLoader } from '@/components/ui/loading';
 import { Reveal } from '@/components/ui/reveal';
+import { DragHandle, SORTABLE_ROW, useSortableList } from '@/components/ui/sortable-list';
 import { UnderlineTabs } from '@/components/ui/segmented-control';
 import { AudioRecorder, AudioNotesList } from '@/components/shared/audio-recorder';
 import { AudioAutoplayBar } from '@/components/shared/audio-autoplay-bar';
 import { ConfirmModal } from '@/components/shared/confirm-modal';
 import { MarksDivider, QuestionTypeTags } from '@/components/shared/exam-weightage';
 import { cn, STATUS_CONFIG, getToday, type Tone } from '@/lib/utils';
-import type { TopicStatus, Topic, Chapter } from '@/types';
+import type { TopicStatus, Topic, Subtopic, Chapter } from '@/types';
 
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -352,14 +353,17 @@ interface TopicRowProps {
   chapterId: string;
   subjectColor: string;
   isVisible?: boolean;
+  /** Moves the topic within its chapter. */
+  dragHandle?: ReactNode;
   onPlayGlobal?: (topicId: string, audioId?: string) => void;
 }
 
-function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true, onPlayGlobal }: TopicRowProps) {
+function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true, dragHandle, onPlayGlobal }: TopicRowProps) {
   const updateTopic = useSubjectsStore((s) => s.updateTopic);
   const setTopicStatus = useSubjectsStore((s) => s.setTopicStatus);
   const markTopicRevised = useSubjectsStore((s) => s.markTopicRevised);
   const deleteTopic = useSubjectsStore((s) => s.deleteTopic);
+  const reorderSubtopics = useSubjectsStore((s) => s.reorderSubtopics);
   const addActivity = useActivityStore((s) => s.addActivity);
   const subjects = useSubjectsStore((s) => s.subjects);
   const audioNotes = useAudioStore((s) => s.audioNotes[topic.id]) || [];
@@ -443,13 +447,20 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true,
 
   const parsedNotes = parseTopicNotes(topic.notes);
 
+  const subtopics: Subtopic[] = topic.subtopics ?? [];
+  const { listRef: subtopicListRef, onGrab: onSubtopicGrab, onStep: onSubtopicStep } = useSortableList(
+    subtopics.map((sub) => sub.id),
+    (ids) => void reorderSubtopics(subjectId, chapterId, topic.id, ids),
+  );
+
   return (
     <motion.li
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: 10, height: 0, paddingTop: 0, paddingBottom: 0, overflow: 'hidden' }}
       transition={{ duration: 0.3, ease: EASE }}
-      className={cn('min-w-0 py-4 first:border-t first:border-line', !isVisible && 'hidden')}
+      data-sort-id={topic.id}
+      className={cn('min-w-0 py-4 first:border-t first:border-line', SORTABLE_ROW, !isVisible && 'hidden')}
     >
       {/* Row 1: completion check + topic name (full width) */}
       <div className="flex min-w-0 items-start gap-3">
@@ -473,6 +484,8 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true,
             inputClassName="w-full text-base font-semibold"
           />
         </div>
+
+        {dragHandle}
       </div>
 
       {/* Row 2: status, importance, revision and audio controls; delete sits last */}
@@ -560,15 +573,15 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true,
       </AnimatePresence>
 
       {/* Subtopics (Checkpoints) */}
-      {topic.subtopics && topic.subtopics.length > 0 && (
+      {subtopics.length > 0 && (
         <div className="mt-4 min-w-0 border-l-2 border-line pl-4 sm:ml-10">
           <p className="eyebrow mb-2.5">Topics</p>
-          <ul className="space-y-2.5">
-            {topic.subtopics.map((sub) => {
+          <ul ref={subtopicListRef} className="space-y-2.5">
+            {subtopics.map((sub, index) => {
               const isSubCompleted = sub.status === 'completed';
               const subImportance = IMPORTANCE_OPTIONS.find((option) => option.value === sub.importance) || IMPORTANCE_OPTIONS[4];
               return (
-                <li key={sub.id} className="flex min-w-0 items-start gap-2.5">
+                <li key={sub.id} data-sort-id={sub.id} className={cn('flex min-w-0 items-start gap-2.5', SORTABLE_ROW)}>
                   <button
                     type="button"
                     onClick={(e) => {
@@ -597,6 +610,16 @@ function TopicRow({ topic, subjectId, chapterId, subjectColor, isVisible = true,
                     </span>
                     <span className={cn('tag shrink-0', `tag-${subImportance.tone}`)}>{subImportance.label}</span>
                   </div>
+                  {subtopics.length > 1 && (
+                    <DragHandle
+                      id={sub.id}
+                      name={sub.name}
+                      position={index + 1}
+                      total={subtopics.length}
+                      onGrab={onSubtopicGrab}
+                      onStep={onSubtopicStep}
+                    />
+                  )}
                 </li>
               );
             })}
@@ -680,6 +703,7 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, weightage 
   const updateChapter = useSubjectsStore((s) => s.updateChapter);
   const deleteChapter = useSubjectsStore((s) => s.deleteChapter);
   const addTopic = useSubjectsStore((s) => s.addTopic);
+  const reorderTopics = useSubjectsStore((s) => s.reorderTopics);
   const setAllChapterTopicsStatus = useSubjectsStore((s) => s.setAllChapterTopicsStatus);
   const setChapterTag = useSubjectsStore((s) => s.setChapterTag);
   const addActivity = useActivityStore((s) => s.addActivity);
@@ -768,6 +792,13 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, weightage 
     const today = getToday();
     return chapter.topics.filter((topic) => matchesTopicFilters(topic, chapter.name, searchQuery, statusFilter, importanceFilter, revisionFilter, today));
   }, [chapter.topics, chapter.name, searchQuery, statusFilter, importanceFilter, revisionFilter]);
+
+  const { listRef: topicListRef, onGrab: onTopicGrab, onStep: onTopicStep } = useSortableList(
+    chapter.topics.map((topic) => topic.id),
+    (ids) => void reorderTopics(subjectId, chapter.id, ids),
+  );
+  // A filtered list hides some topics, so a new place in it would be a guess.
+  const canReorderTopics = chapter.topics.length > 1 && !searchQuery.trim() && !hasTopicFilters;
 
   const handleToggleChapter = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -959,9 +990,9 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, weightage 
                 {/* From tablet width the topics hang from a rule under the chapter number */}
                 <div className="min-w-0 md:ml-4 md:border-l-2 md:border-line md:pl-6">
                   {/* Topic list */}
-                  <ul className="ledger">
+                  <ul ref={topicListRef} className="ledger">
                     <AnimatePresence initial={false}>
-                      {chapter.topics.map((topic) => (
+                      {chapter.topics.map((topic, index) => (
                         <TopicRow
                           key={topic.id}
                           topic={topic}
@@ -969,6 +1000,16 @@ function ChapterAccordion({ chapter, subjectId, subjectColor, number, weightage 
                           chapterId={chapter.id}
                           subjectColor={subjectColor}
                           isVisible={displayedTopics.some((displayed) => displayed.id === topic.id)}
+                          dragHandle={canReorderTopics && (
+                            <DragHandle
+                              id={topic.id}
+                              name={topic.name}
+                              position={index + 1}
+                              total={chapter.topics.length}
+                              onGrab={onTopicGrab}
+                              onStep={onTopicStep}
+                            />
+                          )}
                           onPlayGlobal={handlePlayGlobal}
                         />
                       ))}
