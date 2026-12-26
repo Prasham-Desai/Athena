@@ -30,6 +30,7 @@ import { FEATURE_FLAGS } from '@/lib/feature-flags';
 import { useActivityStore } from '@/store/activity-store';
 import { useAudioStore } from '@/store/audio-store';
 import { useHydration } from '@/hooks/use-hydration';
+import { SubjectDeadlineNote } from '@/components/deadlines/subject-deadline-note';
 import { PageHeader } from '@/components/shared/page-header';
 import { StatCard } from '@/components/shared/stat-card';
 import { EmptyState } from '@/components/shared/empty-state';
@@ -1291,6 +1292,8 @@ export default function SubjectDetailPage() {
           </Reveal>
         ))}
       </div>
+
+      <SubjectDeadlineNote subjectId={subject.id} />
 
       {/* Paper Tabs */}
       {availablePapers.length > 1 && (

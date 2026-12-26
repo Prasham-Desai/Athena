@@ -1,6 +1,7 @@
 import type { Database } from '../db/client';
 import type { CalendarDay, CalendarDayDetails, CalendarSubject, Overview, YearOverview } from '../types/insights';
 import { IST_SQL_OFFSET, studyDay } from '../lib/day';
+import { isDeadlineTableMissing } from './DeadlineService';
 
 const TOPICS = `topics t
   JOIN chapters c ON c.id = t.chapter_id
@@ -85,7 +86,7 @@ export class InsightsService {
 
   async getOverview(): Promise<Overview> {
     const today = studyDay();
-    const [years, topics, tasks, library, studyDays, hourRows, importance, depth, oldest] = await Promise.all([
+    const [years, topics, tasks, library, studyDays, hourRows, importance, depth, oldest, deadlines] = await Promise.all([
       this.db.query<{ id: string; name: string }>('SELECT id, name FROM academic_years ORDER BY order_index'),
       this.db.query<InYear<TopicCounts>>(
         `SELECT s.academic_year_id AS yearId, COUNT(*) AS topics,
@@ -99,7 +100,7 @@ export class InsightsService {
         `SELECT academic_year_id AS yearId, COUNT(*) AS tasks, SUM(${TASK_DONE}) AS tasksDone
          FROM tasks GROUP BY academic_year_id`
       ),
-      this.db.get<Overview['library']>(
+      this.db.get<Omit<Overview['library'], 'deadlines'>>(
         `SELECT (SELECT COUNT(*) FROM subjects) AS subjects, (SELECT COUNT(*) FROM chapters) AS chapters,
            (SELECT COUNT(*) FROM topics) AS topics, (SELECT COUNT(*) FROM subtopics) AS subtopics,
            (SELECT COUNT(*) FROM audio_notes) AS audioNotes,
@@ -124,6 +125,7 @@ export class InsightsService {
          FROM topics t WHERE ${TOPIC_DONE} GROUP BY times`
       ),
       this.db.get<{ date: string | null }>(`SELECT MIN(${DUE_ON}) AS date FROM topics t`),
+      this.queryDeadlines<{ n: number }>('SELECT COUNT(*) AS n FROM deadlines'),
     ]);
 
     const minutesByDate = new Map<string, number>();
@@ -171,7 +173,7 @@ export class InsightsService {
           studyDays: yearDays.length,
         };
       }),
-      library: library!,
+      library: { ...library!, deadlines: deadlines[0]?.n ?? 0 },
       studyDays: minutesByDate.size,
       bestDay: best && { date: best[0], minutes: best[1] },
       months,
@@ -186,7 +188,7 @@ export class InsightsService {
 
   /** One row for each day and year that has anything on it. */
   async getCalendar(): Promise<CalendarDay[]> {
-    const [studyDays, blocks, tasks, topics, exams] = await Promise.all([
+    const [studyDays, blocks, tasks, topics, exams, deadlines] = await Promise.all([
       this.getStudyDays(),
       this.db.query<{ date: string; yearId: string; n: number }>('SELECT date, academic_year_id AS yearId, COUNT(*) AS n FROM study_blocks GROUP BY date, academic_year_id'),
       this.db.query<InYear<TaskCounts> & { date: string }>(
@@ -200,6 +202,9 @@ export class InsightsService {
          FROM ${TOPICS} GROUP BY completedOn, revisedOn, dueOn, s.academic_year_id`
       ),
       this.getExams(),
+      this.queryDeadlines<InYear<{ date: string; n: number }>>(
+        'SELECT due_date AS date, academic_year_id AS yearId, COUNT(*) AS n FROM deadlines GROUP BY due_date, academic_year_id'
+      ),
     ]);
 
     const days = new Map<string, CalendarDay>();
@@ -207,7 +212,7 @@ export class InsightsService {
       const key = `${date} ${yearId}`;
       let day = days.get(key);
       if (!day) {
-        day = { date, yearId, minutes: 0, blocks: 0, tasks: 0, tasksDone: 0, topics: 0, revised: 0, due: 0, exams: 0 };
+        day = { date, yearId, minutes: 0, blocks: 0, tasks: 0, tasksDone: 0, topics: 0, revised: 0, due: 0, exams: 0, deadlines: 0 };
         days.set(key, day);
       }
       return day;
@@ -222,12 +227,13 @@ export class InsightsService {
       if (row.dueOn) at(row.dueOn, row.yearId).due += row.n;
     }
     for (const exam of exams) for (const date of examDays(exam).keys()) at(date, exam.yearId).exams += 1;
+    for (const row of deadlines) at(row.date, row.yearId).deadlines = row.n;
 
     return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
   }
 
   async getCalendarDay(date: string): Promise<CalendarDayDetails> {
-    const [studyDays, sessions, blocks, tasks, topics, exams, subjects] = await Promise.all([
+    const [studyDays, sessions, blocks, tasks, topics, exams, subjects, deadlines] = await Promise.all([
       this.getStudyDays(),
       this.db.query<InYear<CalendarDayDetails['study'][number]['sessions'][number]>>(
         `SELECT id, title, type, duration_minutes AS minutes, academic_year_id AS yearId
@@ -255,6 +261,12 @@ export class InsightsService {
       ),
       this.getExams(),
       this.db.query<{ id: string; name: string }>('SELECT id, name FROM subjects'),
+      this.queryDeadlines<Omit<CalendarDayDetails['deadlines'][number], 'subjects'> & { subjects: string }>(
+        `SELECT d.id, d.title, d.due_time AS time, d.academic_year_id AS yearId,
+           (SELECT json_group_array(DISTINCT s.name) FROM ${TOPICS} JOIN deadline_topics dt ON dt.topic_id = t.id WHERE dt.deadline_id = d.id) AS subjects
+         FROM deadlines d WHERE d.due_date = ? ORDER BY d.due_time`,
+        [date]
+      ),
     ]);
 
     const study = new Map<string, CalendarDayDetails['study'][number]>();
@@ -292,10 +304,21 @@ export class InsightsService {
           subjects: ids.flatMap((id) => subjectNames.get(id) ?? []),
         }];
       }),
+      deadlines: deadlines.map((deadline) => ({ ...deadline, subjects: JSON.parse(deadline.subjects) as string[] })),
       topics: bySubject('topics'),
       revised: bySubject('revised'),
       due: bySubject('due'),
     };
+  }
+
+  /** Finds nothing until migration 0027 has been applied. */
+  private async queryDeadlines<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+    try {
+      return await this.db.query<T>(sql, params);
+    } catch (error) {
+      if (isDeadlineTableMissing(error)) return [];
+      throw error;
+    }
   }
 
   private getExams() {

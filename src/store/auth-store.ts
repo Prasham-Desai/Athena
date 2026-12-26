@@ -9,6 +9,7 @@
  */
 
 import { create } from 'zustand';
+import { resetReminder } from '@/lib/deadline-reminder';
 
 const LS_AUTH_KEY = 'athena_logged_in';
 
@@ -60,6 +61,7 @@ export const useAuthStore = create<AuthState>((set) => {
           body: JSON.stringify({ password }),
         });
         if (response.ok) {
+          resetReminder();
           setAuthenticated(true);
           return null;
         }

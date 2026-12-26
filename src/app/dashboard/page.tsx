@@ -28,6 +28,7 @@ import { cn, getRelativeDate, getStreakCount, PRIORITY_CONFIG, CHART_COLORS, typ
 import { getSubjectDisplayName, pigment, subjectStyle } from '@/lib/subject-display';
 import { plannerTasksHref, subjectDetailHref } from '@/lib/routes';
 import { studyDay } from '@/lib/day';
+import { NearestDeadlineCard } from '@/components/deadlines/nearest-deadline-card';
 import { AddTaskModal } from '@/components/planner/modals/add-task-modal';
 import { EditTaskModal } from '@/components/planner/modals/edit-task-modal';
 import { PageLoader, SectionLoader, Skeleton } from '@/components/ui/loading';
@@ -374,6 +375,13 @@ export default function DashboardPage() {
       </section>
 
       {/* ------------------------------------------------------------------ */}
+      {/* The nearest deadline                                                */}
+      {/* ------------------------------------------------------------------ */}
+      <Reveal as="section" aria-label="Nearest deadline">
+        <NearestDeadlineCard />
+      </Reveal>
+
+      {/* ------------------------------------------------------------------ */}
       {/* Today's plan and the live session                                   */}
       {/* ------------------------------------------------------------------ */}
       <section className="grid gap-6 lg:grid-cols-12">
@@ -610,7 +618,7 @@ export default function DashboardPage() {
         <Reveal delay={0.08} className="card min-w-0 p-5 sm:p-7">
           <SectionHeading
             title="Upcoming tasks"
-            description="Next deadlines, with higher priority first"
+            description="What is planned next, with higher priority first"
             action={<Link href={plannerTasksHref()} className="link-quiet">All tasks <ArrowRight className="h-3.5 w-3.5" /></Link>}
           />
           {tasksLoading ? <SectionLoader rows={3} /> : upcomingTasks.length ? (
@@ -647,7 +655,7 @@ export default function DashboardPage() {
               })}
             </ul>
           ) : (
-            <Blank icon={CheckSquare} title="No upcoming deadlines">
+            <Blank icon={CheckSquare} title="No upcoming tasks">
               <button type="button" onClick={() => setShowAddTask(true)} className="link-quiet mt-3">Schedule a task <ArrowRight className="h-3.5 w-3.5" /></button>
             </Blank>
           )}

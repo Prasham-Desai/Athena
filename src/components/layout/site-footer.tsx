@@ -21,6 +21,7 @@ const GROUPS: { title: string; links: { href: string; label: string }[] }[] = [
     links: [
       ...(FEATURE_FLAGS.notes ? [{ href: '/notes', label: 'Notes' }] : []),
       { href: '/revisions', label: 'Revisions' },
+      { href: '/deadlines', label: 'Deadlines' },
       { href: '/exams', label: 'Exams' },
     ],
   },

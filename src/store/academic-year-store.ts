@@ -5,6 +5,7 @@ import { useTasksStore } from './tasks-store';
 import { usePlannerStore } from './planner-store';
 import { useActivityStore } from './activity-store';
 import { useExamsStore } from './exams-store';
+import { useDeadlinesStore } from './deadlines-store';
 import { keepYearCacheInStep } from './year-cache';
 import { FEATURE_FLAGS } from '@/lib/feature-flags';
 
@@ -170,6 +171,13 @@ export const useAcademicYearStore = create<AcademicYearState>((set, get) => ({
       error: null,
     });
 
+    const cachedDeadlines = useDeadlinesStore.getState().cacheByYear?.[yearId];
+    useDeadlinesStore.setState({
+      deadlines: cachedDeadlines || [],
+      isLoading: !cachedDeadlines,
+      hasFailed: false,
+    });
+
     try {
       // Notes only reloads while the section is switched on (lib/feature-flags.ts).
       let reloadNotes: Promise<unknown> = Promise.resolve();
@@ -193,6 +201,7 @@ export const useAcademicYearStore = create<AcademicYearState>((set, get) => ({
         useActivityStore.getState().fetchActivities(yearId),
         useActivityStore.getState().fetchDailyLogs(yearId),
         useExamsStore.getState().fetchExams(yearId),
+        useDeadlinesStore.getState().fetchDeadlines(yearId),
         reloadNotes,
       ]);
     } catch (error) {
@@ -208,5 +217,6 @@ keepYearCacheInStep(useSubjectsStore, 'subjects', 'cacheByYear', getActiveYearId
 keepYearCacheInStep(useTasksStore, 'tasks', 'cacheByYear', getActiveYearId);
 keepYearCacheInStep(usePlannerStore, 'studyBlocks', 'cacheByYear', getActiveYearId);
 keepYearCacheInStep(useExamsStore, 'exams', 'cacheByYear', getActiveYearId);
+keepYearCacheInStep(useDeadlinesStore, 'deadlines', 'cacheByYear', getActiveYearId);
 keepYearCacheInStep(useActivityStore, 'activities', 'activitiesByYear', getActiveYearId);
 keepYearCacheInStep(useActivityStore, 'dailyLogs', 'dailyLogsByYear', getActiveYearId);

@@ -7,6 +7,7 @@ Athena is a premium study management dashboard designed for students and self-le
 - **Dashboard**: Get a bird's-eye view of your progress, upcoming tasks, daily streak, and recent activities.
 - **Subject Tracking**: Organize your studies by subjects, chapters, and topics. Track completion and revision status for each topic.
 - **Task Planner**: Manage your study sessions, assignments, and exams. Set priorities and due dates.
+- **Deadlines**: Choose the subjects, chapters, topics and subtopics to finish by a date and time, then tick them off. The nearest one is on the dashboard and pops up after logging in.
 - **Revision Tracker**: Ensure long-term retention by tracking which topics need to be revised.
 - **Analytics**: Visualize your productivity with beautiful charts showing study minutes over time.
 - **Gamification**: Maintain your daily streak and get motivational quotes to keep you going.
@@ -65,7 +66,7 @@ Changing either one logs out every device.
 
 ## Project Structure
 
-- `/src/app`: Contains all the Next.js pages and routes. `/` is the public landing page, `/login` the lock screen, and the app starts at `/dashboard` (then analytics, planner, revisions, settings, subjects, tasks, exams). Notes is switched off in `src/lib/feature-flags.ts`: `/notes` redirects to the dashboard and `/api/notes/*` answers 404.
+- `/src/app`: Contains all the Next.js pages and routes. `/` is the public landing page, `/login` the lock screen, and the app starts at `/dashboard` (then analytics, planner, revisions, settings, subjects, tasks, deadlines, exams). Notes is switched off in `src/lib/feature-flags.ts`: `/notes` redirects to the dashboard and `/api/notes/*` answers 404.
 - `/src/components`: Reusable UI components, layout elements, and the interactive tutorial overlay.
 - `/src/store`: Zustand stores for managing global state (subjects, tasks, activity, planner).
 - `/src/lib`: Utility functions and configuration files.

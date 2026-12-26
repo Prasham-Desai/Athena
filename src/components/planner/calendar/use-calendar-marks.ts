@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { DailyLog, StudyBlock, Task } from '@/types';
+import type { Deadline } from '@/types/deadlines';
 import type { CalendarDay } from '@/types/insights';
 import { useApi } from '@/hooks/use-api';
 import { useAcademicYearStore } from '@/store/academic-year-store';
@@ -13,6 +14,7 @@ export interface DayMarks {
   revised: number;
   due: number;
   exams: number;
+  deadlines: number;
   /** Study time that is not in the open year's own list of logs. */
   minutesElsewhere: number;
   /** Whether `/api/calendar/<date>` has anything to add to the open year's logs and tasks. */
@@ -20,20 +22,21 @@ export interface DayMarks {
 }
 
 const EMPTY_DAY: DayMarks = {
-  hasStudy: false, minutes: 0, tasks: 0, topics: 0, revised: 0, due: 0, exams: 0, minutesElsewhere: 0, hasMore: false,
+  hasStudy: false, minutes: 0, tasks: 0, topics: 0, revised: 0, due: 0, exams: 0, deadlines: 0, minutesElsewhere: 0, hasMore: false,
 };
 
 interface OpenYear {
   tasks: Task[];
   studyBlocks: StudyBlock[];
   dailyLogs: DailyLog[];
+  deadlines: Deadline[];
 }
 
 /**
- * Joins the open year, whose tasks and study logs come live from the stores, with everything
- * else in the database: topics, revisions and exams, and the other years' tasks and study time.
+ * Joins the open year, whose tasks, deadlines and study logs come live from the stores, with everything
+ * else in the database: topics, revisions and exams, and the other years' tasks, deadlines and study time.
  */
-export function useCalendarMarks({ tasks, studyBlocks, dailyLogs }: OpenYear) {
+export function useCalendarMarks({ tasks, studyBlocks, dailyLogs, deadlines }: OpenYear) {
   const activeYearId = useAcademicYearStore((state) => state.activeYearId);
   const { data, failed, retry } = useApi<CalendarDay[]>('/api/calendar');
 
@@ -56,11 +59,13 @@ export function useCalendarMarks({ tasks, studyBlocks, dailyLogs }: OpenYear) {
       day.minutes += row.minutes;
       day.minutesElsewhere += row.minutes;
       day.tasks += row.tasks;
+      day.deadlines += row.deadlines;
       if (row.minutes + row.blocks > 0) day.hasStudy = true;
-      if (row.minutes + row.blocks + row.tasks > 0) day.hasMore = true;
+      if (row.minutes + row.blocks + row.tasks + row.deadlines > 0) day.hasMore = true;
     }
 
     for (const task of tasks) if (task.date) at(task.date).tasks += 1;
+    for (const deadline of deadlines) at(deadline.dueDate).deadlines += 1;
     for (const block of studyBlocks) if (block.date) at(block.date).hasStudy = true;
     for (const log of dailyLogs) {
       if (!log.studyMinutes && !log.sessions?.length) continue;
@@ -74,7 +79,7 @@ export function useCalendarMarks({ tasks, studyBlocks, dailyLogs }: OpenYear) {
       }
     }
     return days;
-  }, [data, activeYearId, tasks, studyBlocks, dailyLogs]);
+  }, [data, activeYearId, tasks, studyBlocks, dailyLogs, deadlines]);
 
   return { marks, failed, retry };
 }

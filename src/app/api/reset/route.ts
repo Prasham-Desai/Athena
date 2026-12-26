@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { withAuth } from '@/api/auth';
 import { getEnv, successResponse, errorResponse } from '@/api/helpers';
 import { Database } from '@/db/client';
+import { DeadlineService } from '@/services/DeadlineService';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +13,8 @@ export const POST = withAuth(async function POST(request: NextRequest) {
 
     const body: any = await request.json().catch(() => ({}));
     const academicYearId = body.academicYearId || body.academic_year_id;
+
+    await new DeadlineService(db).deleteAll(academicYearId);
 
     if (academicYearId) {
       await db.run('DELETE FROM study_sessions WHERE academic_year_id = ?', [academicYearId]);

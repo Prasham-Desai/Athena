@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Target, BookOpen, Calendar, Clock, BarChart, Settings, ChevronRight, ChevronLeft } from '@/components/ui/icons';
+import { Target, BookOpen, Calendar, Clock, Hourglass, BarChart, Settings, ChevronRight, ChevronLeft } from '@/components/ui/icons';
 import { OwlArt } from '@/components/brand/art';
 import { Modal } from '@/components/ui/modal';
 
@@ -36,6 +36,12 @@ const TUTORIAL_PAGES = [
     description: 'Spaced repetition made easy. Track topics that need revision to ensure long-term retention of your study material.',
     icon: Clock,
     tone: 'tone-gold',
+  },
+  {
+    title: 'Deadlines',
+    description: 'Set a date and time, choose the subjects, chapters and topics to finish by then, and tick them off. The nearest deadline is always on your dashboard.',
+    icon: Hourglass,
+    tone: 'tone-berry',
   },
   {
     title: 'Detailed Analytics',

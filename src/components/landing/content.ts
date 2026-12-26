@@ -28,6 +28,7 @@ export const APP_LINKS = [
   { href: '/subjects', label: 'Subjects' },
   { href: '/planner', label: 'Daily Planner' },
   { href: '/revisions', label: 'Revisions' },
+  { href: '/deadlines', label: 'Deadlines' },
   { href: '/exams', label: 'Exams' },
   { href: '/analytics', label: 'Analytics' },
 ] as const;

@@ -5,12 +5,13 @@ import type { CalendarDayDetails, CalendarSubject } from '@/types/insights';
 import { useApi } from '@/hooks/use-api';
 import { useSettle } from '@/hooks/use-settle';
 import { useAcademicYearStore } from '@/store/academic-year-store';
-import { BookOpen, CalendarDays, CheckCircle2, Circle, Clock, Exam, ListTodo, RotateCcw, type IconType } from '@/components/ui/icons';
+import { BookOpen, CalendarDays, CheckCircle2, Circle, Clock, Exam, Hourglass, ListTodo, RotateCcw, type IconType } from '@/components/ui/icons';
 import { SectionLoader } from '@/components/ui/loading';
 import { LoadFailed } from '@/components/shared/load-failed';
+import { deadlineTitle, type DeadlineView } from '@/lib/deadlines';
 import { formatDurationHuman } from '@/lib/study-analytics';
 import { subjectStyle } from '@/lib/subject-display';
-import { cn, formatCount, type Tone } from '@/lib/utils';
+import { cn, formatCount, formatTime, type Tone } from '@/lib/utils';
 import type { DayMarks } from './use-calendar-marks';
 
 function Group({ title, count, icon: Icon, tone, children }: { title: string; count: number; icon: IconType; tone: Tone; children: React.ReactNode }) {
@@ -57,20 +58,22 @@ interface DayHistoryProps {
   marks: DayMarks | undefined;
   /** The open year's tasks on this day, live from the store. */
   tasks: Task[];
+  /** The open year's deadlines on this day, with their live progress. */
+  deadlines: DeadlineView[];
   className?: string;
 }
 
 /**
- * Everything else that happened on a day, from every academic year: exams, tasks, topics and
+ * Everything else that happened on a day, from every academic year: exams, deadlines, tasks, topics and
  * revisions, and study time that is not already in the open year's list of logs above it.
  */
-export function DayHistory({ date, marks, tasks, className }: DayHistoryProps) {
+export function DayHistory({ date, marks, tasks, deadlines, className }: DayHistoryProps) {
   const activeYearId = useAcademicYearStore((state) => state.activeYearId);
   const years = useAcademicYearStore((state) => state.years);
   const { data, failed, isLoading, retry } = useApi<CalendarDayDetails>(marks?.hasMore ? `/api/calendar/${date}` : null);
   const settle = useSettle(isLoading);
 
-  if (!marks?.hasMore && tasks.length === 0) return null;
+  if (!marks?.hasMore && tasks.length === 0 && deadlines.length === 0) return null;
 
   /** Names the year only when it is not the one that is open. */
   const otherYear = (yearId: string) => (yearId === activeYearId ? undefined : years.find((year) => year.id === yearId)?.name);
@@ -79,6 +82,12 @@ export function DayHistory({ date, marks, tasks, className }: DayHistoryProps) {
     ...tasks.map(({ id, title, completed }) => ({ id, title, completed, yearId: activeYearId })),
     ...(data?.tasks ?? []).filter((task) => task.yearId !== activeYearId),
   ];
+
+  const dayDeadlines = [
+    ...deadlines.map(({ deadline, title, done, total }) => ({ id: deadline.id, title, time: deadline.dueTime, year: undefined, value: `${done} of ${total} done` })),
+    ...(data?.deadlines ?? []).filter((deadline) => deadline.yearId !== activeYearId)
+      .map(({ id, title, subjects, time, yearId }) => ({ id, title: deadlineTitle(title, subjects), time, year: otherYear(yearId), value: undefined })),
+  ].sort((a, b) => a.time.localeCompare(b.time));
 
   const study = (data?.study ?? []).flatMap(({ yearId, minutes, sessions, blocks }) => {
     const year = otherYear(yearId);
@@ -112,6 +121,14 @@ export function DayHistory({ date, marks, tasks, className }: DayHistoryProps) {
         <Group title="Exams" count={data.exams.length} icon={Exam} tone="berry">
           {data.exams.map((exam) => (
             <Row key={exam.id} title={exam.title} year={otherYear(exam.yearId)} detail={exam.subjects.join(', ')} />
+          ))}
+        </Group>
+      )}
+
+      {dayDeadlines.length > 0 && (
+        <Group title="Deadlines" count={dayDeadlines.length} icon={Hourglass} tone="berry">
+          {dayDeadlines.map(({ id, title, time, year, value }) => (
+            <Row key={id} title={title} year={year} detail={`Due by ${formatTime(time)}`} value={value} />
           ))}
         </Group>
       )}

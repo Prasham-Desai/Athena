@@ -6,6 +6,7 @@ import { useSubjectsStore } from '@/store/subjects-store';
 import { useTasksStore } from '@/store/tasks-store';
 import { usePlannerStore } from '@/store/planner-store';
 import { useActivityStore } from '@/store/activity-store';
+import { useDeadlinesStore } from '@/store/deadlines-store';
 import { useSettingsStore } from '@/store/settings-store';
 
 import { useAcademicYearStore } from '@/store/academic-year-store';
@@ -36,6 +37,8 @@ export function DataSeeder() {
           usePlannerStore.getState().fetchStudyBlocks(activeYearId),
           useActivityStore.getState().fetchActivities(activeYearId),
           useActivityStore.getState().fetchDailyLogs(activeYearId),
+          // The dashboard and the login pop-up both show the nearest one.
+          useDeadlinesStore.getState().fetchDeadlines(activeYearId),
         ]);
 
         if (settings?.theme) {

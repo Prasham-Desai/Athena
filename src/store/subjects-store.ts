@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Subject, Chapter, Topic, Subtopic, TopicStatus, ImportanceTag } from '@/types';
+import type { TopicProgress } from '@/types/deadlines';
 import { generateId, getSpacedRepetitionDate, getToday } from '@/lib/utils';
 
 interface SubjectsState {
@@ -29,6 +30,8 @@ interface SubjectsState {
   reorderSubtopics: (subjectId: string, chapterId: string, topicId: string, orderedIds: string[]) => Promise<void>;
   resetAllRevisions: () => Promise<void>;
   setSubjects: (subjects: Subject[]) => void;
+  /** Shows new progress on many topics at once. The caller saves it (see deadlines-store). */
+  applyTopicProgress: (changes: { topicId: string; progress: TopicProgress }[]) => void;
 }
 
 let subjectsFetchId = 0;
@@ -39,6 +42,32 @@ function inOrder<T extends { id: string }>(items: T[], ids: string[]): T[] {
   const places = new Map(ids.map((id, index) => [id, index]));
   const place = (item: T) => places.get(item.id) ?? ids.length;
   return [...items].sort((a, b) => place(a) - place(b));
+}
+
+/** The same subjects with new progress on some topics. Whatever holds none of them is left as it was. */
+function withProgress(subjects: Subject[], progress: Map<string, TopicProgress>): Subject[] {
+  return subjects.map((subject) => {
+    if (!subject.chapters.some((chapter) => chapter.topics.some((topic) => progress.has(topic.id)))) return subject;
+    return {
+      ...subject,
+      chapters: subject.chapters.map((chapter) => {
+        if (!chapter.topics.some((topic) => progress.has(topic.id))) return chapter;
+        return {
+          ...chapter,
+          topics: chapter.topics.map((topic) => {
+            const next = progress.get(topic.id);
+            if (!next) return topic;
+            const { subtopics, ...fields } = next;
+            return {
+              ...topic,
+              ...fields,
+              subtopics: topic.subtopics?.map((sub: Subtopic) => ({ ...sub, status: subtopics[sub.id] ?? sub.status })),
+            } as Topic;
+          }),
+        };
+      }),
+    };
+  });
 }
 
 let lastOrderSave: Promise<void> = Promise.resolve();
@@ -618,6 +647,14 @@ export const useSubjectsStore = create<SubjectsState>((set, get) => ({
       arrange(subtopics.map((sub) => sub.id));
       reportOrderNotSaved(error);
     }
+  },
+
+  applyTopicProgress: (changes) => {
+    const progress = new Map(changes.map((change) => [change.topicId, change.progress]));
+    set((state) => ({
+      subjects: withProgress(state.subjects, progress),
+      cacheByYear: Object.fromEntries(Object.entries(state.cacheByYear).map(([year, subjects]) => [year, withProgress(subjects, progress)])),
+    }));
   },
 
   resetAllRevisions: async () => {

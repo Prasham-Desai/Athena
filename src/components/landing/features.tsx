@@ -126,13 +126,21 @@ const FEATURES: Feature[] = [
     artLast: true,
   },
   {
+    href: '/deadlines',
+    art: 'deadlines',
+    tone: 'gold',
+    title: 'Deadlines',
+    body: 'Choose the subjects, chapters and topics to finish by a date and time, then tick them off as you go.',
+    span: FEATURE_FLAGS.notes ? 'lg:col-span-8' : 'md:col-span-2 lg:col-span-4',
+  },
+  {
     href: '/analytics',
     art: 'analytics',
     tone: 'iris',
     title: 'Analytics',
     body: 'The record of the work: study hours, a heatmap of the year, streaks and how far along each subject is.',
-    // Without the Notes tile, Analytics closes the grid at full width.
-    span: FEATURE_FLAGS.notes ? 'lg:col-span-8' : 'md:col-span-2 lg:col-span-12',
+    // Closes the grid: beside Deadlines, or on a row of its own when there is a Notes tile.
+    span: FEATURE_FLAGS.notes ? 'md:col-span-2 lg:col-span-12' : 'md:col-span-2 lg:col-span-8',
     extra: <AnalyticsViews />,
   },
 ];

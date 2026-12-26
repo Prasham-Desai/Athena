@@ -30,6 +30,7 @@ export interface Overview {
     studyBlocks: number;
     tasks: number;
     exams: number;
+    deadlines: number;
   };
   studyDays: number;
   bestDay: { date: string; minutes: number } | null;
@@ -58,6 +59,7 @@ export interface CalendarDay {
   revised: number;
   due: number;
   exams: number;
+  deadlines: number;
 }
 
 export interface CalendarSubject {
@@ -78,6 +80,8 @@ export interface CalendarDayDetails {
   }[];
   tasks: { id: string; title: string; completed: boolean; yearId: string }[];
   exams: { id: string; title: string; subjects: string[]; yearId: string }[];
+  /** `time` is HH:MM in India. */
+  deadlines: { id: string; title: string; time: string; subjects: string[]; yearId: string }[];
   topics: CalendarSubject[];
   revised: CalendarSubject[];
   due: CalendarSubject[];

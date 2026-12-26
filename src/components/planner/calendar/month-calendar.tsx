@@ -20,7 +20,7 @@ import type { DayMarks } from './use-calendar-marks';
 
 const DAY_NAMES = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
-/** Filled marks are things done; rings are things planned or due; the diamond is an exam. */
+/** Filled marks are things done; rings are things planned or due; diamonds are exams and deadlines. */
 const MARKS: { key: string; label: string; shape: string; selected: string; count: (day: DayMarks) => number }[] = [
   { key: 'study', label: 'Study time', shape: 'rounded-full bg-rose', selected: 'bg-paper', count: (day) => (day.hasStudy ? 1 : 0) },
   { key: 'topics', label: 'Topics completed', shape: 'rounded-full bg-iris', selected: 'bg-paper', count: (day) => day.topics },
@@ -28,6 +28,7 @@ const MARKS: { key: string; label: string; shape: string; selected: string; coun
   { key: 'tasks', label: 'Tasks', shape: 'rounded-full border-[1.5px] border-sage', selected: 'border-paper', count: (day) => day.tasks },
   { key: 'due', label: 'Revisions due', shape: 'rounded-full border-[1.5px] border-gold', selected: 'border-paper', count: (day) => day.due },
   { key: 'exams', label: 'Exams', shape: 'rotate-45 rounded-[1px] bg-berry', selected: 'bg-paper', count: (day) => day.exams },
+  { key: 'deadlines', label: 'Deadlines', shape: 'rotate-45 rounded-[1px] border-[1.5px] border-berry', selected: 'border-paper', count: (day) => day.deadlines },
 ];
 
 interface MonthCalendarProps {
@@ -112,7 +113,7 @@ export function MonthCalendar({ viewMonth, onViewMonth, selected, today, marks, 
               aria-current={isToday ? 'date' : undefined}
               aria-label={[format(day, 'EEEE, d MMMM yyyy'), ...spoken].join(', ')}
               className={cn(
-                'num flex min-h-[3.25rem] min-w-0 flex-col items-center rounded-xl pt-2.5 text-sm transition-colors duration-300',
+                'num flex min-h-[3.5rem] min-w-0 flex-col items-center rounded-xl pt-2.5 text-sm transition-colors duration-300',
                 isSelected
                   ? 'bg-ink font-bold text-paper'
                   : isToday
@@ -123,7 +124,7 @@ export function MonthCalendar({ viewMonth, onViewMonth, selected, today, marks, 
               )}
             >
               <span className="leading-none">{format(day, 'd')}</span>
-              {/* Up to three marks in a row, so all six fit a phone */}
+              {/* Up to three marks in a row, so all seven fit a phone */}
               <span className="mt-1.5 flex w-[26px] flex-wrap content-start justify-center gap-[3px]" aria-hidden="true">
                 {shown.map((mark) => (
                   <span key={mark.key} className={cn('h-[6px] w-[6px] shrink-0', mark.shape, isSelected && mark.selected)} />

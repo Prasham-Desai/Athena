@@ -7,6 +7,7 @@ import { DataSeeder } from "@/components/data-seeder";
 import { Toaster } from "@/components/ui/toaster";
 import { FontSizeManager } from "@/components/font-size-manager";
 import { FONT_SIZE_SCRIPT } from "@/lib/font-size";
+import { DeadlineReminder } from "@/components/deadlines/deadline-reminder";
 import { TutorialOverlay } from "@/components/tutorial-overlay";
 import { TimerProvider } from "@/components/providers/timer-provider";
 import { TouchProvider } from "@/components/providers/touch-provider";
@@ -82,6 +83,7 @@ export default function RootLayout({
                   <FontSizeManager />
                   <DataSeeder />
                   <TutorialOverlay />
+                  <DeadlineReminder />
                   <TimerProvider />
                   <AppShell>{children}</AppShell>
                 </>

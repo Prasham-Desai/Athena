@@ -20,9 +20,11 @@ import { getSubjectDisplayName, subjectStyle } from '@/lib/subject-display';
 import type { StudyBlock, Task, DailyLog, StudySession } from '@/types';
 import { useTimerStore, type ActiveTimerTarget } from '@/store/timer-store';
 import { Skeleton } from '@/components/ui/loading';
+import { useDeadlinesStore } from '@/store/deadlines-store';
 import { useSettle } from '@/hooks/use-settle';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { useDeadlines } from '@/components/deadlines/use-deadlines';
 import { DayHistory } from '@/components/planner/calendar/day-history';
 import { MonthCalendar } from '@/components/planner/calendar/month-calendar';
 import { useCalendarMarks } from '@/components/planner/calendar/use-calendar-marks';
@@ -96,10 +98,13 @@ export function StudyLogsSection({
   const subjectMap = useMemo(() => new Map(subjects.map((s) => [s.id, s])), [subjects]);
   const taskMap = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
 
+  const deadlines = useDeadlinesStore((state) => state.deadlines);
+  const { views: deadlineViews } = useDeadlines();
   // Every kind of activity on each day, from every academic year
-  const { marks, failed: marksFailed, retry: retryMarks } = useCalendarMarks({ tasks, studyBlocks, dailyLogs });
+  const { marks, failed: marksFailed, retry: retryMarks } = useCalendarMarks({ tasks, studyBlocks, dailyLogs, deadlines });
   const selectedMarks = marks.get(selectedDateStr);
   const selectedTasks = useMemo(() => tasks.filter((task) => task.date === selectedDateStr), [tasks, selectedDateStr]);
+  const selectedDeadlines = deadlineViews.filter((view) => view.deadline.dueDate === selectedDateStr);
 
   // Filter study blocks based on viewMode ('selected' vs 'all')
   const displayedBlocks = useMemo(() => {
@@ -133,7 +138,7 @@ export function StudyLogsSection({
   const recordCount = studyBlocks.length + allSessions.length;
   const hasLogs = displayedBlocks.length > 0 || standaloneSessions.length > 0;
   // Other things happened on this day, so it is not empty even without a study log
-  const hasHistory = viewMode === 'selected' && (selectedTasks.length > 0 || Boolean(selectedMarks?.hasMore));
+  const hasHistory = viewMode === 'selected' && (selectedTasks.length > 0 || selectedDeadlines.length > 0 || Boolean(selectedMarks?.hasMore));
 
   // Total duration in minutes
   const totalRecordedMinutes = useMemo(() => {
@@ -170,7 +175,7 @@ export function StudyLogsSection({
       <SectionHeading
         id="planner-logs-heading"
         title="Calendar & Study Logs"
-        description="Study time, tasks, topics, revisions and exams on any day, from every year"
+        description="Study time, tasks, topics, revisions, exams and deadlines on any day, from every year"
         action={
           <button type="button" onClick={onOpenLogModal} className="btn btn-outline btn-sm">
             <Plus className="h-4 w-4" weight="bold" aria-hidden="true" />
@@ -462,6 +467,7 @@ export function StudyLogsSection({
                 date={selectedDateStr}
                 marks={selectedMarks}
                 tasks={selectedTasks}
+                deadlines={selectedDeadlines}
                 className={hasLogs ? 'mt-7 border-t border-line pt-6' : 'mt-6'}
               />
             )}

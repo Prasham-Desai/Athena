@@ -29,7 +29,7 @@ export const PUPIL = '#2b1a2e';
 
 export const STROKE = { stroke: LINE, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
-export type ArtName = 'subjects' | 'revisions' | 'planner' | 'notes' | 'exams' | 'analytics' | 'settings' | 'stories';
+export type ArtName = 'subjects' | 'revisions' | 'planner' | 'notes' | 'deadlines' | 'exams' | 'analytics' | 'settings' | 'stories';
 
 export interface ArtProps {
   className?: string;
@@ -369,6 +369,45 @@ export function NotesArt({ className }: ArtProps) {
 }
 
 /** Exams — the paper answered, the cap earned, the medal waiting. */
+export function DeadlinesArt({ className }: ArtProps) {
+  const id = useId();
+  const brand = `url(#${id}-brand)`;
+  return (
+    <Frame viewBox="0 0 420 240" className={className}>
+      <Defs id={id} />
+      <circle cx={262} cy={120} r={98} fill={brand} opacity={0.08} />
+      <Shadow cx={216} cy={220} rx={168} />
+
+      {/* the list: what is done has moved to the bottom */}
+      <rect x={34} y={62} width={176} height={154} rx={14} fill={PAPER} {...STROKE} />
+      <rect x={52} y={80} width={70} height={9} rx={4.5} fill={brand} />
+      {[110, 136, 162, 188].map((y, index) => {
+        const isDone = index > 1;
+        return (
+          <g key={y}>
+            <circle cx={60} cy={y} r={8} fill={isDone ? SAGE : 'none'} stroke={LINE} strokeWidth={1.8} />
+            {isDone && <path d={`M56 ${y}l3 3 5.2-5.8`} fill="none" stroke={LINE} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />}
+            <path d={`M80 ${y}h${[104, 84, 96, 72][index]}`} stroke={LINE} strokeWidth={3.5} strokeLinecap="round" opacity={isDone ? 0.14 : 0.34} />
+          </g>
+        );
+      })}
+
+      {/* the hourglass */}
+      <path d="M248 52h108v14c0 30-34 40-34 58s34 28 34 58v14H248v-14c0-30 34-40 34-58s-34-28-34-58Z" fill={LILAC} {...STROKE} />
+      <path d="M264 78h76c-5 20-28 28-33 44h-10c-5-16-28-24-33-44Z" fill={brand} />
+      <path d="M302 122v52" stroke="var(--rose)" strokeWidth={3} strokeLinecap="round" strokeDasharray="1 7" />
+      <path d="M260 194c4-16 24-26 42-26s38 10 42 26Z" fill={brand} />
+      <rect x={236} y={38} width={132} height={16} rx={8} fill={GOLD} {...STROKE} />
+      <rect x={236} y={194} width={132} height={16} rx={8} fill={GOLD} {...STROKE} />
+
+      <Sprig x={392} y={214} s={0.8} />
+      <Sparkle x={222} y={44} s={8} />
+      <Sparkle x={390} y={84} s={6} fill="var(--rose)" />
+      <Sparkle x={26} y={48} s={5} fill="var(--rose)" />
+    </Frame>
+  );
+}
+
 export function ExamsArt({ className }: ArtProps) {
   const id = useId();
   const brand = `url(#${id}-brand)`;
@@ -557,6 +596,7 @@ const PAGE_ART: Record<ArtName, (props: ArtProps) => React.ReactElement> = {
   revisions: RevisionsArt,
   planner: PlannerArt,
   notes: NotesArt,
+  deadlines: DeadlinesArt,
   exams: ExamsArt,
   analytics: AnalyticsArt,
   settings: SettingsArt,

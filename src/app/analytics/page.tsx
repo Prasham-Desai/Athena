@@ -44,6 +44,7 @@ import { StudyConsistencyCard } from '@/components/analytics/study-consistency-c
 import { SubjectTimeAllocation } from '@/components/analytics/subject-time-allocation';
 import { RevisionAnalytics } from '@/components/analytics/revision-analytics';
 import { DailyActivityChart } from '@/components/analytics/daily-activity-chart';
+import { DeadlinesCard } from '@/components/analytics/deadlines-card';
 import { AnalyticsHistoryTable } from '@/components/analytics/analytics-history-table';
 
 const RANGE_OPTIONS: SegmentOption<DateRangePreset>[] = [
@@ -493,7 +494,14 @@ export default function AnalyticsPage() {
           </div>
 
           {/* ------------------------------------------------------------------ */}
-          {/* Section G: Detailed Daily History Table */}
+          {/* Section G: Deadlines met, missed and still open */}
+          {/* ------------------------------------------------------------------ */}
+          <Reveal className="min-w-0">
+            <DeadlinesCard />
+          </Reveal>
+
+          {/* ------------------------------------------------------------------ */}
+          {/* Section H: Detailed Daily History Table */}
           {/* ------------------------------------------------------------------ */}
           <Reveal className="min-w-0">
             <Part loading={summariesLoading}>

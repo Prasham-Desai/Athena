@@ -17,7 +17,8 @@ export const DAY_MS = 86_400_000;
  */
 export const IST_SQL_OFFSET = `'+${IST_OFFSET_MINUTES} minutes'`;
 
-function toMs(at: Date | number | string): number {
+/** Any stored moment as epoch ms; NaN when it cannot be read. */
+export function toMs(at: Date | number | string): number {
   if (typeof at === 'number') return at;
   if (typeof at !== 'string') return at.getTime();
   // SQLite's CURRENT_TIMESTAMP is UTC but carries no marker: "2026-12-24 19:05:00".
@@ -42,4 +43,9 @@ export function endOfStudyDay(at: Date | number | string = Date.now()): number {
 /** The hour (0-23) it is in India. */
 export function studyHour(at: number = Date.now()): number {
   return new Date(at + IST_OFFSET_MINUTES * MINUTE_MS).getUTCHours();
+}
+
+/** The moment (epoch ms) of a day and a 24-hour time in India. */
+export function studyMoment(day: string, time: string): number {
+  return Date.parse(`${day}T${time}:00Z`) - IST_OFFSET_MINUTES * MINUTE_MS;
 }

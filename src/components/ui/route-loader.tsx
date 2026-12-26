@@ -20,11 +20,12 @@ const PAGES: { path: RegExp; page: PageLoaderName; section: number }[] = [
   { path: /^\/notes/, page: 'notes', section: 3 },
   { path: /^\/revisions\/./, page: 'revision', section: 4 },
   { path: /^\/revisions/, page: 'revisions', section: 4 },
-  { path: /^\/exams/, page: 'exams', section: 5 },
-  { path: /^\/analytics/, page: 'analytics', section: 6 },
-  { path: /^\/settings/, page: 'settings', section: 7 },
-  { path: /^\/stories/, page: 'stories', section: 8 },
-  { path: /^\/anatomy/, page: 'anatomy', section: 9 },
+  { path: /^\/deadlines/, page: 'deadlines', section: 5 },
+  { path: /^\/exams/, page: 'exams', section: 6 },
+  { path: /^\/analytics/, page: 'analytics', section: 7 },
+  { path: /^\/settings/, page: 'settings', section: 8 },
+  { path: /^\/stories/, page: 'stories', section: 9 },
+  { path: /^\/anatomy/, page: 'anatomy', section: 10 },
 ];
 
 const pageAt = (path: string) => PAGES.find((entry) => entry.path.test(path));

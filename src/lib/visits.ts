@@ -10,6 +10,7 @@ export const VISIT_PAGES: Record<PageLoaderName, string> = {
   notes: 'Notes',
   revisions: 'Revisions',
   revision: 'Revising a subject',
+  deadlines: 'Deadlines',
   exams: 'Exams',
   analytics: 'Analytics',
   settings: 'Settings',

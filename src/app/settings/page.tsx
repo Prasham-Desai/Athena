@@ -21,6 +21,7 @@ import { defaultSettings, useSettingsStore } from '@/store/settings-store';
 import { useSubjectsStore } from '@/store/subjects-store';
 import { usePlannerStore } from '@/store/planner-store';
 import { useTasksStore } from '@/store/tasks-store';
+import { useDeadlinesStore } from '@/store/deadlines-store';
 import { useActivityStore } from '@/store/activity-store';
 import { useHydration } from '@/hooks/use-hydration';
 import { cn, type Tone } from '@/lib/utils';
@@ -135,6 +136,7 @@ export default function SettingsPage() {
   const { subjects, isLoading: subjectsLoading, setSubjects } = useSubjectsStore();
   const { studyBlocks, isLoading: blocksLoading, setStudyBlocks } = usePlannerStore();
   const { tasks, isLoading: tasksLoading, setTasks } = useTasksStore();
+  const { deadlines, isLoading: deadlinesLoading } = useDeadlinesStore();
   const { activities, dailyLogs, isLoadingActivities: activitiesLoading, isLoadingDailyLogs: logsLoading, setActivities, setDailyLogs } = useActivityStore();
 
   const [confirmReset, setConfirmReset] = useState(false);
@@ -149,6 +151,7 @@ export default function SettingsPage() {
       subjects,
       studyBlocks,
       tasks,
+      deadlines,
       activities,
       dailyLogs,
       settings,
@@ -222,6 +225,8 @@ export default function SettingsPage() {
     setDailyLogs([]);
     await resetSettings();
     await fetch('/api/reset', { method: 'POST' });
+    // Cleared once the server has none left: the Deadlines page loads them again when nothing is cached.
+    useDeadlinesStore.setState({ deadlines: [], cacheByYear: {}, ticks: {} });
     setTheme(defaultSettings.theme);
 
     window.dispatchEvent(
@@ -236,7 +241,7 @@ export default function SettingsPage() {
 
   // The theme in use, falling back to the saved setting until next-themes resolves.
   const activeTheme = (theme || settings.theme) as UserSettings['theme'];
-  const dataLoading = subjectsLoading || blocksLoading || tasksLoading || activitiesLoading || logsLoading;
+  const dataLoading = subjectsLoading || blocksLoading || tasksLoading || deadlinesLoading || activitiesLoading || logsLoading;
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -370,7 +375,7 @@ export default function SettingsPage() {
         <ul className="ledger">
           <ActionRow
             title="Erase all study data"
-            description="Removes your subjects, tasks, planner entries and activity logs, then restores the default settings. This cannot be undone."
+            description="Removes your subjects, tasks, deadlines, planner entries and activity logs, then restores the default settings. This cannot be undone."
           >
             <button type="button" onClick={handleReset} className="btn btn-danger-outline shrink-0">
               <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -403,7 +408,7 @@ export default function SettingsPage() {
         onClose={() => setConfirmReset(false)}
         onConfirm={executeReset}
         title="Reset All Data"
-        message="This will permanently delete ALL your data including subjects, tasks, planner entries, and activity logs. This cannot be undone. Are you sure?"
+        message="This will permanently delete ALL your data including subjects, tasks, deadlines, planner entries, and activity logs. This cannot be undone. Are you sure?"
         confirmText="Reset Everything"
       />
     </div>

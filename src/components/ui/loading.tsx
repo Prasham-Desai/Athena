@@ -210,6 +210,7 @@ const PAGE_BANNERS = {
   notes: { label: 'Loading your notes', title: 'Notes', art: 'notes' },
   revisions: { label: 'Loading your revisions', title: 'Revisions', art: 'revisions' },
   revision: { label: 'Loading your revisions' },
+  deadlines: { label: 'Checking what is due', title: 'Deadlines', art: 'deadlines', hasAction: true },
   exams: { label: 'Loading your exams', title: 'Exams & Tests', art: 'exams', hasAction: true },
   analytics: { label: 'Adding up your progress', title: 'Analytics', art: 'analytics', hasAction: true },
   settings: { label: 'Loading your settings', title: 'Settings', art: 'settings' },
@@ -341,6 +342,7 @@ function PageShape({ page, subjectId }: { page: PageLoaderName; subjectId?: stri
           ))}
         </>
       );
+    case 'deadlines':
     case 'exams':
       return (
         <>
@@ -463,6 +465,11 @@ export function StatRowLoader({ count = 4 }: { count?: number }) {
 
 export function ChartLoader() {
   return <PartLoader label="Loading chart"><ChartCard /></PartLoader>;
+}
+
+/** Also the shape of the Deadlines page: a jewel countdown with its list beside it. */
+export function DeadlinesLoader() {
+  return <PartLoader label="Loading deadlines"><Feature /></PartLoader>;
 }
 
 export function ExamsLoader() {
