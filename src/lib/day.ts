@@ -45,6 +45,19 @@ export function studyHour(at: number = Date.now()): number {
   return new Date(at + IST_OFFSET_MINUTES * MINUTE_MS).getUTCHours();
 }
 
+export type Period = 'today' | 'week' | 'month';
+
+/** Whether a day (YYYY-MM-DD) is in the same day, Monday-to-Sunday week or calendar month as `today`. */
+export function isInPeriod(day: string | null | undefined, period: Period, today: string = studyDay()): boolean {
+  const date = (day || '').slice(0, 10);
+  if (!date) return false;
+  if (period === 'today') return date === today;
+  if (period === 'month') return date.slice(0, 7) === today.slice(0, 7);
+  const daysSinceMonday = (new Date(today).getUTCDay() + 6) % 7;
+  const daysAfterMonday = (Date.parse(date) - Date.parse(today)) / DAY_MS + daysSinceMonday;
+  return daysAfterMonday >= 0 && daysAfterMonday < 7;
+}
+
 /** The moment (epoch ms) of a day and a 24-hour time in India. */
 export function studyMoment(day: string, time: string): number {
   return Date.parse(`${day}T${time}:00Z`) - IST_OFFSET_MINUTES * MINUTE_MS;

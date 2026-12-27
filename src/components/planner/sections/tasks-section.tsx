@@ -17,8 +17,8 @@ import {
 } from '@/components/ui/icons';
 import { cn, getRelativeDate, PRIORITY_CONFIG } from '@/lib/utils';
 import { getSubjectDisplayName, subjectStyle } from '@/lib/subject-display';
-import { studyDay } from '@/lib/day';
-import type { Task, TaskCategory, StudyBlock } from '@/types';
+import { isInPeriod, studyDay, type Period } from '@/lib/day';
+import type { Priority, Task, TaskCategory, StudyBlock } from '@/types';
 import { useTimerStore, type ActiveTimerTarget } from '@/store/timer-store';
 import { SectionLoader } from '@/components/ui/loading';
 import { useSettle } from '@/hooks/use-settle';
@@ -43,6 +43,29 @@ const CATEGORY_OPTIONS: { value: TaskCategory | 'all'; label: string }[] = [
   { value: 'exam-prep', label: 'Exam Prep' },
   { value: 'other', label: 'Other' },
 ];
+
+const DUE_OPTIONS: { value: Period | 'all'; label: string }[] = [
+  { value: 'all', label: 'All Dates' },
+  { value: 'today', label: 'Today' },
+  { value: 'week', label: 'This Week' },
+  { value: 'month', label: 'This Month' },
+];
+
+type SortOrder = 'newest' | 'priority' | 'due';
+
+const SORT_OPTIONS: { value: SortOrder; label: string }[] = [
+  { value: 'newest', label: 'Sort: Newest' },
+  { value: 'priority', label: 'Sort: Priority' },
+  { value: 'due', label: 'Sort: Due Date' },
+];
+
+const PRIORITY_ORDER: Priority[] = ['urgent', 'high', 'medium', 'low'];
+
+const byPriority = (a: Task, b: Task) =>
+  PRIORITY_ORDER.indexOf(a.priority || 'medium') - PRIORITY_ORDER.indexOf(b.priority || 'medium');
+
+/** Soonest first; tasks without a due date go last. */
+const byDueDate = (a: Task, b: Task) => (a.date || '9999').localeCompare(b.date || '9999');
 
 const CATEGORY_LABELS = Object.fromEntries(
   CATEGORY_OPTIONS.map((option) => [option.value, option.label]),
@@ -85,6 +108,8 @@ export function TasksSection({
 }: TasksSectionProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
   const [categoryFilter, setCategoryFilter] = useState<TaskCategory | 'all'>('all');
+  const [dueFilter, setDueFilter] = useState<Period | 'all'>('all');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [displayLimit, setDisplayLimit] = useState(15);
 
@@ -95,6 +120,9 @@ export function TasksSection({
       // Status
       if (statusFilter === 'active' && task.completed) return false;
       if (statusFilter === 'completed' && !task.completed) return false;
+
+      // Due date
+      if (dueFilter !== 'all' && !isInPeriod(task.date, dueFilter, todayStr)) return false;
 
       // Category
       if (categoryFilter !== 'all' && task.category !== categoryFilter) return false;
@@ -134,6 +162,14 @@ export function TasksSection({
       return (b.createdAt || '').localeCompare(a.createdAt || '');
     };
 
+    if (sortOrder !== 'newest') {
+      // Finished tasks stay below the ones still to do; each choice settles the other's ties
+      return [...list].sort((a, b) => {
+        if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        return sortOrder === 'priority' ? byPriority(a, b) || byDueDate(a, b) : byDueDate(a, b) || byPriority(a, b);
+      });
+    }
+
     if (statusFilter === 'completed') {
       // Latest completed tasks on top, older ones at the bottom
       return [...list].sort(compareCompletedTasks);
@@ -153,7 +189,7 @@ export function TasksSection({
     }
 
     return list;
-  }, [tasks, statusFilter, categoryFilter, searchQuery]);
+  }, [tasks, statusFilter, dueFilter, todayStr, categoryFilter, sortOrder, searchQuery]);
 
   const displayedTasks = useMemo(() => {
     return filteredTasks.slice(0, displayLimit);
@@ -232,13 +268,29 @@ export function TasksSection({
         />
 
         <select
+          value={dueFilter}
+          onChange={(e) => {
+            setDueFilter(e.target.value as Period | 'all');
+            setDisplayLimit(15);
+          }}
+          aria-label="Filter tasks by due date"
+          className="field field-sm w-auto min-w-0 max-w-full grow basis-[8.2rem] sm:grow-0 sm:basis-auto"
+        >
+          {DUE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+
+        <select
           value={categoryFilter}
           onChange={(e) => {
             setCategoryFilter(e.target.value as TaskCategory | 'all');
             setDisplayLimit(8);
           }}
           aria-label="Filter tasks by category"
-          className="field field-sm w-auto max-w-full"
+          className="field field-sm w-auto max-w-full grow sm:grow-0"
         >
           {CATEGORY_OPTIONS.map((cat) => (
             <option key={cat.value} value={cat.value}>
@@ -247,13 +299,29 @@ export function TasksSection({
           ))}
         </select>
 
-        <div className="search min-w-[13rem] flex-1">
+        <select
+          value={sortOrder}
+          onChange={(e) => {
+            setSortOrder(e.target.value as SortOrder);
+            setDisplayLimit(15);
+          }}
+          aria-label="Sort tasks"
+          className="field field-sm w-auto max-w-full grow sm:grow-0"
+        >
+          {SORT_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+
+        <div className="search min-w-[6.5rem] flex-[99] sm:min-w-[13rem]">
           <Search aria-hidden="true" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search tasks…"
+            placeholder="Search…"
             aria-label="Search tasks"
             className="field field-sm"
           />
@@ -268,7 +336,9 @@ export function TasksSection({
           icon={CheckSquare}
           title="No tasks match your filter"
           description={
-            statusFilter === 'active'
+            dueFilter !== 'all'
+              ? `No matching tasks are due ${DUE_OPTIONS.find((option) => option.value === dueFilter)?.label.toLowerCase()}. Choose All Dates to see the rest.`
+              : statusFilter === 'active'
               ? 'All active tasks are complete! Add a new task to continue.'
               : 'Try selecting a different status or category filter.'
           }
