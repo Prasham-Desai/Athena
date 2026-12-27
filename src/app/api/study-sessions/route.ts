@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { withAuth } from '@/api/auth';
-import { getEnv, successResponse, errorResponse, generateId } from '@/api/helpers';
+import { getEnv, successResponse, errorResponse, generateId, serverErrorResponse } from '@/api/helpers';
 import { Database } from '@/db/client';
 
 export const dynamic = 'force-dynamic';
@@ -102,6 +102,51 @@ export const POST = withAuth(async function POST(request: NextRequest) {
     return successResponse({ id, academicYearId }, 201);
   } catch (err: any) {
     return errorResponse(err.message, 500);
+  }
+});
+
+/** Changes a session's time, day or title, and the totals of the days it leaves and joins. */
+export const PUT = withAuth(async function PUT(request: NextRequest) {
+  try {
+    const { id, date, title, startTime, endTime } = (await request.json()) as Record<string, unknown>;
+    if (typeof id !== 'string' || typeof startTime !== 'string' || typeof endTime !== 'string') {
+      return errorResponse('id, startTime and endTime are required', 400);
+    }
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+      return errorResponse('date must be a day as YYYY-MM-DD', 400);
+    }
+    const length = Date.parse(endTime) - Date.parse(startTime);
+    if (!(length > 0)) return errorResponse('endTime must be after startTime', 400);
+    const minutes = Math.max(1, Math.round(length / 60000));
+
+    const env = await getEnv(request);
+    const db = new Database(env.DB);
+    const session = await db.get<{ date: string; duration_minutes: number; type: string; academic_year_id: string | null }>(
+      'SELECT date, duration_minutes, type, academic_year_id FROM study_sessions WHERE id = ?',
+      [id]
+    );
+    if (!session) return errorResponse('session not found', 404);
+
+    const statements = [
+      db.prepare('UPDATE study_sessions SET date = ?, start_time = ?, end_time = ?, duration_minutes = ?, title = ? WHERE id = ?')
+        .bind(date, startTime, endTime, minutes, typeof title === 'string' && title.trim() ? title.trim() : null, id),
+    ];
+    // Breaks are listed but never counted.
+    if (session.type !== 'break') {
+      const yearId = session.academic_year_id || 'year_2';
+      statements.push(
+        db.prepare('UPDATE daily_progress SET study_minutes = MAX(0, study_minutes - ?) WHERE date = ? AND academic_year_id = ?')
+          .bind(session.duration_minutes, session.date, yearId),
+        db.prepare(
+          `INSERT INTO daily_progress (date, academic_year_id, study_minutes) VALUES (?, ?, ?)
+           ON CONFLICT (date, academic_year_id) DO UPDATE SET study_minutes = COALESCE(study_minutes, 0) + excluded.study_minutes`
+        ).bind(date, yearId, minutes)
+      );
+    }
+    await db.batch(statements);
+    return successResponse({ id, durationMinutes: minutes });
+  } catch (error) {
+    return serverErrorResponse(error);
   }
 });
 

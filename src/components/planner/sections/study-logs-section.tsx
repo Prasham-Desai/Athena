@@ -25,6 +25,7 @@ import { useSettle } from '@/hooks/use-settle';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useDeadlines } from '@/components/deadlines/use-deadlines';
+import type { LoggedSession } from '@/components/planner/modals/edit-study-session-modal';
 import { DayHistory } from '@/components/planner/calendar/day-history';
 import { MonthCalendar } from '@/components/planner/calendar/month-calendar';
 import { useCalendarMarks } from '@/components/planner/calendar/use-calendar-marks';
@@ -40,6 +41,7 @@ interface StudyLogsSectionProps {
   onOpenLogModal: () => void;
   onEditBlock: (block: StudyBlock) => void;
   onDeleteBlock: (id: string) => void;
+  onEditSession: (session: LoggedSession) => void;
   onDeleteSession?: (date: string, sessionId: string) => void;
   onStartFocus: (target: ActiveTimerTarget) => void;
 }
@@ -68,6 +70,7 @@ export function StudyLogsSection({
   onOpenLogModal,
   onEditBlock,
   onDeleteBlock,
+  onEditSession,
   onDeleteSession,
   onStartFocus,
 }: StudyLogsSectionProps) {
@@ -445,17 +448,28 @@ export function StudyLogsSection({
                         </div>
                       </div>
 
-                      {onDeleteSession && (
+                      <div className="ml-auto flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => onDeleteSession(session.date || selectedDateStr, session.id)}
-                          title="Delete session"
-                          aria-label={`Delete ${session.title || 'Timer Session'}`}
-                          className="btn btn-ghost btn-icon btn-sm ml-auto shrink-0 hover:bg-berry-soft hover:text-berry-ink"
+                          onClick={() => onEditSession(session)}
+                          title="Edit session"
+                          aria-label={`Edit ${session.title || 'Timer Session'}`}
+                          className="btn btn-ghost btn-icon btn-sm shrink-0"
                         >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          <Edit2 className="h-4 w-4" aria-hidden="true" />
                         </button>
-                      )}
+                        {onDeleteSession && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteSession(session.date || selectedDateStr, session.id)}
+                            title="Delete session"
+                            aria-label={`Delete ${session.title || 'Timer Session'}`}
+                            className="btn btn-ghost btn-icon btn-sm shrink-0 hover:bg-berry-soft hover:text-berry-ink"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
                     </motion.li>
                   ))}
                 </AnimatePresence>

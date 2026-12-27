@@ -1,4 +1,5 @@
 import type { StudyBlock, StudySession, Task } from '@/types';
+import { studyDay } from '@/lib/day';
 
 /**
  * Calculates duration in minutes from HH:mm start and end times.
@@ -25,6 +26,36 @@ export function formatDurationHuman(minutes: number): string {
     return m > 0 ? `${h}h ${m}m` : `${h}h`;
   }
   return `${m}m`;
+}
+
+/** What can be changed on a saved study session. */
+export interface SessionChanges {
+  title: string;
+  /** YYYY-MM-DD */
+  date: string;
+  minutes: number;
+}
+
+/**
+ * The start and end of a session after its length or day changes; its minutes are always counted
+ * from these. A timer keeps the moment it was started, and time typed in by hand keeps the moment
+ * it was typed. A new day keeps the time of day. Nothing ends in the future.
+ */
+export function editedSessionTimes(
+  session: StudySession,
+  fromDate: string,
+  { date, minutes }: Pick<SessionChanges, 'date' | 'minutes'>,
+  now = Date.now(),
+): Pick<StudySession, 'startTime' | 'endTime'> {
+  const end = Date.parse(session.endTime) || now;
+  const start = Date.parse(session.startTime) || end;
+  const isSameLength = end > start && Math.max(1, Math.round((end - start) / 60_000)) === minutes;
+  const length = isSameLength ? end - start : minutes * 60_000;
+
+  const isManual = session.type === 'manual';
+  const shift = date === fromDate ? 0 : Date.parse(date) - Date.parse(studyDay(isManual ? end : start));
+  const newEnd = Math.min(now, (isManual ? end : start + length) + shift);
+  return { startTime: new Date(newEnd - length).toISOString(), endTime: new Date(newEnd).toISOString() };
 }
 
 /**

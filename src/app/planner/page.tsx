@@ -25,6 +25,7 @@ import { AddTaskModal } from '@/components/planner/modals/add-task-modal';
 import { LogStudyTimeModal } from '@/components/planner/modals/log-study-time-modal';
 import { EditTaskModal } from '@/components/planner/modals/edit-task-modal';
 import { EditStudyLogModal } from '@/components/planner/modals/edit-study-log-modal';
+import { EditStudySessionModal, type LoggedSession } from '@/components/planner/modals/edit-study-session-modal';
 import { TimerConflictModal } from '@/components/planner/modals/timer-conflict-modal';
 import { ConfirmModal } from '@/components/shared/confirm-modal';
 import { PageHeader } from '@/components/shared/page-header';
@@ -47,7 +48,7 @@ function DayflowContent() {
   const { tasks, isLoading: tasksLoading, addTask, updateTask, deleteTask, toggleTask } = useTasksStore();
   const { studyBlocks, isLoading: studyBlocksLoading, addStudyBlock, updateStudyBlock, deleteStudyBlock } = usePlannerStore();
   const { subjects, isLoading: subjectsLoading } = useSubjectsStore();
-  const { dailyLogs, isLoadingDailyLogs: dailyLogsLoading, addStudySession, removeStudySession, addActivity } = useActivityStore();
+  const { dailyLogs, isLoadingDailyLogs: dailyLogsLoading, addStudySession, updateStudySession, removeStudySession, addActivity } = useActivityStore();
 
   // Select only these fields: the store's idle tick changes `lastTick` every second.
   const {
@@ -73,6 +74,7 @@ function DayflowContent() {
   const [showLogModal, setShowLogModal] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editingBlock, setEditingBlock] = useState<StudyBlock | null>(null);
+  const [editingSession, setEditingSession] = useState<LoggedSession | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{
     type: 'task' | 'block';
     id: string;
@@ -242,6 +244,7 @@ function DayflowContent() {
         onOpenLogModal={() => setShowLogModal(true)}
         onEditBlock={(block) => setEditingBlock(block)}
         onDeleteBlock={(id) => setConfirmDelete({ type: 'block', id })}
+        onEditSession={setEditingSession}
         onDeleteSession={(sessionDate, sessionId) => {
           removeStudySession(sessionDate, sessionId);
           window.dispatchEvent(
@@ -361,6 +364,13 @@ function DayflowContent() {
         tasks={tasks}
         onClose={() => setEditingBlock(null)}
         onSave={(id, updates) => updateStudyBlock(id, updates)}
+      />
+
+      {/* Modal: Edit Study Time */}
+      <EditStudySessionModal
+        session={editingSession}
+        onClose={() => setEditingSession(null)}
+        onSave={(session, changes) => updateStudySession(session.date, session.id, changes)}
       />
 
       {/* Modal: Timer Conflict Guard */}

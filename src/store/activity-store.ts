@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ActivityEntry, DailyLog, StudySession } from '@/types';
 import { generateId, getToday } from '@/lib/utils';
+import { editedSessionTimes, type SessionChanges } from '@/lib/study-analytics';
 
 interface ActivityState {
   activities: ActivityEntry[];
@@ -16,6 +17,8 @@ interface ActivityState {
   updateDailyLog: (date: string, updates: Partial<DailyLog>) => Promise<void>;
   getDailyLog: (date: string) => DailyLog | undefined;
   addStudySession: (date: string, session: Omit<StudySession, 'id'>) => Promise<void>;
+  /** Changes a session logged on `date`. Fails with a message to show when it could not be saved. */
+  updateStudySession: (date: string, sessionId: string, changes: SessionChanges) => Promise<void>;
   removeStudySession: (date: string, sessionId: string) => Promise<void>;
   setActivities: (activities: ActivityEntry[]) => void;
   setDailyLogs: (logs: DailyLog[]) => void;
@@ -327,6 +330,52 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
       console.error('Failed to save study session', error);
       throw error;
     }
+  },
+
+  updateStudySession: async (date, sessionId, changes) => {
+    const yearId = await getActiveYearId();
+    const previousDailyLogs = get().dailyLogs;
+    const session = previousDailyLogs.find((entry) => entry.date === date)?.sessions?.find((entry) => entry.id === sessionId);
+    if (!session) throw new Error('This study time is no longer there. Please reload the page.');
+
+    const times = editedSessionTimes(session, date, changes);
+    const edited: StudySession = { ...session, ...times, title: changes.title, durationMinutes: changes.minutes };
+    const removed = session.type === 'break' ? 0 : Number(session.durationMinutes) || 0;
+    const added = session.type === 'break' ? 0 : changes.minutes;
+
+    set((state) => {
+      const days = state.dailyLogs.some((entry) => entry.date === changes.date)
+        ? state.dailyLogs
+        : [...state.dailyLogs, { date: changes.date, studyMinutes: 0, topicsCompleted: 0, tasksCompleted: 0, revisionsCompleted: 0, sessions: [] }]
+            .sort((a, b) => a.date.localeCompare(b.date));
+      return {
+        dailyLogs: days.map((entry) => {
+          const sessions = entry.sessions || [];
+          const total = Number(entry.studyMinutes) || 0;
+          if (entry.date === date && date === changes.date) {
+            return { ...entry, studyMinutes: Math.max(0, total - removed) + added, sessions: sessions.map((item) => (item.id === sessionId ? edited : item)) };
+          }
+          if (entry.date === date) return { ...entry, studyMinutes: Math.max(0, total - removed), sessions: sessions.filter((item) => item.id !== sessionId) };
+          if (entry.date === changes.date) return { ...entry, studyMinutes: total + added, sessions: [...sessions, edited] };
+          return entry;
+        }),
+      };
+    });
+
+    try {
+      const response = await fetch('/api/study-sessions', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: sessionId, date: changes.date, title: changes.title, ...times }),
+      });
+      if (!response.ok) throw new Error(`Status ${response.status}`);
+    } catch (error) {
+      set({ dailyLogs: previousDailyLogs });
+      console.error('Failed to update study session', error);
+      throw new Error('Could not save the change. Please try again.');
+    }
+    // Saved: the day's totals and the activity list are counted by the server from the sessions.
+    await Promise.all([refreshDailyLogs(yearId), get().fetchActivities(yearId, true)]).catch((error) => console.error('Failed to refresh study time', error));
   },
 
   removeStudySession: async (date, sessionId) => {

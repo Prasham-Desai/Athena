@@ -5,6 +5,7 @@ import { Clock } from '@/components/ui/icons';
 import { getToday } from '@/lib/utils';
 import { formatDurationHuman } from '@/lib/study-analytics';
 import { Modal } from '@/components/ui/modal';
+import { DurationField, durationError, readDuration, toDurationInput } from '@/components/planner/modals/duration-field';
 import type { Task, StudyBlock, StudySession } from '@/types';
 
 /** A retrospective study log, as passed to `onAddStudyLog`. */
@@ -24,14 +25,7 @@ interface LogStudyTimeModalProps {
   onAddStudyLog?: (log: ManualStudyLog) => Promise<void>;
 }
 
-const PRESET_ADDITIONS = [
-  { label: '+30m', mins: 30 },
-  { label: '+1h', mins: 60 },
-  { label: '+1.5h', mins: 90 },
-  { label: '+2h', mins: 120 },
-  { label: '+3h', mins: 180 },
-  { label: '+4h', mins: 240 },
-];
+const STEPS = [30, 60, 90, 120, 180, 240];
 
 export function LogStudyTimeModal({
   open,
@@ -43,32 +37,16 @@ export function LogStudyTimeModal({
 }: LogStudyTimeModalProps) {
   const defaultDate = initialDate || getToday();
 
-  const [hours, setHours] = useState<number>(1);
-  const [minutes, setMinutes] = useState<number>(0);
+  const [duration, setDuration] = useState(toDurationInput(60));
   const [date, setDate] = useState(defaultDate);
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const totalMinutes = Math.max(0, (Number(hours) || 0) * 60 + (Number(minutes) || 0));
-
-  const handleApplyPreset = (addMins: number) => {
-    const current = totalMinutes;
-    const nextTotal = current + addMins;
-    setHours(Math.floor(nextTotal / 60));
-    setMinutes(nextTotal % 60);
-    setErrorMsg('');
-  };
-
-  const handleSetExact = (targetMins: number) => {
-    setHours(Math.floor(targetMins / 60));
-    setMinutes(targetMins % 60);
-    setErrorMsg('');
-  };
+  const totalMinutes = readDuration(duration);
 
   const resetForm = () => {
-    setHours(1);
-    setMinutes(0);
+    setDuration(toDurationInput(60));
     setDate(defaultDate);
     setNotes('');
     setErrorMsg('');
@@ -81,10 +59,8 @@ export function LogStudyTimeModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (totalMinutes <= 0) {
-      setErrorMsg('Please specify at least 1 minute of study time');
-      return;
-    }
+    const problem = durationError(totalMinutes);
+    if (problem) return setErrorMsg(problem);
 
     setIsSubmitting(true);
     setErrorMsg('');
@@ -164,87 +140,14 @@ export function LogStudyTimeModal({
           </p>
         )}
 
-        {/* Hours and Minutes Inputs */}
-        <fieldset className="min-w-0">
-          <legend className="field-label">Study Duration</legend>
-
-          <div className="grid grid-cols-2 gap-3">
-            {/* Hours */}
-            <div className="min-w-0">
-              <label htmlFor="log-study-hours" className="eyebrow mb-1.5 block">
-                Hours
-              </label>
-              <input
-                id="log-study-hours"
-                type="number"
-                autoFocus
-                min="0"
-                max="24"
-                value={hours === 0 && minutes > 0 ? '' : hours}
-                placeholder="0"
-                onChange={(e) => {
-                  const val = parseInt(e.target.value, 10);
-                  setHours(isNaN(val) ? 0 : Math.max(0, Math.min(24, val)));
-                  setErrorMsg('');
-                }}
-                className="field num text-2xl font-semibold"
-              />
-            </div>
-
-            {/* Minutes */}
-            <div className="min-w-0">
-              <label htmlFor="log-study-minutes" className="eyebrow mb-1.5 block">
-                Minutes
-              </label>
-              <input
-                id="log-study-minutes"
-                type="number"
-                min="0"
-                max="59"
-                step="5"
-                value={minutes === 0 && hours > 0 ? '' : minutes}
-                placeholder="0"
-                onChange={(e) => {
-                  const val = parseInt(e.target.value, 10);
-                  setMinutes(isNaN(val) ? 0 : Math.max(0, Math.min(59, val)));
-                  setErrorMsg('');
-                }}
-                className="field num text-2xl font-semibold"
-              />
-            </div>
-          </div>
-
-          {/* Quick Preset Buttons */}
-          <div className="mt-4">
-            <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
-              <span className="text-sm font-semibold text-ink-soft">Quick Add</span>
-              {totalMinutes > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHours(0);
-                    setMinutes(0);
-                  }}
-                  className="btn btn-ghost btn-sm"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {PRESET_ADDITIONS.map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => handleApplyPreset(preset.mins)}
-                  className="btn btn-outline btn-sm num shrink-0"
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </fieldset>
+        <DurationField
+          id="log-study"
+          value={duration}
+          onChange={(next) => { setDuration(next); setErrorMsg(''); }}
+          steps={STEPS}
+          stepsLabel="Quick Add"
+          autoFocus
+        />
 
         {/* Live Added Time Display */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl bg-sage-soft px-4 py-3 text-sm text-sage-ink">
