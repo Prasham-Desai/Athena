@@ -283,6 +283,7 @@ function DayflowContent() {
             tasks={tasks}
             isLoading={tasksLoading}
             todayStr={today}
+            openWithAll={searchParams.get('tasks') === 'all'}
             subjects={subjects}
             studyBlocks={studyBlocks}
             onOpenAddTaskModal={() => setShowAddTaskModal(true)}

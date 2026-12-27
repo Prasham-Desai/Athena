@@ -17,8 +17,10 @@ import {
 } from '@/components/ui/icons';
 import { cn, getRelativeDate, PRIORITY_CONFIG } from '@/lib/utils';
 import { getSubjectDisplayName, subjectStyle } from '@/lib/subject-display';
-import { isInPeriod, studyDay, type Period } from '@/lib/day';
+import { isInPeriod, studyDay } from '@/lib/day';
 import type { Priority, Task, TaskCategory, StudyBlock } from '@/types';
+import { useShallow } from 'zustand/react/shallow';
+import { useTaskListStore, type TaskListChoices } from '@/store/task-list-store';
 import { useTimerStore, type ActiveTimerTarget } from '@/store/timer-store';
 import { SectionLoader } from '@/components/ui/loading';
 import { useSettle } from '@/hooks/use-settle';
@@ -27,7 +29,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { EmptyState } from '@/components/shared/empty-state';
 import { TaskDescription } from '@/components/shared/task-description';
 
-type StatusFilter = 'all' | 'active' | 'completed';
+type StatusFilter = TaskListChoices['status'];
 
 const STATUS_TABS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -44,19 +46,17 @@ const CATEGORY_OPTIONS: { value: TaskCategory | 'all'; label: string }[] = [
   { value: 'other', label: 'Other' },
 ];
 
-const DUE_OPTIONS: { value: Period | 'all'; label: string }[] = [
+const DUE_OPTIONS: { value: TaskListChoices['due']; label: string }[] = [
   { value: 'all', label: 'All Dates' },
   { value: 'today', label: 'Today' },
   { value: 'week', label: 'This Week' },
   { value: 'month', label: 'This Month' },
 ];
 
-type SortOrder = 'newest' | 'priority' | 'due';
-
-const SORT_OPTIONS: { value: SortOrder; label: string }[] = [
-  { value: 'newest', label: 'Sort: Newest' },
-  { value: 'priority', label: 'Sort: Priority' },
+const SORT_OPTIONS: { value: TaskListChoices['sort']; label: string }[] = [
   { value: 'due', label: 'Sort: Due Date' },
+  { value: 'priority', label: 'Sort: Priority' },
+  { value: 'newest', label: 'Sort: Newest' },
 ];
 
 const PRIORITY_ORDER: Priority[] = ['urgent', 'high', 'medium', 'low'];
@@ -64,8 +64,9 @@ const PRIORITY_ORDER: Priority[] = ['urgent', 'high', 'medium', 'low'];
 const byPriority = (a: Task, b: Task) =>
   PRIORITY_ORDER.indexOf(a.priority || 'medium') - PRIORITY_ORDER.indexOf(b.priority || 'medium');
 
-/** Soonest first; tasks without a due date go last. */
-const byDueDate = (a: Task, b: Task) => (a.date || '9999').localeCompare(b.date || '9999');
+/** Soonest first for tasks still to do, latest first for finished ones; tasks without a due date go last. */
+const byDueDate = (a: Task, b: Task) =>
+  a.completed ? (b.date || '').localeCompare(a.date || '') : (a.date || '9999').localeCompare(b.date || '9999');
 
 const CATEGORY_LABELS = Object.fromEntries(
   CATEGORY_OPTIONS.map((option) => [option.value, option.label]),
@@ -84,6 +85,8 @@ interface TasksSectionProps {
   tasks: Task[];
   isLoading?: boolean;
   todayStr: string;
+  /** Opens with every unfinished task for this visit, leaving the remembered choices as they are. */
+  openWithAll?: boolean;
   /** Optional: with `studyBlocks`, shows the subject a task is linked to. */
   subjects?: SubjectSummary[];
   studyBlocks?: StudyBlock[];
@@ -98,6 +101,7 @@ export function TasksSection({
   tasks,
   isLoading = false,
   todayStr,
+  openWithAll = false,
   subjects = NO_SUBJECTS,
   studyBlocks = NO_BLOCKS,
   onOpenAddTaskModal,
@@ -106,12 +110,21 @@ export function TasksSection({
   onDeleteTask,
   onStartFocus,
 }: TasksSectionProps) {
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
-  const [categoryFilter, setCategoryFilter] = useState<TaskCategory | 'all'>('all');
-  const [dueFilter, setDueFilter] = useState<Period | 'all'>('all');
-  const [sortOrder, setSortOrder] = useState<SortOrder>('newest');
+  const { choose: remember, ...remembered } = useTaskListStore(useShallow((state) => state));
+  const [thisVisit, setThisVisit] = useState<Partial<TaskListChoices>>(
+    openWithAll ? { status: 'active', due: 'all', category: 'all' } : {},
+  );
+  const { status: statusFilter, due: dueFilter, category: categoryFilter, sort: sortOrder } = { ...remembered, ...thisVisit };
   const [searchQuery, setSearchQuery] = useState('');
   const [displayLimit, setDisplayLimit] = useState(15);
+
+  const choose = (choice: Partial<TaskListChoices>, limit = 15) => {
+    remember(choice);
+    setThisVisit((current) => ({ ...current, ...choice }));
+    setDisplayLimit(limit);
+    // From here on a reload should bring back the choice, not the link that opened the list.
+    if (openWithAll) window.history.replaceState(null, '', '/planner#tasks');
+  };
 
   const settle = useSettle(isLoading);
 
@@ -259,20 +272,14 @@ export function TasksSection({
       <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2.5">
         <SegmentedControl
           value={statusFilter}
-          onChange={(value) => {
-            setStatusFilter(value);
-            setDisplayLimit(15);
-          }}
+          onChange={(status) => choose({ status })}
           options={statusOptions}
           ariaLabel="Filter tasks by status"
         />
 
         <select
           value={dueFilter}
-          onChange={(e) => {
-            setDueFilter(e.target.value as Period | 'all');
-            setDisplayLimit(15);
-          }}
+          onChange={(e) => choose({ due: e.target.value as TaskListChoices['due'] })}
           aria-label="Filter tasks by due date"
           className="field field-sm w-auto min-w-0 max-w-full grow basis-[8.2rem] sm:grow-0 sm:basis-auto"
         >
@@ -285,10 +292,7 @@ export function TasksSection({
 
         <select
           value={categoryFilter}
-          onChange={(e) => {
-            setCategoryFilter(e.target.value as TaskCategory | 'all');
-            setDisplayLimit(8);
-          }}
+          onChange={(e) => choose({ category: e.target.value as TaskListChoices['category'] }, 8)}
           aria-label="Filter tasks by category"
           className="field field-sm w-auto max-w-full grow sm:grow-0"
         >
@@ -301,10 +305,7 @@ export function TasksSection({
 
         <select
           value={sortOrder}
-          onChange={(e) => {
-            setSortOrder(e.target.value as SortOrder);
-            setDisplayLimit(15);
-          }}
+          onChange={(e) => choose({ sort: e.target.value as TaskListChoices['sort'] })}
           aria-label="Sort tasks"
           className="field field-sm w-auto max-w-full grow sm:grow-0"
         >

@@ -13,6 +13,7 @@ export function subjectNotesHref(subjectId: string, yearId?: string) {
   return `/notes?${params.toString()}`;
 }
 
-export const plannerTasksHref = () => '/planner#tasks';
+/** The planner's task list with every unfinished task in it, whatever filters were last chosen there. */
+export const plannerTasksHref = () => '/planner?tasks=all#tasks';
 
 export const plannerDateHref = (date: string) => `/planner?date=${encodeURIComponent(date)}`;
